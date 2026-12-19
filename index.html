@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ЗМЕЙКА // ХАОС-АДВЕНЧУР</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;700;800&family=JetBrains+Mono:wght@600;700&family=Press+Start+2P&family=Rubik:wght@600;700;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <div class="main-layout">
+    <div id="game-wrapper" class="game-wrapper handheld-shell">
+      <div class="handheld-bezel">
+        <div class="bezel-status-row">
+          <div class="bezel-led-wrap">
+            <span id="power-led" class="led-dot led-green" aria-hidden="true"></span>
+            <span class="bezel-label">POWER</span>
+            <span class="bezel-sep">·</span>
+            <span id="handheld-status" class="bezel-label">CHAOS CART v2.0</span>
+          </div>
+          <div class="bezel-right-meta">
+            <span id="stage-badge" class="stage-badge">КЛАССИКА</span>
+            <span id="diff-badge" class="diff-badge" title="Текущая сложность">НОРМАЛЬНО</span>
+          </div>
+        </div>
+
+        <header class="top-bar gba-win">
+          <div class="hud-left">
+            <div class="score-pill" title="Текущий счёт">
+              <span class="icon-apple" aria-hidden="true"></span>
+              <span id="score" class="hud-num">0</span>
+            </div>
+
+            <div class="score-pill best" title="Рекорд">
+              <svg class="hud-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" stroke="currentColor" stroke-width="2" />
+                <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v5M8 19h8" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" />
+              </svg>
+              <span id="best-score" class="hud-num">0</span>
+            </div>
+
+            <div id="hearts-display" class="hearts-display" title="Здоровье">
+              <span class="heart" aria-label="Сердце">
+                <svg class="heart-base" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg>
+                <svg class="heart-green-fill" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg>
+                <svg class="heart-ring-svg" viewBox="0 0 28 28" aria-hidden="true"><circle class="heart-ring-bg" cx="14" cy="14" r="12" /><circle class="heart-ring-arc" cx="14" cy="14" r="12" /></svg>
+              </span>
+              <span class="heart" aria-label="Сердце">
+                <svg class="heart-base" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg>
+                <svg class="heart-green-fill" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg>
+                <svg class="heart-ring-svg" viewBox="0 0 28 28" aria-hidden="true"><circle class="heart-ring-bg" cx="14" cy="14" r="12" /><circle class="heart-ring-arc" cx="14" cy="14" r="12" /></svg>
+              </span>
+              <span class="heart" aria-label="Сердце">
+                <svg class="heart-base" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg>
+                <svg class="heart-green-fill" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg>
+                <svg class="heart-ring-svg" viewBox="0 0 28 28" aria-hidden="true"><circle class="heart-ring-bg" cx="14" cy="14" r="12" /><circle class="heart-ring-arc" cx="14" cy="14" r="12" /></svg>
+              </span>
+              <span class="heart hidden" aria-label="Бонусное 4-е сердце">
+                <svg class="heart-base" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg>
+                <svg class="heart-green-fill" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg>
+                <svg class="heart-ring-svg" viewBox="0 0 28 28" aria-hidden="true"><circle class="heart-ring-bg" cx="14" cy="14" r="12" /><circle class="heart-ring-arc" cx="14" cy="14" r="12" /></svg>
+              </span>
+              <span id="golden-shield-badge" class="shield-badge hidden" title="Золотой щит: поглощает 1 удар">🛡</span>
+              <span id="heal-combo-badge" class="heal-combo-badge hidden">×1.5</span>
+              <span id="burn-badge" class="burn-badge hidden" title="Ожог: регенерация снижена">🔥 ОЖОГ</span>
+              <span id="risk-pact-badge" class="risk-pact-badge hidden" title="Пакт Риска активен">☠</span>
+            </div>
+          </div>
+
+          <div class="hud-center">
+            <div id="potion-hud-bar" class="potion-hud-bar" aria-label="Слоты зелий"></div>
+          </div>
+
+          <div class="controls-bar">
+            <button id="settings-btn" class="icon-btn" type="button" title="Настройки" aria-label="Настройки">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
+            </button>
+            <button id="pause-btn" class="icon-btn hidden" type="button" title="Пауза (P / Esc)" aria-label="Пауза">
+              <svg class="pause-icon" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="6" y="4" width="4" height="16" rx="1" />
+                <rect x="14" y="4" width="4" height="16" rx="1" />
+              </svg>
+              <svg class="play-icon" viewBox="0 0 24 24" fill="currentColor">
+                <polygon points="6 4 20 12 6 20 6 4" />
+              </svg>
+            </button>
+            <button id="sound-btn" class="icon-btn" type="button" title="Звук" aria-label="Переключить звук">
+              <svg class="sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              </svg>
+              <svg class="sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <line x1="23" y1="9" x2="17" y2="15" />
+                <line x1="17" y1="9" x2="23" y2="15" />
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <div id="active-buffs-bar" class="active-buffs-bar hidden" aria-label="Активные эффекты зелий"></div>
+
+        <main class="board-frame">
+          <canvas id="game-canvas"></canvas>
+          <div class="scanlines" aria-hidden="true"></div>
+
+          <!-- Черные полосы для катсцены -->
+          <div id="letterbox-top" class="letterbox letterbox-top"></div>
+          <div id="letterbox-bottom" class="letterbox letterbox-bottom"></div>
+
+          <!-- Уведомление об активном эффекте / ивенте -->
+          <div id="event-toast" class="event-toast hidden">
+            <span id="event-toast-dot" class="event-toast-dot"></span>
+            <div class="event-toast-text">
+              <strong id="event-toast-title">Ивент</strong>
+              <span id="event-toast-desc">Описание</span>
+            </div>
+          </div>
+
+          <!-- Пауза (GBA 9-slice RPG окно) -->
+          <div id="pause-overlay" class="pause-overlay hidden">
+            <div class="pause-box gba-win">
+              <h2 class="gba-pixel-title">ПАУЗА</h2>
+              <p class="gba-sub">Нажмите P, Esc или выберите действие</p>
+              <div class="pause-actions">
+                <button id="resume-btn" class="gba-btn go" type="button">▸ ПРОДОЛЖИТЬ</button>
+                <div class="gba-btn-pair">
+                  <button id="pause-restart-btn" class="gba-btn" type="button">↻ Рестарт [R]</button>
+                  <button id="pause-settings-btn" class="gba-btn" type="button">⚙ Настройки</button>
+                </div>
+                <button id="pause-menu-btn" class="gba-btn subtle" type="button">← В главное меню</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Настройки 2.0 (GBA 9-slice RPG окно) -->
+          <div id="settings-overlay" class="settings-overlay hidden">
+            <div class="settings-card gba-win">
+              <div class="settings-header">
+                <h2 class="gba-pixel-head">⚙ НАСТРОЙКИ 2.0</h2>
+                <button id="settings-close-btn" class="gba-close" type="button" aria-label="Закрыть">×</button>
+              </div>
+
+              <div class="settings-body">
+                <div class="settings-section">
+                  <div class="settings-label">Сложность игры</div>
+                  <div id="difficulty-grid" class="difficulty-grid">
+                    <button type="button" class="diff-btn" data-diff="ultra_easy">УЛЬТРАЛЕГКО</button>
+                    <button type="button" class="diff-btn" data-diff="easy">ЛЕГКО</button>
+                    <button type="button" class="diff-btn" data-diff="normal">НОРМАЛЬНО</button>
+                    <button type="button" class="diff-btn" data-diff="hard">ТЯЖКО</button>
+                    <button type="button" class="diff-btn" data-diff="pain">БОЛЬ</button>
+                    <button type="button" class="diff-btn" data-diff="hell">АД</button>
+                  </div>
+                  <div id="difficulty-desc" class="difficulty-desc"></div>
+                </div>
+
+                <div class="settings-section">
+                  <div class="settings-label">Цвет консоли (тема)</div>
+                  <div id="theme-grid" class="theme-grid"></div>
+                </div>
+
+                <div class="settings-section">
+                  <div class="settings-label">Управление (кликни и нажми клавишу)</div>
+                  <div id="keybinds-grid" class="keybinds-grid"></div>
+                  <button id="keybinds-reset-btn" type="button" class="gba-link-btn">Сбросить клавиши по умолчанию</button>
+                </div>
+
+                <div class="settings-section">
+                  <div class="settings-label">Мобильное управление (крестовина)</div>
+                  <div id="mobile-mode-grid" class="segmented-grid">
+                    <button type="button" class="seg-btn" data-mobile="auto">Авто</button>
+                    <button type="button" class="seg-btn" data-mobile="on">Вкл</button>
+                    <button type="button" class="seg-btn" data-mobile="off">Выкл</button>
+                  </div>
+                </div>
+
+                <div class="settings-toggles">
+                  <label class="toggle-row volume-row">
+                    <span>🔊 Громкость SFX</span>
+                    <span class="volume-ctrl">
+                      <input id="volume-slider" type="range" min="0" max="100" value="85" />
+                      <strong id="volume-val">85%</strong>
+                    </span>
+                  </label>
+                  <label class="toggle-row">
+                    <span>📺 CRT Сканлайны</span>
+                    <input id="toggle-crt" type="checkbox" checked />
+                    <span class="toggle-switch"></span>
+                  </label>
+                  <label class="toggle-row">
+                    <span>✨ Эффекты свечения (Glow)</span>
+                    <input id="toggle-glow" type="checkbox" checked />
+                    <span class="toggle-switch"></span>
+                  </label>
+                  <label class="toggle-row">
+                    <span>📳 Тряска экрана</span>
+                    <input id="toggle-shake" type="checkbox" checked />
+                    <span class="toggle-switch"></span>
+                  </label>
+                  <label class="toggle-row">
+                    <span>🔔 Звуковые эффекты</span>
+                    <input id="toggle-sound" type="checkbox" checked />
+                    <span class="toggle-switch"></span>
+                  </label>
+                </div>
+
+                <button id="settings-done-btn" class="gba-btn go" type="button">ГОТОВО</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Бестиарий (вкладка Журнала) -->
+          <div id="bestiary-overlay" class="settings-overlay hidden" role="dialog" aria-label="Журнал — Бестиарий">
+            <div class="meta-card gba-win">
+              <div class="settings-header journal-header">
+                <div class="journal-tabs">
+                  <button type="button" class="journal-tab active" data-journal-tab="bestiary">📖 Бестиарий</button>
+                  <button id="overlay-profile-btn" type="button" class="journal-tab" data-journal-tab="profile">🎨 Скины & Ачивки</button>
+                </div>
+                <button id="bestiary-close-btn" class="gba-close" type="button" aria-label="Закрыть">×</button>
+              </div>
+              <div class="bestiary-layout">
+                <div id="bestiary-list" class="bestiary-list"></div>
+                <div id="bestiary-detail" class="bestiary-detail"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Скины, Ачивки и Профиль (вкладка Журнала) -->
+          <div id="profile-overlay" class="settings-overlay hidden" role="dialog" aria-label="Журнал — Скины и достижения">
+            <div class="meta-card gba-win">
+              <div class="settings-header journal-header">
+                <div class="journal-tabs">
+                  <button type="button" class="journal-tab" data-journal-tab="bestiary">📖 Бестиарий</button>
+                  <button type="button" class="journal-tab active" data-journal-tab="profile">🎨 Скины & Ачивки</button>
+                </div>
+                <button id="profile-close-btn" class="gba-close" type="button" aria-label="Закрыть">×</button>
+              </div>
+              <div class="profile-body">
+                <div id="profile-stats" class="profile-stats-row"></div>
+                <div class="settings-label">Скин змейки</div>
+                <div id="skins-list" class="skins-grid"></div>
+                <div class="settings-label">Достижения с наградами</div>
+                <div id="achievements-list" class="ach-grid"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Практика боссов -->
+          <div id="practice-overlay" class="settings-overlay hidden" role="dialog" aria-label="Практика боссов">
+            <div class="meta-card gba-win practice-card">
+              <div class="settings-header">
+                <h2 class="gba-pixel-head">⚔ ПРАКТИКА БОССОВ</h2>
+                <button id="practice-close-btn" class="gba-close" type="button" aria-label="Закрыть">×</button>
+              </div>
+              <p class="practice-note">Тренировочный режим: открывается по мере прохождения. Без дропа и рекордов. <strong id="practice-progress" class="practice-progress">0 / 12</strong></p>
+              <div id="practice-grid" class="practice-grid"></div>
+            </div>
+          </div>
+
+          <!-- Создание / Алхимический Гримуар -->
+          <div id="craft-overlay" class="settings-overlay craft-overlay hidden" role="dialog" aria-label="Алхимический Гримуар">
+            <div class="grimoire-book">
+              <div class="grimoire-top-tabs">
+                <div class="grimoire-ribbon-tabs">
+                  <button type="button" class="grimoire-ribbon active" data-craft-tab="brew">⚗️ ВАРКА</button>
+                </div>
+                <button id="craft-close-btn" class="grimoire-close-stamp" type="button" aria-label="Закрыть">✕ ЗАКРЫТЬ</button>
+              </div>
+
+              <div class="grimoire-spread">
+                <div class="grimoire-page grimoire-page-left">
+                  <div class="grimoire-page-head">
+                    <span class="grimoire-heading">📖 ОГЛАВЛЕНИЕ</span>
+                    <div class="grimoire-mini-tabs">
+                      <button id="craft-tab-recipes" type="button" class="grimoire-ink-tab active">Рецепты</button>
+                      <button id="craft-tab-bag" type="button" class="grimoire-ink-tab">Сумка</button>
+                    </div>
+                  </div>
+
+                  <div id="craft-left-recipes-view" class="grimoire-left-view">
+                    <div class="grimoire-filter-row">
+                      <button id="craft-filter-avail" type="button" class="grimoire-filter-chip">☐ Можно сварить</button>
+                      <span id="craft-page-indicator" class="grimoire-pager">
+                        <button id="craft-prev-page" type="button" class="grimoire-pg-btn" aria-label="Назад">◀</button>
+                        <span id="craft-page-num">1/1</span>
+                        <button id="craft-next-page" type="button" class="grimoire-pg-btn" aria-label="Вперёд">▶</button>
+                      </span>
+                    </div>
+
+                    <div id="craft-recipes-list" class="grimoire-recipe-list"></div>
+
+                    <div class="grimoire-pouch-box">
+                      <div class="grimoire-pouch-title">
+                        <span>🎒 ШТАМПЫ СУМКИ</span>
+                        <span id="craft-ing-hint" class="grimoire-ing-hint">Наведи на ресурс</span>
+                      </div>
+                      <div id="craft-ingredients-list" class="grimoire-pouch-grid"></div>
+                    </div>
+                  </div>
+
+                  <div id="craft-left-bag-view" class="grimoire-left-view hidden">
+                    <div id="craft-bag-full" class="grimoire-bag-full"></div>
+                  </div>
+                </div>
+
+                <div class="grimoire-page grimoire-page-right">
+                  <div class="grimoire-page-head">
+                    <span id="craft-detail-num" class="grimoire-heading">СХЕМА #01</span>
+                    <span id="craft-cauldron-status" class="grimoire-ink-badge">×0 В СУМКЕ</span>
+                  </div>
+
+                  <div id="craft-recipe-detail" class="grimoire-detail-pane"></div>
+
+                  <div class="grimoire-belt-wrap">
+                    <div class="grimoire-belt-head">
+                      <span>ПОЯС В ЗАБЕГ</span>
+                      <span id="craft-slots-counter">0 / 3 · кл. 1–3</span>
+                    </div>
+                    <div id="craft-loadout-slots" class="grimoire-belt-slots"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Оверлей мини-игры шара «?» -->
+          <div id="minigame-overlay" class="mg-overlay hidden" role="dialog" aria-label="Мини-игра шара вопрос">
+            <div class="mg-card">
+              <div class="mg-header">
+                <div class="mg-title-wrap">
+                  <span class="mg-orb-icon">?</span>
+                  <div>
+                    <h2 id="mg-title">ИСПЫТАНИЕ</h2>
+                    <div id="mg-subtitle" class="mg-subtitle">Выиграй, чтобы сбить бдительность Змеи</div>
+                  </div>
+                </div>
+                <div id="mg-timer" class="mg-timer">15с</div>
+              </div>
+              <div id="mg-body" class="mg-body"></div>
+              <div id="mg-status" class="mg-status hidden"></div>
+            </div>
+          </div>
+
+          <!-- Главное меню / Итоги забега (чистый, воздушный GBA 9-slice RPG) -->
+          <div id="overlay" class="overlay">
+            <div id="menu-card" class="gba-win menu-card mode-idle">
+              <div class="menu-title-wrap">
+                <h1 id="overlay-title" class="gba-pixel-title">ЗМЕЙКА <em>//</em><br/>ХАОС-АДВЕНЧУР</h1>
+                <div id="run-summary-killer" class="summary-killer hidden">Причина: Стена арены</div>
+              </div>
+
+              <div id="menu-snack-banner" class="menu-meta-strip">
+                <button id="overlay-diff-badge" type="button" class="mini-pill-btn" title="Сменить сложность">НОРМАЛЬНО</button>
+                <span class="mini-meta-group">
+                  <span id="overlay-best-line" class="mini-meta-val">🏆 0</span>
+                  <span id="overlay-wins-line" class="mini-meta-val">⚔ 0</span>
+                  <button id="overlay-settings-btn" type="button" class="mini-icon-btn" title="Настройки и клавиши" aria-label="Настройки и клавиши">⚙</button>
+                </span>
+              </div>
+
+              <div id="overlay-stats" class="overlay-stats hidden">
+                <div class="stat-box">
+                  <span class="stat-label">Счёт</span>
+                  <span id="final-score" class="stat-value">0</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-box">
+                  <span class="stat-label">Рекорд</span>
+                  <span id="final-best" class="stat-value">0</span>
+                </div>
+                <div id="run-summary-meta" class="summary-meta-inline hidden">
+                  <div class="stat-divider"></div>
+                  <div class="stat-box">
+                    <span class="stat-label">Время</span>
+                    <span id="final-time" class="stat-value">00:00</span>
+                  </div>
+                  <div class="stat-divider"></div>
+                  <div class="stat-box">
+                    <span class="stat-label">Комбо</span>
+                    <span id="final-combo" class="stat-value">×1.0</span>
+                  </div>
+                </div>
+              </div>
+
+              <div id="run-loot-line" class="run-loot-line hidden"></div>
+
+              <div class="menu-actions-wrap">
+                <button id="play-btn" class="gba-btn go full-span" type="button">
+                  <span class="ptr">▸</span>▶ START ЗАБЕГ
+                </button>
+
+                <div class="menu-sub-row idle-only">
+                  <button id="overlay-craft-btn" class="gba-btn" type="button">
+                    🧪 Гримуар <span id="craft-ready-pill" class="craft-ready-pill hidden">1</span>
+                  </button>
+                  <button id="overlay-practice-btn" class="gba-btn" type="button">
+                    ⚔ Практика
+                  </button>
+                  <button id="overlay-bestiary-btn" class="gba-btn" type="button">
+                    📖 Журнал
+                  </button>
+                </div>
+
+                <div class="menu-sub-row two-col summary-only">
+                  <button id="summary-craft-btn" class="gba-btn" type="button" data-open-craft="1">
+                    🧪 Гримуар
+                  </button>
+                  <button id="overlay-menu-btn" class="gba-btn subtle" type="button">
+                    ← В меню
+                  </button>
+                </div>
+              </div>
+
+              <p id="overlay-hint" class="overlay-hint">
+                WASD / Стрелки · 1–4 зелья · [R] рестарт
+              </p>
+            </div>
+          </div>
+        </main>
+
+        <!-- Постоянная нижняя панель бедствий / отсылок (не скрывается, чтобы консоль не прыгала) -->
+        <footer id="event-hud-bar" class="event-hud-bar gba-win" aria-label="Активное бедствие">
+          <div class="event-hud-left">
+            <span id="event-hud-cat" class="event-hud-cat">АРЕНА</span>
+            <strong id="event-hud-name" class="event-hud-name">Без угроз</strong>
+          </div>
+          <div class="event-hud-right">
+            <div id="event-timer-badge" class="event-timer-badge hidden">5.0с</div>
+            <span id="event-hud-stat" class="event-hud-stat">Собирай яблоки</span>
+          </div>
+        </footer>
+
+        <!-- Нижний ХУД босса «ЗМЕЯ 2» -->
+        <footer id="boss-bar" class="top-bar gba-win boss-bar hidden" aria-label="Статус босса Змея 2">
+          <div class="hud-left">
+            <div class="score-pill boss-score-pill" title="Счёт Змеи 2">
+              <span id="boss-apple-icon" class="icon-apple boss-icon-apple" aria-hidden="true"></span>
+              <span id="boss-score" class="hud-num">0</span>
+            </div>
+
+            <div class="score-pill best boss-best-pill" title="Рекорд Змеи 2">
+              <svg class="hud-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" stroke="currentColor" stroke-width="2" />
+                <path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v5M8 19h8" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" />
+              </svg>
+              <span id="boss-best-score" class="hud-num">99</span>
+            </div>
+
+            <div id="boss-hearts-display" class="hearts-display" title="Здоровье Змеи 2">
+              <span class="heart" aria-label="Сердце босса">
+                <svg class="heart-base" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg>
+              </span>
+              <span class="heart" aria-label="Сердце босса">
+                <svg class="heart-base" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg>
+              </span>
+              <span class="heart" aria-label="Сердце босса">
+                <svg class="heart-base" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" /></svg>
+              </span>
+            </div>
+          </div>
+
+          <div class="hud-center">
+            <div id="boss-name-badge" class="diff-badge boss-name-badge">ЗМЕЯ 2</div>
+            <div id="boss-phase-badge" class="phase-badge boss-phase-badge">ПРОЛОГ</div>
+          </div>
+
+          <div class="controls-bar boss-controls-bar">
+            <div id="boss-goal-pill" class="score-pill boss-goal-pill hidden" title="Прогресс этапа">
+              <span id="boss-goal-label" class="boss-goal-label">ЦЕЛЬ</span>
+              <span id="boss-goal-val" class="hud-num">0/10</span>
+            </div>
+            <div id="boss-meter-wrap" class="boss-meter-wrap hidden" title="Состояние босса">
+              <span id="boss-meter-label" class="boss-meter-label">СТАМИНА</span>
+              <div class="boss-meter-track">
+                <div id="boss-meter-fill" class="boss-meter-fill"></div>
+              </div>
+            </div>
+            <div class="score-pill boss-tag-pill" title="Противник">AI</div>
+          </div>
+        </footer>
+      </div>
+
+      <!-- Нижняя панель портативной консоли с рабочими кнопками -->
+      <div class="handheld-footer">
+        <span class="hw-brand">SNAKE BOY ADVANCE</span>
+        <div class="hw-caps">
+          <button id="hw-select-btn" type="button" class="hw-cap hw-cap-btn" title="SELECT: в бою — зелье, в меню — настройки">SELECT</button>
+          <button id="hw-pause-btn" type="button" class="hw-cap hw-cap-btn" title="PAUSE: пауза / продолжить">PAUSE</button>
+        </div>
+        <div class="hw-vents" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+
+      <!-- Стикер-совет на корпусе геймбоя (появляется после 3+ смертей на этапе) -->
+      <aside id="tip-sticker" class="tip-sticker hidden" aria-label="Совет по этапу">
+        <span class="sticker-tape" aria-hidden="true"></span>
+        <div class="sticker-head">
+          <strong id="tip-sticker-title">СОВЕТ</strong>
+          <button id="tip-sticker-close" type="button" class="sticker-close" aria-label="Скрыть стикер">×</button>
+        </div>
+        <p id="tip-sticker-body" class="sticker-body"></p>
+        <div id="tip-sticker-meta" class="sticker-meta"></div>
+      </aside>
+
+      <!-- Мобильное управление -->
+      <div id="mobile-controls" class="mobile-controls hidden" aria-label="Мобильное управление">
+        <div class="dpad" role="group" aria-label="Крестовина">
+          <button type="button" class="dpad-btn up" data-dir="up" aria-label="Вверх">▲</button>
+          <button type="button" class="dpad-btn left" data-dir="left" aria-label="Влево">◀</button>
+          <div class="dpad-center" aria-hidden="true"></div>
+          <button type="button" class="dpad-btn right" data-dir="right" aria-label="Вправо">▶</button>
+          <button type="button" class="dpad-btn down" data-dir="down" aria-label="Вниз">▼</button>
+        </div>
+        <div class="mobile-side">
+          <div id="mobile-context-hint" class="mobile-context-hint">Свайп по полю или крестовина</div>
+          <button type="button" id="mobile-pause-btn" class="mobile-action-btn">⏸ Пауза</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Секретная Админ-панель (открывается кодом Konami в меню) -->
+    <aside id="admin-panel" class="admin-panel hidden">
+      <div class="admin-header">
+        <span>ADMIN // DEV</span>
+        <button id="admin-close-btn" class="admin-close" type="button" title="Скрыть">×</button>
+      </div>
+      <div class="admin-body">
+        <div class="admin-group">
+          <div class="admin-label">Змейка и статы</div>
+          <div class="admin-grid">
+            <button type="button" class="adm-btn" data-adm="add1">+1 очко</button>
+            <button type="button" class="adm-btn" data-adm="add5">+5 очков</button>
+            <button type="button" class="adm-btn" data-adm="heal">3/3 ❤️</button>
+            <button type="button" class="adm-btn" id="adm-god-btn" data-adm="god">Бессмертие: OFF</button>
+            <button type="button" class="adm-btn" data-adm="portal">Портал. пушка</button>
+            <button type="button" class="adm-btn" data-adm="chaos">Хаос 2×</button>
+          </div>
+        </div>
+
+        <div class="admin-group">
+          <div class="admin-label">Скорость</div>
+          <div class="admin-grid cols-3">
+            <button type="button" class="adm-btn" data-adm="spd_slow">0.6×</button>
+            <button type="button" class="adm-btn" data-adm="spd_norm">1×</button>
+            <button type="button" class="adm-btn" data-adm="spd_fast">1.6×</button>
+          </div>
+        </div>
+
+        <div class="admin-group">
+          <div class="admin-label">Яблоки и Боссы</div>
+          <div class="admin-grid">
+            <button type="button" class="adm-btn" data-adm="ev_red">🔴 Сапёр</button>
+            <button type="button" class="adm-btn" data-adm="ev_tetris">🟦 Тетрис</button>
+            <button type="button" class="adm-btn" data-adm="ev_paint">🎨 Пеинт</button>
+            <button type="button" class="adm-btn" data-adm="ev_gold">🟡 Тайм-стоп</button>
+            <button type="button" class="adm-btn" data-adm="ev_deathnote">📓 Тетрадь</button>
+            <button type="button" class="adm-btn" data-adm="ev_purple">🟣 Бедствие</button>
+            <button type="button" class="adm-btn" data-adm="ev_green">🟢 Катаклизм</button>
+            <button type="button" class="adm-btn" data-adm="ev_sans">💀 Санс</button>
+            <button type="button" class="adm-btn" data-adm="ev_minos">👑 Минос</button>
+            <button type="button" class="adm-btn" data-adm="ev_eye">👁️ Ктулху</button>
+            <button type="button" class="adm-btn" data-adm="ev_twins">👀 Близнецы</button>
+            <button type="button" class="adm-btn" data-adm="ev_mc">🍎 MC Яблоко</button>
+          </div>
+        </div>
+
+        <div class="admin-group">
+          <div class="admin-label">Арена 2 (Выживание) и этапы</div>
+          <div class="admin-grid">
+            <button type="button" class="adm-btn" data-adm="room_survive">🟥 Вход 2 арены</button>
+            <button type="button" class="adm-btn" data-adm="s2_p1">⚡ Фаза 1</button>
+            <button type="button" class="adm-btn" data-adm="s2_p2">🚜 Фаза 2</button>
+            <button type="button" class="adm-btn" data-adm="s2_p3">☢️ Фаза 3</button>
+            <button type="button" class="adm-btn" data-adm="s2_p4">🌑 Фаза 4 Рыцарь</button>
+            <button type="button" class="adm-btn" data-adm="room_boss">🟦 Арена Босса</button>
+            <button type="button" class="adm-btn" data-adm="boss_p1">🐍 Босс: Фаза 1</button>
+            <button type="button" class="adm-btn" data-adm="boss_t12">💥 Переход 1→2</button>
+            <button type="button" class="adm-btn" data-adm="boss_p2">🟣 Босс: Фаза 2</button>
+            <button type="button" class="adm-btn" data-adm="boss_mg">❓ Тест Мини-игры</button>
+            <button type="button" class="adm-btn" data-adm="boss_p3_1">🔥 Фаза 3.1: Таран</button>
+            <button type="button" class="adm-btn" data-adm="boss_p3_2">🌀 Фаза 3.2: Побег</button>
+            <button type="button" class="adm-btn" data-adm="boss_p3_3">🦴 Фаза 3.3: Финал</button>
+          </div>
+        </div>
+
+        <div class="admin-group">
+          <div class="admin-label">Случайные эффекты</div>
+          <div class="admin-grid">
+            <button type="button" class="adm-btn" data-adm="fx_spinner">🌀 Крутилка</button>
+            <button type="button" class="adm-btn" data-adm="fx_pulse">🧱 Пульс</button>
+            <button type="button" class="adm-btn" data-adm="fx_fake">🎭 Фальшивки</button>
+            <button type="button" class="adm-btn" data-adm="fx_rotate">🔄 Поворот</button>
+            <button type="button" class="adm-btn" data-adm="fx_fog">🌑 Туман</button>
+            <button type="button" class="adm-btn" data-adm="fx_pinball">🔮 Пинбол</button>
+          </div>
+        </div>
+
+        <div class="admin-group">
+          <div class="admin-label">Алхимия (Тест)</div>
+          <div class="admin-grid">
+            <button type="button" class="adm-btn" data-adm="adm_alchemy_mats">🧪 +Все ресурсы</button>
+            <button type="button" class="adm-btn" data-adm="adm_speed_pot">⚡ +Все зелья</button>
+          </div>
+        </div>
+
+        <button type="button" class="adm-btn danger full" data-adm="clear">Очистить все эффекты</button>
+      </div>
+    </aside>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/alchemy.js"></script>
+  <script src="js/meta.js"></script>
+  <script src="js/events.js"></script>
+  <script src="js/render_events.js"></script>
+  <script src="js/gauntlet.js"></script>
+  <script src="js/minigames.js"></script>
+  <script src="js/boss_logic.js"></script>
+  <script src="js/boss_render.js"></script>
+  <script src="game.js"></script>
+</body>
+
+</html>

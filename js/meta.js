@@ -1,0 +1,790 @@
+((App) => {
+  'use strict';
+  const { C, DOM, S, U, Fn } = App;
+  const {
+    STORAGE_PROFILE_KEY,
+    SNAKE_SKINS,
+    ACHIEVEMENTS,
+    BESTIARY_ENTRIES,
+    PRACTICE_TARGETS,
+    DEFAULT_KEYBINDS,
+    INGREDIENTS,
+    STAGE_TIPS,
+    CANVAS_W,
+  } = C;
+  const {
+    gameWrapper,
+    powerLedEl,
+    stageBadgeEl,
+    handheldStatusEl,
+    goldenShieldBadgeEl,
+    riskPactBadgeEl,
+    overlayBestLineEl,
+    overlayWinsLineEl,
+    overlayBestiaryBtn,
+    overlayProfileBtn,
+    overlayPracticeBtn,
+    bestiaryOverlayEl,
+    bestiaryCloseBtn,
+    bestiaryListEl,
+    bestiaryDetailEl,
+    profileOverlayEl,
+    profileCloseBtn,
+    skinsListEl,
+    achievementsListEl,
+    profileStatsEl,
+    practiceOverlayEl,
+    practiceCloseBtn,
+    practiceGridEl,
+    practiceProgressEl,
+    keybindsGridEl,
+    keybindsResetBtn,
+    boardFrame,
+    phaseBadge,
+    eventTimerBadge,
+    eventHudBarEl,
+    eventHudCatEl,
+    eventHudNameEl,
+    eventHudStatEl,
+    tipStickerEl,
+    tipStickerTitleEl,
+    tipStickerBodyEl,
+    tipStickerMetaEl,
+    tipStickerCloseEl,
+  } = DOM;
+  const { getGameNow, getWorldNow, clamp, saveSettings } = U;
+
+  let selectedBeastId = BESTIARY_ENTRIES[0] ? BESTIARY_ENTRIES[0].id : null;
+
+  function loadProfile() {
+    const defaults = {
+      wins: 0,
+      totalRuns: 0,
+      bestCombo: 1,
+      totalPlaySec: 0,
+      permMaxHearts: 3,
+      unlockedSkins: ['classic'],
+      equippedSkin: 'classic',
+      achievements: [],
+      deathCounts: {},
+      seenEvents: [],
+      clearedStages: [],
+    };
+    try {
+      const raw = localStorage.getItem(STORAGE_PROFILE_KEY);
+      if (!raw) return defaults;
+      const p = JSON.parse(raw);
+      const skins = Array.isArray(p.unlockedSkins) ? p.unlockedSkins.filter((id) => SNAKE_SKINS.some((s) => s.id === id)) : ['classic'];
+      if (!skins.includes('classic')) skins.unshift('classic');
+      const eq = skins.includes(p.equippedSkin) ? p.equippedSkin : 'classic';
+      const achs = Array.isArray(p.achievements) ? p.achievements.filter((id) => ACHIEVEMENTS.some((a) => a.id === id)) : [];
+      const seenSet = new Set(Array.isArray(p.seenEvents) ? p.seenEvents.filter((id) => typeof id === 'string') : []);
+      const clearSet = new Set(Array.isArray(p.clearedStages) ? p.clearedStages.filter((id) => typeof id === 'string') : []);
+      const wins = Math.max(0, Math.floor(Number(p.wins) || 0));
+
+      // Мягкая миграция старых сохранений: если ачивки/победы уже есть — сохраняем доступ
+      if (achs.includes('sans_clean')) { seenSet.add('sans'); clearSet.add('sans'); }
+      if (achs.includes('eye_slayer')) { seenSet.add('eye'); clearSet.add('eye'); }
+      if (achs.includes('reactor_master')) { seenSet.add('s2_p3'); }
+      if (achs.includes('knight_survivor')) {
+        ['s2_p1', 's2_p2', 's2_p3', 's2_p4'].forEach((id) => { seenSet.add(id); clearSet.add(id); });
+      }
+      if (achs.includes('boss_slayer') || achs.includes('risk_champion') || wins > 0) {
+        ['s2_p1', 's2_p2', 's2_p3', 's2_p4', 'boss_p1', 'boss_p2', 'boss_p3_1', 'boss_p3_2', 'boss_p3_3'].forEach((id) => {
+          seenSet.add(id);
+          clearSet.add(id);
+        });
+      }
+      clearSet.forEach((id) => seenSet.add(id));
+
+      return {
+        wins,
+        totalRuns: Math.max(0, Math.floor(Number(p.totalRuns) || 0)),
+        bestCombo: Math.max(1, Number(p.bestCombo) || 1),
+        totalPlaySec: Math.max(0, Math.floor(Number(p.totalPlaySec) || 0)),
+        permMaxHearts: Number(p.permMaxHearts) === 4 ? 4 : 3,
+        unlockedSkins: skins,
+        equippedSkin: eq,
+        achievements: achs,
+        deathCounts: p.deathCounts && typeof p.deathCounts === 'object' ? { ...p.deathCounts } : {},
+        seenEvents: Array.from(seenSet),
+        clearedStages: Array.from(clearSet),
+      };
+    } catch {
+      return defaults;
+    }
+  }
+
+  function hasSeenEvent(id) {
+    return Boolean(S.profile && Array.isArray(S.profile.seenEvents) && S.profile.seenEvents.includes(id));
+  }
+
+  function hasSeenAny(ids) {
+    if (!ids || ids.length === 0) return true;
+    if (!S.profile) return false;
+    return ids.some((id) => hasSeenEvent(id));
+  }
+
+  function isStageCleared(id) {
+    return Boolean(S.profile && Array.isArray(S.profile.clearedStages) && S.profile.clearedStages.includes(id));
+  }
+
+  function isPracticeUnlocked(target) {
+    return isStageCleared(target);
+  }
+
+  function markEventSeen(id) {
+    if (S.isPractice || !S.profile || !id) return false;
+    if (!Array.isArray(S.profile.seenEvents)) S.profile.seenEvents = [];
+    if (S.profile.seenEvents.includes(id)) return false;
+    S.profile.seenEvents.push(id);
+    saveProfile();
+    return true;
+  }
+
+  function recordStageClear(id, toastLabel = null) {
+    if (S.isPractice || !S.profile || !id) return false;
+    if (!Array.isArray(S.profile.seenEvents)) S.profile.seenEvents = [];
+    if (!Array.isArray(S.profile.clearedStages)) S.profile.clearedStages = [];
+    let changed = false;
+    if (!S.profile.seenEvents.includes(id)) {
+      S.profile.seenEvents.push(id);
+      changed = true;
+    }
+    let newlyCleared = false;
+    if (!S.profile.clearedStages.includes(id)) {
+      S.profile.clearedStages.push(id);
+      changed = true;
+      newlyCleared = true;
+    }
+    if (changed) saveProfile();
+    if (newlyCleared && toastLabel) {
+      Fn.showEventToast('🔓 ПРАКТИКА ОТКРЫТА', `Теперь доступен режим: ${toastLabel}`, '#eab308');
+    }
+    return newlyCleared;
+  }
+
+  function saveProfile() {
+    try {
+      localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(S.profile));
+    } catch {
+      // Игнорируем ошибку квоты
+    }
+  }
+
+  function getEquippedSkin() {
+    const id = S.profile ? S.profile.equippedSkin : 'classic';
+    return SNAKE_SKINS.find((s) => s.id === id) || SNAKE_SKINS[0];
+  }
+
+  function unlockAchievement(id) {
+    if (S.isPractice || !S.profile) return false;
+    const ach = ACHIEVEMENTS.find((a) => a.id === id);
+    if (!ach || S.profile.achievements.includes(id)) return false;
+
+    S.profile.achievements.push(id);
+    if (ach.unlockSkin && !S.profile.unlockedSkins.includes(ach.unlockSkin)) {
+      S.profile.unlockedSkins.push(ach.unlockSkin);
+    }
+    if (ach.grantIng && S.alchemy) {
+      Object.entries(ach.grantIng).forEach(([ingId, qty]) => {
+        if (INGREDIENTS[ingId]) {
+          S.alchemy.ingredients[ingId] = (S.alchemy.ingredients[ingId] || 0) + qty;
+        }
+      });
+      Fn.saveAlchemy();
+      Fn.updateAlchemyReadyBadge();
+    }
+    if (ach.grantRiskReward) {
+      S.profile.permMaxHearts = 4;
+      if (S.alchemy) {
+        S.alchemy.maxSlots = 4;
+        Fn.normalizeAlchemyLoadout();
+        Fn.saveAlchemy();
+        Fn.renderHudPotions();
+      }
+    }
+    saveProfile();
+    syncHandheldChrome();
+    if (window.SnakeAudio.playAchievement) window.SnakeAudio.playAchievement();
+    Fn.showEventToast(`🏆 АЧИВКА: ${ach.title.toUpperCase()}`, ach.rewardText, '#ffd60a');
+    return true;
+  }
+
+  function getCurrentDamageSource(fallback = 'Стена арены') {
+    if (S.snakeBoss) {
+      if (S.snakeBoss.subState === 'phase3_3') return 'Змея 2 (Финальный шторм)';
+      if (S.snakeBoss.subState === 'phase3_2') return 'Змея 2 (Погоня)';
+      if (S.snakeBoss.subState === 'phase3_1') return 'Змея 2 (Таран)';
+      if (S.snakeBoss.subState === 'phase2') return 'Змея 2 (Фаза 2)';
+      return 'Змея 2 (Фаза 1)';
+    }
+    if (S.redGauntlet4) return 'Рокочущий Рыцарь (Этап 4)';
+    if (S.redGauntlet3) return 'Реакторы и Орбиталка (Этап 3)';
+    if (S.redGauntlet2) return 'Красная арена (Этап 2)';
+    if (S.redGauntlet) return 'Красная арена (Этап 1)';
+    if (S.twinsEvent) return 'Близнецы (Террария)';
+    if (S.eyeEvent) return 'Глаз Ктулху';
+    if (S.sansEvent) return 'Санс';
+    if (S.minosEvent) return 'Минос Прайм';
+    if (S.greenEvent) return 'Зелёный катаклизм';
+    if (S.disaster) return 'Внезапное бедствие';
+    if (S.timeStop) return 'Тайм-стоп';
+    if (S.deathNote) return 'Тетрадь Смерти';
+    if (S.minesweeper) return 'Сапёр';
+    if (S.tetrisEvent) return 'Тетрис';
+    if (S.paintEvent) return 'MS Paint';
+    if (S.randomEffect) return 'Случайный хаос';
+    return fallback;
+  }
+
+  function getActiveEventHudInfo(now = getWorldNow()) {
+    if (S.snakeBoss) return null;
+    const list = [];
+
+    if (S.redGauntlet4) {
+      const rem = Math.max(0, (S.redGauntlet4.duration - (now - S.redGauntlet4.startTime)) / 1000);
+      list.push({ cat: 'АРЕНА 2 · 4/4', name: 'Рокочущий Рыцарь', stat: `${rem.toFixed(1)}с`, color: '#a855f7' });
+    }
+    if (S.redGauntlet3) {
+      const rem = Math.max(0, (S.redGauntlet3.duration - (now - S.redGauntlet3.startTime)) / 1000);
+      list.push({ cat: 'АРЕНА 2 · 3/4', name: 'Кнопки детонатора', stat: `Откл: ${S.redGauntlet3.defusedCount} · ${rem.toFixed(1)}с`, color: '#22c55e' });
+    }
+    if (S.redGauntlet2) {
+      const rem = Math.max(0, (S.redGauntlet2.duration - (now - S.redGauntlet2.startTime)) / 1000);
+      list.push({ cat: 'АРЕНА 2 · 2/4', name: 'Катки и Бластеры', stat: `${rem.toFixed(1)}с`, color: '#ef4444' });
+    }
+    if (S.redGauntlet) {
+      const rem = Math.max(0, (S.redGauntlet.duration - (now - S.redGauntlet.startTime)) / 1000);
+      list.push({ cat: 'АРЕНА 2 · 1/4', name: 'Молнии и Мины', stat: `${rem.toFixed(1)}с`, color: '#f97316' });
+    }
+    if (S.greenEvent) {
+      list.push({ cat: 'ЗЕЛЁНОЕ ЯБЛОКО', name: 'Кислотный катаклизм', stat: 'Уйди от обвала!', color: '#16a34a' });
+    }
+    if (S.twinsEvent) {
+      const sp = S.twinsEvent.spaz.alive ? S.twinsEvent.spaz.hp : 0;
+      const rt = S.twinsEvent.ret.alive ? S.twinsEvent.ret.hp : 0;
+      list.push({ cat: 'ЯБЛОКО ОТСЫЛОК', name: 'Близнецы', stat: `Спазм: ${sp} · Ретин: ${rt}`, color: '#16a34a' });
+    }
+    if (S.eyeEvent) {
+      list.push({ cat: 'ЯБЛОКО ОТСЫЛОК', name: 'Глаз Ктулху', stat: `HP ${S.eyeEvent.hp}/${S.eyeEvent.maxHp}`, color: '#dc2626' });
+    }
+    if (S.sansEvent) {
+      const sub = S.sansEvent.attack === 'bones' ? 'Волна костей' : 'Гастер-бластеры';
+      list.push({ cat: 'ЯБЛОКО ОТСЫЛОК', name: 'Санс', stat: sub, color: '#0284c7' });
+    }
+    if (S.minosEvent) {
+      list.push({ cat: 'ЯБЛОКО ОТСЫЛОК', name: 'Минос Прайм', stat: `Атак: ${S.minosEvent.attacksLeft + 1}`, color: '#0891b2' });
+    }
+    if (S.disaster) {
+      const dMap = { meteors: 'Метеориты', lasers: 'Лазеры', spikes: 'Шипы', storm: 'Гроза', hail: 'Град' };
+      list.push({ cat: 'ФИОЛЕТОВОЕ ЯБЛОКО', name: dMap[S.disaster.kind] || 'Бедствие', stat: 'Уклоняйся!', color: '#9333ea' });
+    }
+    if (S.timeStop) {
+      list.push({ cat: 'ЗОЛОТОЕ ЯБЛОКО', name: 'Тайм-стоп', stat: S.timeStop.phase === 'frozen' ? 'Время замерло!' : 'Ножи летят!', color: '#ca8a04' });
+    }
+    if (S.deathNote) {
+      list.push({ cat: 'ЗОЛОТОЕ ЯБЛОКО', name: 'Тетрадь Смерти', stat: 'Не стой на клетке!', color: '#475569' });
+    }
+    if (S.minesweeper) {
+      list.push({ cat: 'КРАСНОЕ ЯБЛОКО', name: 'Сапёр', stat: 'Избегай мин!', color: '#dc2626' });
+    }
+    if (S.tetrisEvent) {
+      list.push({ cat: 'КРАСНОЕ ЯБЛОКО', name: 'Тетрис', stat: 'Держись выше!', color: '#2563eb' });
+    }
+    if (S.paintEvent) {
+      list.push({ cat: 'КРАСНОЕ ЯБЛОКО', name: 'MS Paint', stat: 'Стирай стены!', color: '#334155' });
+    }
+    if (S.randomEffect) {
+      const fMap = { spinner: 'Крутилка', arena_pulse: 'Пульс арены', fake_apples: 'Фальшивки', world_rotate: 'Поворот мира', fog_sonar: 'Туман', pinball: 'Пинбол' };
+      list.push({ cat: 'СЛУЧАЙНЫЙ ХАОС', name: fMap[S.randomEffect.kind] || 'Хаос', stat: 'Держись!', color: '#7c3aed' });
+    }
+
+    if (list.length === 0) return null;
+    if (list.length === 1) return list[0];
+
+    return {
+      cat: `БЕДСТВИЯ ×${list.length}`,
+      name: list.map((x) => x.name).join(' + '),
+      stat: list[0].stat,
+      color: list[0].color,
+    };
+  }
+
+  function syncEventHudBar(now = getWorldNow()) {
+    if (!eventHudBarEl) return;
+    // Когда активен босс Змея 2 — нижний слот занимает #boss-bar
+    if (S.snakeBoss) {
+      eventHudBarEl.classList.add('hidden');
+      return;
+    }
+    // В остальное время нижняя панель ВСЕГДА видна, чтобы консоль не меняла размер
+    eventHudBarEl.classList.remove('hidden');
+    const info = S.state === 'playing' ? getActiveEventHudInfo(now) : null;
+    if (!info) {
+      if (eventHudCatEl) {
+        eventHudCatEl.textContent = S.chaosMode ? 'АРЕНА 1' : 'КЛАССИКА';
+        eventHudCatEl.style.background = S.chaosMode ? '#4f46e5' : '#4e8a43';
+      }
+      if (eventHudNameEl) {
+        eventHudNameEl.textContent = S.state === 'playing' ? 'Без угроз' : 'Готов к запуску';
+      }
+      if (eventHudStatEl) {
+        eventHudStatEl.textContent = S.state === 'playing' ? 'Собирай яблоки' : 'Нажми START';
+      }
+      return;
+    }
+    if (eventHudCatEl) {
+      eventHudCatEl.textContent = info.cat;
+      eventHudCatEl.style.background = info.color;
+    }
+    if (eventHudNameEl) eventHudNameEl.textContent = info.name;
+    if (eventHudStatEl) eventHudStatEl.textContent = info.stat;
+  }
+
+  function hideTipSticker() {
+    if (tipStickerEl) tipStickerEl.classList.add('hidden');
+  }
+
+  function showTipSticker(sourceLabel, count) {
+    if (!tipStickerEl || !tipStickerBodyEl) return;
+    const tip = (STAGE_TIPS && STAGE_TIPS[sourceLabel]) || 'Попробуй сварить Эликсир Феникса или Флакон Времени в Гримуаре перед забегом.';
+    if (tipStickerTitleEl) tipStickerTitleEl.textContent = `СОВЕТ · ${sourceLabel}`;
+    tipStickerBodyEl.textContent = tip;
+    if (tipStickerMetaEl) tipStickerMetaEl.textContent = `Попыток на этапе: ${count}`;
+    tipStickerEl.classList.remove('hidden');
+  }
+
+  function recordStageDeath(sourceLabel) {
+    if (S.isPractice || !S.profile || !sourceLabel) return;
+    if (!S.profile.deathCounts || typeof S.profile.deathCounts !== 'object') {
+      S.profile.deathCounts = {};
+    }
+    const next = (S.profile.deathCounts[sourceLabel] || 0) + 1;
+    S.profile.deathCounts[sourceLabel] = next;
+    saveProfile();
+    if (next >= 3) {
+      showTipSticker(sourceLabel, next);
+    }
+  }
+
+  function syncHandheldChrome() {
+    let roomText = 'КЛАССИКА';
+    let ledMode = 'green';
+
+    if (S.isPractice) {
+      roomText = 'ПРАКТИКА';
+      ledMode = 'gold';
+    }
+    if (S.chaosMode && S.currentRoom === 'main') {
+      roomText = 'АРЕНА 1 · ХАОС';
+      ledMode = 'green';
+    }
+    if (S.currentRoom === 'survive' || S.redGauntlet || S.redGauntlet2 || S.redGauntlet3 || S.redGauntlet4) {
+      if (S.redGauntlet4) roomText = 'АРЕНА 2 · РЫЦАРЬ 4/4';
+      else if (S.redGauntlet3) roomText = 'АРЕНА 2 · ДЕТОНАТОР 3/4';
+      else if (S.redGauntlet2) roomText = 'АРЕНА 2 · ЭТАП 2/4';
+      else if (S.redGauntlet) roomText = 'АРЕНА 2 · ЭТАП 1/4';
+      else roomText = 'АРЕНА 2 · ВХОД';
+      ledMode = 'red';
+    }
+    if (S.currentRoom === 'boss' || S.currentRoom === 'final' || S.snakeBoss) {
+      if (S.snakeBoss && S.snakeBoss.subState === 'phase3_3') roomText = 'ФИНАЛ · ЗМЕЯ 2';
+      else if (S.snakeBoss && S.snakeBoss.subState === 'phase3_2') roomText = 'ПОГОНЯ · 3.2';
+      else if (S.snakeBoss && S.snakeBoss.subState === 'phase3_1') roomText = 'ЗМЕЯ 2 · ФАЗА 3.1';
+      else if (S.snakeBoss && S.snakeBoss.subState === 'phase2') roomText = 'ЗМЕЯ 2 · ФАЗА 2';
+      else roomText = 'ЗМЕЯ 2 · ФАЗА 1';
+      ledMode = S.currentRoom === 'final' ? 'gold' : 'blue';
+    }
+    if (S.state === 'won') {
+      roomText = 'ПОБЕДА!';
+      ledMode = 'gold';
+    }
+
+    if (stageBadgeEl) stageBadgeEl.textContent = roomText;
+    if (powerLedEl) {
+      powerLedEl.className = 'led-dot led-' + ledMode;
+    }
+    if (handheldStatusEl) {
+      const modeLbl = S.isPractice ? 'PRACTICE CART' : S.riskPactActive ? 'RISK PACT ×1.5' : 'CHAOS CART v2.0';
+      handheldStatusEl.textContent = modeLbl;
+    }
+    if (gameWrapper) {
+      gameWrapper.classList.toggle('led-theme-red', ledMode === 'red');
+      gameWrapper.classList.toggle('led-theme-blue', ledMode === 'blue');
+      gameWrapper.classList.toggle('led-theme-gold', ledMode === 'gold');
+    }
+    if (goldenShieldBadgeEl) {
+      const showGold = S.goldenHearts > 0 || S.goldenShield;
+      goldenShieldBadgeEl.classList.toggle('hidden', !showGold);
+      if (S.goldenHearts > 0) goldenShieldBadgeEl.textContent = `💛×${S.goldenHearts}`;
+      else if (S.goldenShield) goldenShieldBadgeEl.textContent = '🛡';
+    }
+    if (riskPactBadgeEl) {
+      riskPactBadgeEl.classList.toggle('hidden', !S.riskPactActive);
+    }
+    if (overlayBestLineEl) overlayBestLineEl.textContent = `🏆 ${S.bestScore}`;
+    if (overlayWinsLineEl && S.profile) overlayWinsLineEl.textContent = `⚔ ${S.profile.wins}`;
+  }
+
+  function formatDuration(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  }
+
+  function formatKeyLabel(key) {
+    if (!key) return '?';
+    if (key === ' ') return 'Space';
+    const map = {
+      ArrowUp: '↑',
+      ArrowDown: '↓',
+      ArrowLeft: '←',
+      ArrowRight: '→',
+      Escape: 'Esc',
+    };
+    return map[key] || (key.length === 1 ? key.toUpperCase() : key);
+  }
+
+  function renderKeybindsGrid() {
+    if (!keybindsGridEl || !S.settings) return;
+    const rows = [
+      ['up', 'Вверх'],
+      ['down', 'Вниз'],
+      ['left', 'Влево'],
+      ['right', 'Вправо'],
+      ['restart', 'Рестарт'],
+      ['pause', 'Пауза'],
+      ['slot1', 'Слот 1'],
+      ['slot2', 'Слот 2'],
+      ['slot3', 'Слот 3'],
+      ['slot4', 'Слот 4'],
+    ];
+    keybindsGridEl.innerHTML = rows
+      .map(([action, label]) => {
+        const waiting = S.bindingAction === action;
+        const val = waiting ? '...' : formatKeyLabel(S.settings.keybinds[action]);
+        return `<button type="button" class="bind-chip${waiting ? ' waiting' : ''}" data-bind-action="${action}">
+          <span>${label}</span><kbd>${val}</kbd>
+        </button>`;
+      })
+      .join('');
+  }
+
+  // ===== БЕСТИАРИЙ =====
+  function renderBestiary() {
+    if (!bestiaryListEl || !bestiaryDetailEl) return;
+    bestiaryListEl.innerHTML = BESTIARY_ENTRIES.map((e) => {
+      const active = e.id === selectedBeastId;
+      const seen = hasSeenAny(e.reqSeen);
+      return `<button type="button" class="beast-entry${active ? ' active' : ''}${seen ? '' : ' locked'}" data-beast="${e.id}">
+        <span class="beast-cat">${seen ? e.cat : (e.lockedCat || '???')}</span>
+        <strong>${seen ? e.name : '🔒 ???'}</strong>
+      </button>`;
+    }).join('');
+
+    const cur = BESTIARY_ENTRIES.find((e) => e.id === selectedBeastId) || BESTIARY_ENTRIES[0];
+    if (cur) {
+      const seen = hasSeenAny(cur.reqSeen);
+      if (!seen) {
+        bestiaryDetailEl.innerHTML = `
+          <div class="beast-detail-locked">
+            <div class="beast-detail-head">
+              <span class="beast-tag">ЗАКРЫТО</span>
+              <h3>🔒 Не изучено</h3>
+            </div>
+            <p class="beast-desc">Встреть это событие или испытание в обычном забеге, чтобы открыть запись, тактику и дроп ресурсов без спойлеров.</p>
+          </div>
+        `;
+      } else {
+        bestiaryDetailEl.innerHTML = `
+          <div class="beast-detail-head">
+            <span class="beast-tag">${cur.tag}</span>
+            <h3>${cur.name}</h3>
+          </div>
+          <p class="beast-desc">${cur.desc}</p>
+          <div class="beast-drop-card">
+            <span class="beast-drop-lbl">🎁 ДРОП РЕСУРСОВ</span>
+            <div>${cur.drop}</div>
+          </div>
+          <div class="beast-tip">На сложностях <b>БОЛЬ</b> и <b>АД</b> шанс выпадения выше (×1.3 и ×1.6), а под <b>Эликсиром Жадности</b> ещё ×2.</div>
+        `;
+      }
+    }
+  }
+
+  function openBestiary() {
+    if (!bestiaryOverlayEl) return;
+    renderBestiary();
+    bestiaryOverlayEl.classList.remove('hidden');
+  }
+
+  function closeBestiary() {
+    if (!bestiaryOverlayEl) return;
+    bestiaryOverlayEl.classList.add('hidden');
+  }
+
+  // ===== СКИНЫ, АЧИВКИ И ПРОФИЛЬ =====
+  function renderProfile() {
+    if (!S.profile) return;
+    if (profileStatsEl) {
+      profileStatsEl.innerHTML = `
+        <div class="prof-stat"><b>${S.bestScore}</b><span>Рекорд</span></div>
+        <div class="prof-stat"><b>${S.profile.wins}</b><span>Побед</span></div>
+        <div class="prof-stat"><b>${S.profile.totalRuns}</b><span>Забегов</span></div>
+        <div class="prof-stat"><b>${formatDuration(S.profile.totalPlaySec)}</b><span>В игре</span></div>
+      `;
+    }
+    if (skinsListEl) {
+      skinsListEl.innerHTML = SNAKE_SKINS.map((sk) => {
+        const unlocked = S.profile.unlockedSkins.includes(sk.id);
+        const equipped = S.profile.equippedSkin === sk.id;
+        const hidden = !unlocked && sk.spoilerReq && !hasSeenAny(sk.spoilerReq);
+        const swatchStyle = hidden
+          ? 'background:linear-gradient(135deg,#27272a,#3f3f46);border-style:dashed;'
+          : `background:linear-gradient(90deg, ${sk.body}, ${sk.head});${sk.outline ? ` border-color:${sk.outline};` : ''}`;
+        return `<button type="button" class="skin-card${equipped ? ' equipped' : ''}${unlocked ? '' : ' locked'}" data-skin="${sk.id}" ${unlocked ? '' : 'disabled'}>
+          <span class="skin-swatch" style="${swatchStyle}"></span>
+          <strong>${hidden ? '???' : sk.name}</strong>
+          <small>${equipped ? 'НАДЕТО' : unlocked ? 'ВЫБРАТЬ' : hidden ? '🔒 Секретный облик' : `🔒 ${sk.unlockHint}`}</small>
+        </button>`;
+      }).join('');
+    }
+    if (achievementsListEl) {
+      achievementsListEl.innerHTML = ACHIEVEMENTS.map((a) => {
+        const done = S.profile.achievements.includes(a.id);
+        const hidden = !done && a.spoilerReq && !hasSeenAny(a.spoilerReq);
+        return `<div class="ach-card${done ? ' done' : ''}${hidden ? ' locked' : ''}">
+          <div>
+            <strong>${done ? '☑' : hidden ? '🔒' : '☐'} ${hidden ? 'Скрытое достижение' : a.title}</strong>
+            <div class="ach-desc">${hidden ? 'Встреть соответствующее испытание, чтобы раскрыть условие.' : a.desc}</div>
+          </div>
+          <span class="ach-reward">${done ? 'ПОЛУЧЕНО' : hidden ? '???' : a.rewardText}</span>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  function openProfile() {
+    if (!profileOverlayEl) return;
+    renderProfile();
+    profileOverlayEl.classList.remove('hidden');
+  }
+
+  function closeProfile() {
+    if (!profileOverlayEl) return;
+    profileOverlayEl.classList.add('hidden');
+  }
+
+  // ===== ПРАКТИКА БОССОВ (ОФИЦИАЛЬНЫЙ РЕЖИМ) =====
+  function renderPractice() {
+    if (!practiceGridEl) return;
+    let unlockedCount = 0;
+    practiceGridEl.innerHTML = PRACTICE_TARGETS.map((t) => {
+      const unlocked = isPracticeUnlocked(t.id);
+      if (unlocked) unlockedCount++;
+      return unlocked
+        ? `<button type="button" class="gba-btn" data-practice="${t.id}">${t.icon} ${t.name}</button>`
+        : `<button type="button" class="gba-btn locked" disabled title="Пройди этот этап в обычном забеге, чтобы открыть практику">🔒 ${t.lockedLabel}</button>`;
+    }).join('');
+    if (practiceProgressEl) {
+      practiceProgressEl.textContent = `${unlockedCount} / ${PRACTICE_TARGETS.length}`;
+    }
+  }
+
+  function launchPractice(target) {
+    if (!isPracticeUnlocked(target)) return;
+    closePractice();
+    Fn.startGame();
+    S.isPractice = true;
+    const now = getGameNow();
+    const wNow = getWorldNow();
+    if (!S.chaosMode) {
+      Fn.expandArenaToChaos(now);
+      S.boardPurpleMix = 1;
+    }
+    Fn.clearActiveEventsForAdmin();
+    S.apples = [];
+
+    if (target === 'sans') {
+      Fn.startSansEvent(wNow, false);
+    } else if (target === 'minos') {
+      Fn.startMinosEvent(wNow, false);
+    } else if (target === 'eye') {
+      Fn.startEyeEvent(wNow, false);
+    } else if (target === 'twins') {
+      Fn.startTwinsEvent(wNow, false);
+    } else if (target.startsWith('s2_')) {
+      S.mainDoorOpen = true;
+      S.currentRoom = 'survive';
+      S.surviveTimer = { startTime: wNow, duration: 120000 };
+      const len = S.snake.length;
+      S.dir = { x: 0, y: -1 };
+      S.snake = Array.from({ length: len }, (_, i) => ({ x: 55, y: 24 + i }));
+      S.prevSnake = S.snake.map((s) => ({ ...s }));
+      S.inputQueue = [];
+      S.camX = 38 * S.cellSize + CANVAS_W / 2;
+      S.camY = C.CANVAS_H / 2;
+      phaseBadge.textContent = 'ПРАКТИКА';
+      eventTimerBadge.classList.remove('hidden');
+      if (target === 's2_p1') Fn.startRedGauntlet(wNow);
+      else if (target === 's2_p2') Fn.startRedGauntlet2(wNow);
+      else if (target === 's2_p3') Fn.startRedGauntlet3(wNow);
+      else if (target === 's2_p4') Fn.startRedGauntlet4(wNow);
+    } else if (target.startsWith('boss_')) {
+      S.mainDoorOpen = true;
+      S.surviveDoorOpen = true;
+      S.currentRoom = target === 'boss_p3_3' ? 'final' : 'boss';
+      const len = Math.max(4, S.snake.length);
+      S.dir = { x: 1, y: 0 };
+      if (target === 'boss_p3_3') {
+        S.escapeDoorOpen = true;
+        S.finalDoorOpen = true;
+        S.snake = Array.from({ length: len }, (_, i) => ({ x: C.FINAL_XMIN + 5 - Math.min(4, i), y: 15 + Math.max(0, i - 4) }));
+        S.camX = C.FINAL_XMIN * S.cellSize + CANVAS_W / 2;
+        S.camY = 15 * S.cellSize;
+      } else {
+        S.snake = Array.from({ length: len }, (_, i) => ({ x: 96 - i, y: 15 }));
+        S.camX = clamp((96 + 0.5) * S.cellSize, 84 * S.cellSize + CANVAS_W / 2, 124 * S.cellSize - CANVAS_W / 2);
+        S.camY = 15 * S.cellSize;
+      }
+      S.prevSnake = S.snake.map((s) => ({ ...s }));
+      S.inputQueue = [];
+      if (target === 'boss_p1') Fn.startBossPhase1Direct(wNow, 0);
+      else if (target === 'boss_p2') Fn.startBossPhase2Direct(wNow);
+      else if (target === 'boss_p3_1') Fn.startBossStage31Direct(wNow);
+      else if (target === 'boss_p3_3') Fn.startBossStage33Direct(wNow);
+    }
+
+    syncHandheldChrome();
+    Fn.showEventToast('🎮 ПРАКТИКА', 'Без дропа ресурсов и рекордов — оттачивай скилл!', '#eab308');
+  }
+
+  function openPractice() {
+    if (!practiceOverlayEl) return;
+    renderPractice();
+    practiceOverlayEl.classList.remove('hidden');
+  }
+
+  function closePractice() {
+    if (!practiceOverlayEl) return;
+    practiceOverlayEl.classList.add('hidden');
+  }
+
+  // ===== ПОДПИСКИ =====
+  if (overlayBestiaryBtn) overlayBestiaryBtn.addEventListener('click', openBestiary);
+  if (bestiaryCloseBtn) bestiaryCloseBtn.addEventListener('click', closeBestiary);
+  document.querySelectorAll('[data-journal-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.journalTab;
+      if (target === 'bestiary') {
+        closeProfile();
+        openBestiary();
+      } else if (target === 'profile') {
+        closeBestiary();
+        openProfile();
+      }
+    });
+  });
+  document.querySelectorAll('[data-open-craft]').forEach((btn) => {
+    btn.addEventListener('click', () => Fn.openCraftOverlay && Fn.openCraftOverlay());
+  });
+  if (bestiaryListEl) {
+    bestiaryListEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-beast]');
+      if (!btn) return;
+      selectedBeastId = btn.dataset.beast;
+      renderBestiary();
+    });
+  }
+
+  if (overlayProfileBtn) overlayProfileBtn.addEventListener('click', openProfile);
+  if (profileCloseBtn) profileCloseBtn.addEventListener('click', closeProfile);
+  if (skinsListEl) {
+    skinsListEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-skin]');
+      if (!btn) return;
+      const skId = btn.dataset.skin;
+      if (S.profile.unlockedSkins.includes(skId)) {
+        S.profile.equippedSkin = skId;
+        saveProfile();
+        renderProfile();
+        if (window.SnakeAudio.playUiClick) window.SnakeAudio.playUiClick();
+      }
+    });
+  }
+
+  if (overlayPracticeBtn) overlayPracticeBtn.addEventListener('click', openPractice);
+  if (practiceCloseBtn) practiceCloseBtn.addEventListener('click', closePractice);
+  if (practiceGridEl) {
+    practiceGridEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-practice]');
+      if (!btn || btn.disabled) return;
+      launchPractice(btn.dataset.practice);
+    });
+  }
+
+  if (tipStickerCloseEl) {
+    tipStickerCloseEl.addEventListener('click', hideTipSticker);
+  }
+
+  if (keybindsGridEl) {
+    keybindsGridEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-bind-action]');
+      if (!btn) return;
+      S.bindingAction = btn.dataset.bindAction;
+      renderKeybindsGrid();
+    });
+  }
+  if (keybindsResetBtn) {
+    keybindsResetBtn.addEventListener('click', () => {
+      S.settings.keybinds = { ...DEFAULT_KEYBINDS };
+      S.bindingAction = null;
+      saveSettings();
+      renderKeybindsGrid();
+      Fn.renderHudPotions();
+    });
+  }
+
+  S.profile = loadProfile();
+  if (S.profile.permMaxHearts === 4 && S.alchemy && S.alchemy.maxSlots < 4) {
+    S.alchemy.maxSlots = 4;
+    Fn.normalizeAlchemyLoadout();
+    Fn.saveAlchemy();
+  }
+  syncHandheldChrome();
+
+  Object.assign(Fn, {
+    loadProfile,
+    saveProfile,
+    hasSeenEvent,
+    hasSeenAny,
+    isStageCleared,
+    isPracticeUnlocked,
+    markEventSeen,
+    recordStageClear,
+    getEquippedSkin,
+    unlockAchievement,
+    getCurrentDamageSource,
+    syncHandheldChrome,
+    getActiveEventHudInfo,
+    syncEventHudBar,
+    showTipSticker,
+    hideTipSticker,
+    recordStageDeath,
+    formatDuration,
+    formatKeyLabel,
+    renderKeybindsGrid,
+    renderBestiary,
+    openBestiary,
+    closeBestiary,
+    renderProfile,
+    openProfile,
+    closeProfile,
+    renderPractice,
+    launchPractice,
+    openPractice,
+    closePractice,
+  });
+})(window.SnakeApp);
