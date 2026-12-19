@@ -4750,7 +4750,12 @@ body[data-theme="onyx"] .menu-title-wrap { border-bottom-color: #4a556e !importa
     border-left-width: 3px !important;
     max-width: 94% !important;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45) !important;
-    opacity: 0.92 !important;
+    opacity: 0.92;
+  }
+
+  .event-toast.hidden {
+    display: none !important;
+    opacity: 0 !important;
   }
 
   .event-toast-dot {
@@ -4904,30 +4909,36 @@ body {
 
   .game-wrapper.handheld-shell {
     width: 100% !important;
-    max-width: 520px !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
     height: 100% !important;
     max-height: 100dvh !important;
-    padding: 6px 6px 7px !important;
-    border-radius: 14px !important;
-    border-width: 2.5px !important;
+    padding: 5px 5px 6px !important;
+    border-radius: 12px !important;
+    border-width: 2px !important;
     display: flex !important;
     flex-direction: column !important;
-    justify-content: space-between !important;
-    gap: 4px !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
     overflow: hidden !important;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45) !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42) !important;
   }
 
   .handheld-bezel {
-    padding: 5px 6px 6px !important;
-    border-radius: 10px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    padding: 4px 5px 5px !important;
+    border-radius: 9px !important;
     border-width: 2px !important;
     gap: 4px !important;
-    flex: 1 1 auto !important;
+    flex: 0 0 auto !important;
     min-height: 0 !important;
     display: flex !important;
     flex-direction: column !important;
-    justify-content: center !important;
+    justify-content: flex-start !important;
+    overflow: hidden !important;
   }
 
   .bezel-status-row {
@@ -4961,6 +4972,9 @@ body {
   }
 
   .top-bar.gba-win {
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
     height: 36px !important;
     min-height: 36px !important;
     max-height: 36px !important;
@@ -4996,8 +5010,32 @@ body {
     height: 13px !important;
   }
 
+  .top-bar.gba-win .hud-center {
+    order: 0 !important;
+    width: auto !important;
+    flex: 0 1 auto !important;
+    gap: 3px !important;
+    justify-content: center !important;
+  }
+
+  .potion-hud-bar {
+    gap: 3px !important;
+  }
+
+  .potion-slot-btn {
+    width: 26px !important;
+    height: 26px !important;
+    border-radius: 4px !important;
+  }
+
+  .potion-slot-key {
+    font-size: 7.5px !important;
+    padding: 0 2px !important;
+  }
+
   .controls-bar {
     gap: 4px !important;
+    margin-left: auto !important;
   }
 
   .icon-btn {
@@ -5023,7 +5061,9 @@ body {
   }
 
   .board-frame {
-    flex: 1 1 auto !important;
+    flex: 0 0 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
     min-height: 0 !important;
     padding: 0 !important;
     display: flex !important;
@@ -5033,11 +5073,11 @@ body {
   }
 
   #game-canvas {
-    width: auto !important;
-    height: auto !important;
+    width: 100% !important;
     max-width: 100% !important;
-    max-height: 100% !important;
-    aspect-ratio: 612 / 540 !important;
+    height: auto !important;
+    max-height: calc(100dvh - 300px) !important;
+    object-fit: contain !important;
   }
 
   .event-hud-bar {
@@ -5094,18 +5134,23 @@ body {
 
   /* Компактный, удобный D-pad под большой палец (без дубля кнопки Пауза) */
   .mobile-controls {
-    padding: 7px 10px !important;
-    border-radius: 10px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    padding: 12px 10px !important;
+    border-radius: 12px !important;
     background: rgba(12, 16, 24, 0.78) !important;
     border: 1px solid rgba(255, 255, 255, 0.1) !important;
     justify-content: center !important;
     gap: 14px !important;
-    flex-shrink: 0 !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: 220px !important;
   }
 
   .dpad {
-    grid-template-columns: repeat(3, 54px) !important;
-    grid-template-rows: repeat(3, 46px) !important;
+    grid-template-columns: repeat(3, 56px) !important;
+    grid-template-rows: repeat(3, 50px) !important;
     gap: 5px !important;
   }
 
@@ -5144,7 +5189,12 @@ body {
     border-left-width: 3px !important;
     max-width: 96% !important;
     box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45) !important;
-    opacity: 0.94 !important;
+    opacity: 0.94;
+  }
+
+  .event-toast.hidden {
+    display: none !important;
+    opacity: 0 !important;
   }
 
   .event-toast-dot {

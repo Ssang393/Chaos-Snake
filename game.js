@@ -2172,7 +2172,11 @@
   function isMobileControlsActive() {
     if (S.settings.mobileControls === 'on') return true;
     if (S.settings.mobileControls === 'off') return false;
-    return window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 820;
+    return (
+      window.matchMedia('(pointer: coarse)').matches ||
+      navigator.maxTouchPoints > 0 ||
+      Math.min(window.innerWidth, window.innerHeight) <= 640
+    );
   }
 
   function updateMobileControlsVisibility() {
@@ -2679,6 +2683,7 @@
       S.settings.zoom = clamp(Math.round(Number(zoomSliderEl.value) / 5) * 5, 70, 130);
       saveSettings();
       syncSettingsUI();
+      if (Fn.updateCamera) Fn.updateCamera(1);
     });
   }
 

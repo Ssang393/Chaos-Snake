@@ -848,7 +848,7 @@
 
     // Пользовательская настройка приближения/масштаба (70%–130%)
     const userZoom = clamp((S.settings && S.settings.zoom ? S.settings.zoom : 100) / 100, 0.7, 1.3);
-    if (S.state === 'playing' && userZoom !== 1) {
+    if (userZoom !== 1 && (S.state === 'playing' || S.state === 'paused' || S.isPaused)) {
       zoom *= userZoom;
     }
 
@@ -2404,7 +2404,8 @@
   }
 
   function updateCamera(dt) {
-    if (!S.chaosMode || S.snake.length === 0) {
+    const userZoom = clamp((S.settings && S.settings.zoom ? S.settings.zoom : 100) / 100, 0.7, 1.3);
+    if (S.snake.length === 0) {
       S.camX = CANVAS_W / 2;
       S.camY = CANVAS_H / 2;
       return;
@@ -2412,15 +2413,42 @@
     const head = S.snake[0];
     let tx = CANVAS_W / 2;
     let ty = CANVAS_H / 2;
+    if (!S.chaosMode) {
+      if (userZoom > 1.01) {
+        const halfW = (CANVAS_W / 2) / userZoom;
+        const halfH = (CANVAS_H / 2) / userZoom;
+        tx = clamp((head.x + 0.5) * S.cellSize, halfW, CANVAS_W - halfW);
+        ty = clamp((head.y + 0.5) * S.cellSize, halfH, CANVAS_H - halfH);
+      }
+      const k = Math.min(1, dt * 8);
+      S.camX = lerp(S.camX, tx, k);
+      S.camY = lerp(S.camY, ty, k);
+      return;
+    }
     if (S.snakeBoss && S.snakeBoss.camOverride) {
       tx = S.snakeBoss.camOverride.x;
       ty = S.snakeBoss.camOverride.y;
     } else if (Fn.isInMain(head.x, head.y)) {
-      tx = CANVAS_W / 2;
-      ty = CANVAS_H / 2;
+      if (userZoom > 1.01) {
+        const halfW = (CANVAS_W / 2) / userZoom;
+        const halfH = (CANVAS_H / 2) / userZoom;
+        tx = clamp((head.x + 0.5) * S.cellSize, halfW, CANVAS_W - halfW);
+        ty = clamp((head.y + 0.5) * S.cellSize, halfH, CANVAS_H - halfH);
+      } else {
+        tx = CANVAS_W / 2;
+        ty = CANVAS_H / 2;
+      }
     } else if (Fn.isInSurvive(head.x, head.y)) {
-      tx = 38 * S.cellSize + CANVAS_W / 2;
-      ty = CANVAS_H / 2;
+      if (userZoom > 1.01) {
+        const baseL = 38 * S.cellSize;
+        const halfW = (CANVAS_W / 2) / userZoom;
+        const halfH = (CANVAS_H / 2) / userZoom;
+        tx = clamp((head.x + 0.5) * S.cellSize, baseL + halfW, baseL + CANVAS_W - halfW);
+        ty = clamp((head.y + 0.5) * S.cellSize, halfH, CANVAS_H - halfH);
+      } else {
+        tx = 38 * S.cellSize + CANVAS_W / 2;
+        ty = CANVAS_H / 2;
+      }
     } else if (Fn.isInBoss(head.x, head.y)) {
       const minX = 84 * S.cellSize + CANVAS_W / 2;
       const maxX = 124 * S.cellSize - CANVAS_W / 2;
