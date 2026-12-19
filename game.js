@@ -2,7 +2,7 @@
   'use strict';
   const { C, DOM, S, U, Fn, Bake } = App;
   const { CHAOS_TICK_MS, CLASSIC_TICK_MS, APPLE_TYPES, MAX_HEARTS, BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, STORAGE_BEST_KEY, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_XMAX, GRAY_APPLE_TYPE, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, ctx, canvas, DIFFICULTIES, INGREDIENTS, POTION_RECIPES, DEFAULT_KEYBINDS, CONSOLE_THEMES } = C;
-  const { eventToastTitleEl, eventToastDescEl, eventToastDotEl, eventToastEl, heartsDisplay, healComboBadge, burnBadgeEl, phaseBadge, pauseOverlay, pauseBtn, gameWrapper, boardFrame, eventTimerBadge, scoreEl, overlayEl, playBtn, bestScoreEl, overlayTitleEl, finalScoreEl, finalBestEl, overlayStatsEl, overlayHintEl, mobileControlsEl, mobileContextHintEl, diffBadgeEl, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, soundBtn, settingsOverlay, adminPanel, craftOverlayEl, mobilePauseBtn, settingsBtn, overlaySettingsBtn, pauseSettingsBtn, settingsCloseBtn, settingsDoneBtn, resumeBtn, adminCloseBtn, admGodBtn, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, profileOverlayEl, practiceOverlayEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, menuSnackBannerEl, volumeSliderEl, volumeValEl, toggleCrtEl, themeGridEl } = DOM;
+  const { eventToastTitleEl, eventToastDescEl, eventToastDotEl, eventToastEl, heartsDisplay, healComboBadge, burnBadgeEl, phaseBadge, pauseOverlay, pauseBtn, gameWrapper, boardFrame, eventTimerBadge, scoreEl, overlayEl, playBtn, bestScoreEl, overlayTitleEl, finalScoreEl, finalBestEl, overlayStatsEl, overlayHintEl, mobileControlsEl, mobileContextHintEl, diffBadgeEl, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, soundBtn, settingsOverlay, adminPanel, craftOverlayEl, mobilePauseBtn, settingsBtn, overlaySettingsBtn, pauseSettingsBtn, settingsCloseBtn, settingsDoneBtn, resumeBtn, adminCloseBtn, admGodBtn, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, profileOverlayEl, practiceOverlayEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, menuSnackBannerEl, volumeSliderEl, volumeValEl, zoomSliderEl, zoomValEl, toggleCrtEl, themeGridEl } = DOM;
   const { getGameNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, getMaxHearts, getDifficulty, clamp, getWorldNow, lerp, easeInOutCubic, areApplesMuted, saveSettings } = U;
 
   let extraRoomsCache = null;
@@ -548,6 +548,7 @@
     S.state = 'playing';
     overlayEl.classList.add('hidden');
     pauseBtn.classList.remove('hidden');
+    if (Fn.hideTipSticker) Fn.hideTipSticker();
     playBtn.blur();
   }
 
@@ -1666,6 +1667,12 @@
 
   function drawWorldMap(now) {
     if (!S.chaosMode) return;
+    // Viewport culling по X — на слабых телефонах не рисуем невидимые комнаты!
+    const zMin = Math.max(0.5, (S.settings && S.settings.zoom ? S.settings.zoom : 100) / 100);
+    const halfVisX = (CANVAS_W / 2) / zMin + S.cellSize * 4;
+    const visLeft = S.camX - halfVisX;
+    const visRight = S.camX + halfVisX;
+    if (visRight < 14 * S.cellSize) return;
     const cache = ensureExtraRoomsCache();
 
     // 1. Красный U-коридор сверху (от MAIN x:15..17 к SURVIVE x:53..55 через y:-8..-6)
@@ -2200,6 +2207,9 @@
     if (toggleCrtEl) toggleCrtEl.checked = S.settings.crtScanlines !== false;
     if (volumeSliderEl) volumeSliderEl.value = String(Math.round((S.settings.sfxVolume ?? 0.85) * 100));
     if (volumeValEl) volumeValEl.textContent = `${Math.round((S.settings.sfxVolume ?? 0.85) * 100)}%`;
+    const zoomPct = Math.max(70, Math.min(130, Math.round((S.settings.zoom ?? 100) / 5) * 5));
+    if (zoomSliderEl) zoomSliderEl.value = String(zoomPct);
+    if (zoomValEl) zoomValEl.textContent = `${zoomPct}%`;
     if (gameWrapper) gameWrapper.classList.toggle('no-crt', S.settings.crtScanlines === false);
     const themeId = CONSOLE_THEMES.some((t) => t.id === S.settings.theme) ? S.settings.theme : 'indigo';
     if (document.body && document.body.dataset) {
@@ -2659,6 +2669,14 @@
   if (volumeSliderEl) {
     volumeSliderEl.addEventListener('input', () => {
       S.settings.sfxVolume = clamp(Number(volumeSliderEl.value) / 100, 0, 1);
+      saveSettings();
+      syncSettingsUI();
+    });
+  }
+
+  if (zoomSliderEl) {
+    zoomSliderEl.addEventListener('input', () => {
+      S.settings.zoom = clamp(Math.round(Number(zoomSliderEl.value) / 5) * 5, 70, 130);
       saveSettings();
       syncSettingsUI();
     });

@@ -4563,15 +4563,16 @@ body[data-theme="onyx"] .menu-title-wrap { border-bottom-color: #4a556e !importa
   color: #7c5815;
 }
 
-/* На небольших экранах стикер аккуратно ложится под консоль */
+/* На небольших экранах стикер остаётся компактным и не растягивается */
 @media (max-width: 1120px) {
   .tip-sticker {
-    position: relative;
-    right: auto;
-    bottom: auto;
-    width: 100%;
-    margin-top: 10px;
-    transform: rotate(-0.8deg);
+    position: fixed;
+    right: 10px;
+    bottom: 10px;
+    width: auto;
+    max-width: 220px;
+    margin-top: 0;
+    transform: rotate(-1deg);
   }
 }
 
@@ -4718,6 +4719,133 @@ body[data-theme="onyx"] .menu-title-wrap { border-bottom-color: #4a556e !importa
 .grimoire-stamp.spoiler-hidden {
   opacity: 0.45;
   filter: grayscale(0.8);
+}
+
+/* =====================================================================
+   ОПТИМИЗАЦИЯ СЛАБЫХ УСТРОЙСТВ: без тяжёлого SVG-шума и blur на мобилках
+   + МИНИ-СТИКЕР + МИНИ-ТОСТЫ + НАСТОЯЩИЙ ГОРИЗОНТАЛЬНЫЙ РЕЖИМ
+   ===================================================================== */
+
+@media (max-width: 920px), (pointer: coarse) {
+  .game-wrapper.handheld-shell {
+    background: linear-gradient(180deg, var(--shell-top) 0%, var(--shell-bot) 100%) !important;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42) !important;
+  }
+
+  .overlay,
+  .pause-overlay,
+  .settings-overlay,
+  .mg-overlay {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* Тосты о событиях никогда не закрывают пол-арены! */
+  .event-toast {
+    bottom: 5px !important;
+    top: auto !important;
+    padding: 3px 9px !important;
+    gap: 6px !important;
+    border-radius: 4px !important;
+    border-left-width: 3px !important;
+    max-width: 94% !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45) !important;
+    opacity: 0.92 !important;
+  }
+
+  .event-toast-dot {
+    width: 6px !important;
+    height: 6px !important;
+  }
+
+  .event-toast-text strong {
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    max-width: 72vw !important;
+  }
+
+  .event-toast-text span {
+    display: none !important;
+  }
+
+  /* Маленький аккуратный стикер — НЕ растягивается на весь экран и НЕ мешает кнопкам! */
+  .tip-sticker {
+    position: fixed !important;
+    right: max(6px, env(safe-area-inset-right)) !important;
+    bottom: max(6px, env(safe-area-inset-bottom)) !important;
+    left: auto !important;
+    top: auto !important;
+    width: auto !important;
+    max-width: 210px !important;
+    padding: 6px 8px 6px !important;
+    transform: rotate(-1deg) !important;
+    box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.35) !important;
+    z-index: 95 !important;
+  }
+
+  .tip-sticker .sticker-tape {
+    display: none !important;
+  }
+
+  .tip-sticker .sticker-head {
+    margin-bottom: 2px !important;
+    padding-bottom: 2px !important;
+  }
+
+  .tip-sticker .sticker-head strong {
+    font-size: 9px !important;
+  }
+
+  .tip-sticker .sticker-body {
+    font-size: 9.5px !important;
+    line-height: 1.25 !important;
+  }
+
+  .tip-sticker .sticker-meta {
+    font-size: 8.5px !important;
+    margin-top: 2px !important;
+  }
+}
+
+/* Порог ландшафта поднят до max-height: 640px (включая высокие телефоны и WebView!) */
+@media (orientation: landscape) and (max-height: 640px) {
+  .handheld-bezel {
+    max-width: calc(100vw - 260px) !important;
+  }
+
+  #game-canvas {
+    max-height: calc(100dvh - 68px) !important;
+    max-width: calc(100vw - 274px) !important;
+    aspect-ratio: 612 / 540 !important;
+  }
+
+  .menu-card {
+    padding: 10px 14px !important;
+    gap: 6px !important;
+    width: min(88vw, 480px) !important;
+  }
+
+  .menu-title-wrap {
+    padding-bottom: 6px !important;
+    gap: 4px !important;
+  }
+
+  .menu-card .gba-pixel-title {
+    font-size: 16px !important;
+    line-height: 1.2 !important;
+  }
+
+  .menu-card .overlay-stats {
+    padding: 6px !important;
+  }
+
+  .menu-card .gba-btn {
+    padding: 7px 10px !important;
+    font-size: 11.5px !important;
+  }
 }
 
 /* =====================================================================
@@ -5085,7 +5213,7 @@ body {
 }
 
 /* ===== ГОРИЗОНТАЛЬНЫЙ РЕЖИМ НА ТЕЛЕФОНЕ: ВСЁ НА ОДНОМ ЭКРАНЕ БЕЗ СКРОЛЛА ===== */
-@media (orientation: landscape) and (max-height: 580px) {
+@media (orientation: landscape) and (max-height: 640px) {
   html,
   body {
     height: 100dvh !important;

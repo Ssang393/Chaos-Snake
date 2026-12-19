@@ -803,6 +803,8 @@
   const overlayMenuBtn = document.getElementById('overlay-menu-btn');
   const volumeSliderEl = document.getElementById('volume-slider');
   const volumeValEl = document.getElementById('volume-val');
+  const zoomSliderEl = document.getElementById('zoom-slider');
+  const zoomValEl = document.getElementById('zoom-val');
   const toggleCrtEl = document.getElementById('toggle-crt');
   const keybindsGridEl = document.getElementById('keybinds-grid');
   const keybindsResetBtn = document.getElementById('keybinds-reset-btn');
@@ -1009,6 +1011,7 @@
       screenShake: true,
       soundEnabled: true,
       sfxVolume: 0.85,
+      zoom: 100,
       crtScanlines: true,
       theme: 'indigo',
       keybinds: { ...DEFAULT_KEYBINDS },
@@ -1026,6 +1029,7 @@
         });
       }
       const vol = Number(parsed.sfxVolume);
+      const zm = Number(parsed.zoom);
       return {
         difficulty: DIFFICULTIES[parsed.difficulty] ? parsed.difficulty : 'normal',
         mobileControls: ['auto', 'on', 'off'].includes(parsed.mobileControls)
@@ -1035,6 +1039,7 @@
         screenShake: parsed.screenShake !== false,
         soundEnabled: parsed.soundEnabled !== false,
         sfxVolume: Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 0.85,
+        zoom: Number.isFinite(zm) ? Math.max(70, Math.min(130, Math.round(zm / 5) * 5)) : 100,
         crtScanlines: parsed.crtScanlines !== false,
         theme: CONSOLE_THEMES.some((t) => t.id === parsed.theme) ? parsed.theme : 'indigo',
         keybinds: kb,
@@ -1177,7 +1182,7 @@
     BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, CLASSIC_TICK_MS, CHAOS_TICK_MS, STORAGE_BEST_KEY, STORAGE_SETTINGS_KEY, STORAGE_ALCHEMY_KEY, STORAGE_PROFILE_KEY, DIFFICULTIES, APPLE_TYPES, GREEN_BOARD, PURPLE_BOARD, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, FROZEN_BOARD, canvas, ctx, INGREDIENTS, POTION_RECIPES, SNAKE_SKINS, ACHIEVEMENTS, PRACTICE_TARGETS, BESTIARY_ENTRIES, DEFAULT_KEYBINDS, CONSOLE_THEMES, STAGE_TIPS, MAX_HEARTS, BOSS_XMIN, BOSS_XMAX, BOSS_YMIN, BOSS_YMAX, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_CENTER_XMIN, BOSS_CENTER_XMAX, BOSS_CENTER_YMIN, BOSS_CENTER_YMAX, GRAY_APPLE_TYPE, SPRITES,
   };
   const DOM = {
-    gameWrapper, boardFrame, phaseBadge, potionHudBarEl, eventTimerBadge, heartsDisplay, scoreEl, bestScoreEl, overlayEl, overlayTitleEl, overlayStatsEl, overlayHintEl, finalScoreEl, finalBestEl, playBtn, soundBtn, pauseBtn, pauseOverlay, resumeBtn, adminPanel, adminCloseBtn, admGodBtn, diffBadgeEl, settingsBtn, settingsOverlay, settingsCloseBtn, settingsDoneBtn, overlaySettingsBtn, overlayCraftBtn, craftReadyPillEl, craftOverlayEl, craftCloseBtn, craftIngredientsListEl, craftRecipesListEl, craftLoadoutSlotsEl, craftCauldronStatusEl, craftSlotsCounterEl, craftTabRecipesBtn, craftTabBagBtn, craftLeftRecipesView, craftLeftBagView, craftBagFullEl, craftFilterAvailBtn, craftPrevPageBtn, craftNextPageBtn, craftPageNumEl, craftIngHintEl, craftDetailNumEl, craftRecipeDetailEl, pauseSettingsBtn, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, mobileControlsEl, mobileContextHintEl, mobilePauseBtn, bossBarEl, bossAppleIconEl, bossScoreEl, bossBestScoreEl, bossHeartsDisplayEl, bossNameBadgeEl, bossPhaseBadgeEl, bossGoalPillEl, bossGoalLabelEl, bossGoalValEl, bossMeterWrapEl, bossMeterLabelEl, bossMeterFillEl, burnBadgeEl, mgOverlayEl, mgTitleEl, mgSubtitleEl, mgTimerEl, mgBodyEl, mgStatusEl, eventToastEl, eventToastDotEl, eventToastTitleEl, eventToastDescEl, healComboBadge, activeBuffsBarEl, stageBadgeEl, powerLedEl, handheldStatusEl, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, bestiaryCloseBtn, bestiaryListEl, bestiaryDetailEl, profileOverlayEl, profileCloseBtn, skinsListEl, achievementsListEl, profileStatsEl, practiceOverlayEl, practiceCloseBtn, practiceGridEl, practiceProgressEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, volumeSliderEl, volumeValEl, toggleCrtEl, keybindsGridEl, keybindsResetBtn, themeGridEl, eventHudBarEl, eventHudCatEl, eventHudNameEl, eventHudStatEl, tipStickerEl, tipStickerTitleEl, tipStickerBodyEl, tipStickerMetaEl, tipStickerCloseEl, overlayBestLineEl, overlayWinsLineEl, goldenShieldBadgeEl, riskPactBadgeEl, menuSnackBannerEl,
+    gameWrapper, boardFrame, phaseBadge, potionHudBarEl, eventTimerBadge, heartsDisplay, scoreEl, bestScoreEl, overlayEl, overlayTitleEl, overlayStatsEl, overlayHintEl, finalScoreEl, finalBestEl, playBtn, soundBtn, pauseBtn, pauseOverlay, resumeBtn, adminPanel, adminCloseBtn, admGodBtn, diffBadgeEl, settingsBtn, settingsOverlay, settingsCloseBtn, settingsDoneBtn, overlaySettingsBtn, overlayCraftBtn, craftReadyPillEl, craftOverlayEl, craftCloseBtn, craftIngredientsListEl, craftRecipesListEl, craftLoadoutSlotsEl, craftCauldronStatusEl, craftSlotsCounterEl, craftTabRecipesBtn, craftTabBagBtn, craftLeftRecipesView, craftLeftBagView, craftBagFullEl, craftFilterAvailBtn, craftPrevPageBtn, craftNextPageBtn, craftPageNumEl, craftIngHintEl, craftDetailNumEl, craftRecipeDetailEl, pauseSettingsBtn, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, mobileControlsEl, mobileContextHintEl, mobilePauseBtn, bossBarEl, bossAppleIconEl, bossScoreEl, bossBestScoreEl, bossHeartsDisplayEl, bossNameBadgeEl, bossPhaseBadgeEl, bossGoalPillEl, bossGoalLabelEl, bossGoalValEl, bossMeterWrapEl, bossMeterLabelEl, bossMeterFillEl, burnBadgeEl, mgOverlayEl, mgTitleEl, mgSubtitleEl, mgTimerEl, mgBodyEl, mgStatusEl, eventToastEl, eventToastDotEl, eventToastTitleEl, eventToastDescEl, healComboBadge, activeBuffsBarEl, stageBadgeEl, powerLedEl, handheldStatusEl, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, bestiaryCloseBtn, bestiaryListEl, bestiaryDetailEl, profileOverlayEl, profileCloseBtn, skinsListEl, achievementsListEl, profileStatsEl, practiceOverlayEl, practiceCloseBtn, practiceGridEl, practiceProgressEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, volumeSliderEl, volumeValEl, zoomSliderEl, zoomValEl, toggleCrtEl, keybindsGridEl, keybindsResetBtn, themeGridEl, eventHudBarEl, eventHudCatEl, eventHudNameEl, eventHudStatEl, tipStickerEl, tipStickerTitleEl, tipStickerBodyEl, tipStickerMetaEl, tipStickerCloseEl, overlayBestLineEl, overlayWinsLineEl, goldenShieldBadgeEl, riskPactBadgeEl, menuSnackBannerEl,
   };
   const U = {
     loadSettings, saveSettings, getDifficulty, setShadow, areApplesMuted, getGameNow, getWorldNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, getMaxHearts, getDifficultyDropMult, lerp, clamp, easeOutCubic, easeInOutCubic, mixRgb, distToSegment, pointToSegmentDist,
@@ -1193,8 +1198,14 @@
       return { canvas: c, ctx: g };
     }
 
+    const MAX_CACHE = 240;
+
     function memo(key, builder) {
       if (cache.has(key)) return cache.get(key);
+      if (cache.size >= MAX_CACHE) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey !== undefined) cache.delete(oldestKey);
+      }
       const val = builder();
       cache.set(key, val);
       return val;

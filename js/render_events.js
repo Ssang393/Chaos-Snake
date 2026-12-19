@@ -22,6 +22,16 @@
   const boardCacheCtx = boardCacheCanvas.getContext('2d');
   let boardCacheKey = '';
 
+  const trailColorPrefixCache = new Map();
+  function getTrailColorPrefix(trailStr) {
+    if (!trailStr) return 'rgba(199, 125, 255, ';
+    if (trailColorPrefixCache.has(trailStr)) return trailColorPrefixCache.get(trailStr);
+    const idx = trailStr.lastIndexOf(',');
+    const pref = idx >= 0 ? trailStr.slice(0, idx + 1) + ' ' : 'rgba(199, 125, 255, ';
+    trailColorPrefixCache.set(trailStr, pref);
+    return pref;
+  }
+
   const msCacheCanvas = document.createElement('canvas');
   msCacheCanvas.width = CANVAS_W;
   msCacheCanvas.height = CANVAS_H;
@@ -135,8 +145,9 @@
       return;
     }
 
-    let lightColor = mixRgb(GREEN_BOARD.light, PURPLE_BOARD.light, S.boardPurpleMix);
-    let darkColor = mixRgb(GREEN_BOARD.dark, PURPLE_BOARD.dark, S.boardPurpleMix);
+    const mixQ = Math.round(S.boardPurpleMix * 16) / 16;
+    let lightColor = mixRgb(GREEN_BOARD.light, PURPLE_BOARD.light, mixQ);
+    let darkColor = mixRgb(GREEN_BOARD.dark, PURPLE_BOARD.dark, mixQ);
 
     if (S.timeStop && S.timeStop.phase === 'frozen') {
       lightColor = `rgb(${FROZEN_BOARD.light[0]}, ${FROZEN_BOARD.light[1]}, ${FROZEN_BOARD.light[2]})`;
@@ -166,26 +177,34 @@
     ctx.drawImage(boardCacheCanvas, 0, 0);
   }
 
-  function drawSingleApple(cx, cy, radius, type, now, teleportSoonRatio = 0) {
+  function drawSingleApple(cx, cy, radius, type, now, teleportSoonRatio = 0, scale = 1) {
     // Предупреждение о скором телепорте (динамическое кольцо)
     if (teleportSoonRatio > 0) {
       ctx.save();
       ctx.strokeStyle = `rgba(255, 255, 255, ${0.3 + Math.sin(now * 0.03) * 0.35})`;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius * (1.35 + (1 - teleportSoonRatio) * 0.5), 0, Math.PI * 2);
+      ctx.arc(cx, cy, radius * scale * (1.35 + (1 - teleportSoonRatio) * 0.5), 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
 
+    // Запекаем базовый радиус ОДИН раз и пульсируем через drawImage scale (0 лишних canvas!)
+    const baseR = Math.round(radius);
     const sp = Bake.getAppleSprite(type.id || type.name || 'apple', {
-      radius,
+      radius: baseR,
       withGlow: Boolean(S.chaosMode || type.id !== 'red'),
       body: type.body,
       highlight: type.highlight,
       glow: type.glow,
     });
-    ctx.drawImage(sp.canvas, cx - sp.cx, cy - sp.cy);
+    if (scale === 1) {
+      ctx.drawImage(sp.canvas, cx - sp.cx, cy - sp.cy);
+    } else {
+      const dw = sp.canvas.width * scale;
+      const dh = sp.canvas.height * scale;
+      ctx.drawImage(sp.canvas, cx - dw / 2, cy - dh / 2, dw, dh);
+    }
   }
 
   function drawApples(now) {
@@ -232,11 +251,11 @@
     // Обычная отрисовка яблок (скрываем во время катсцены перемешивания на карте)
     if (S.randomEffect && S.randomEffect.kind === 'fake_apples') return;
     const muted = areApplesMuted();
+    const baseRadius = S.cellSize * (S.chaosMode ? 0.42 : 0.36);
     S.apples.forEach((apple) => {
       const cx = (apple.x + 0.5) * S.cellSize;
       const cy = (apple.y + 0.5) * S.cellSize;
-      const pulse = 1 + Math.sin(now * 0.006 + apple.x) * 0.06;
-      const radius = S.cellSize * (S.chaosMode ? 0.42 : 0.36) * pulse;
+      const pulse = S.isTouchPerfMode ? 1 : (1 + Math.sin(now * 0.006 + apple.x) * 0.06);
       const type = muted ? GRAY_APPLE_TYPE : APPLE_TYPES[apple.typeIndex];
 
       let teleportSoonRatio = 0;
@@ -246,7 +265,7 @@
           teleportSoonRatio = clamp(remaining / 900, 0, 1);
         }
       }
-      drawSingleApple(cx, cy, radius, type, now, teleportSoonRatio);
+      drawSingleApple(cx, cy, baseRadius, type, now, teleportSoonRatio, pulse);
     });
 
     // Зачарованное Золотое яблоко из Minecraft (пиксель-арт)
@@ -303,20 +322,23 @@
     const hasPhantomBuff = isPhantomPotionActive(gNow);
     const skin = Fn.getEquippedSkin ? Fn.getEquippedSkin() : null;
     if ((S.chaosMode || hasSpeedBuff) && S.speedTrail.length > 0) {
-      S.speedTrail.forEach((pt) => {
+      const trailPref = getTrailColorPrefix(skin && skin.trail);
+      const stride = S.isTouchPerfMode ? 2 : 1;
+      for (let ti = 0; ti < S.speedTrail.length; ti += stride) {
+        const pt = S.speedTrail[ti];
         ctx.fillStyle = pt.potion
           ? `rgba(0, 229, 255, ${pt.life * 0.44})`
-          : (skin && skin.trail ? skin.trail.replace(/[\d.]+\)$/, `${pt.life * 0.3})`) : `rgba(199, 125, 255, ${pt.life * 0.28})`);
+          : `${trailPref}${pt.life * 0.3})`;
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, S.cellSize * (pt.potion ? 0.44 : 0.35) * pt.life, 0, Math.PI * 2);
         ctx.fill();
-        if (pt.potion) {
+        if (pt.potion && !S.isTouchPerfMode) {
           ctx.fillStyle = `rgba(255, 214, 10, ${pt.life * 0.5})`;
           ctx.beginPath();
           ctx.arc(pt.x, pt.y, S.cellSize * 0.18 * pt.life, 0, Math.PI * 2);
           ctx.fill();
         }
-      });
+      }
     }
 
     const t = S.state === 'playing' ? progress : 1;
@@ -822,6 +844,12 @@
           zoom = lerp(1, 0.86, rotProgress);
         }
       }
+    }
+
+    // Пользовательская настройка приближения/масштаба (70%–130%)
+    const userZoom = clamp((S.settings && S.settings.zoom ? S.settings.zoom : 100) / 100, 0.7, 1.3);
+    if (S.state === 'playing' && userZoom !== 1) {
+      zoom *= userZoom;
     }
 
     const activeShake = S.settings.screenShake ? S.shakeIntensity : 0;
