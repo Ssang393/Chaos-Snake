@@ -4788,7 +4788,7 @@ body[data-theme="onyx"] .menu-title-wrap { border-bottom-color: #4a556e !importa
     padding: 6px 8px 6px !important;
     transform: rotate(-1deg) !important;
     box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.35) !important;
-    z-index: 95 !important;
+    z-index: 50 !important;
   }
 
   .tip-sticker .sticker-tape {
@@ -4975,13 +4975,15 @@ body {
     width: 100% !important;
     min-width: 0 !important;
     box-sizing: border-box !important;
-    height: 36px !important;
-    min-height: 36px !important;
-    max-height: 36px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
     padding: 3px 6px !important;
     gap: 4px !important;
+    align-items: center !important;
     flex-wrap: nowrap !important;
     flex-shrink: 0 !important;
+    overflow: visible !important;
   }
 
   .hud-left {
@@ -4989,9 +4991,9 @@ body {
   }
 
   .score-pill {
-    padding: 2px 6px !important;
-    font-size: 13px !important;
-    gap: 4px !important;
+    padding: 2px 5px !important;
+    font-size: 12px !important;
+    gap: 3px !important;
   }
 
   .score-pill .icon-apple,
@@ -5019,16 +5021,24 @@ body {
   }
 
   .potion-hud-bar {
-    gap: 3px !important;
+    gap: 4px !important;
+    align-items: center !important;
   }
 
   .potion-slot-btn {
-    width: 26px !important;
-    height: 26px !important;
+    width: 24px !important;
+    height: 24px !important;
     border-radius: 4px !important;
+    overflow: visible !important;
+    box-shadow: 0 1px 0 #2c2029 !important;
   }
 
   .potion-slot-key {
+    top: -4px !important;
+    right: -3px !important;
+    min-width: 11px !important;
+    height: 11px !important;
+    line-height: 9px !important;
     font-size: 7.5px !important;
     padding: 0 2px !important;
   }
@@ -5039,9 +5049,9 @@ body {
   }
 
   .icon-btn {
-    width: 28px !important;
-    height: 28px !important;
-    padding: 4px !important;
+    width: 26px !important;
+    height: 26px !important;
+    padding: 3px !important;
   }
 
   .icon-btn svg {
@@ -5216,8 +5226,7 @@ body {
     display: none !important;
   }
 
-  /* Оверлеи (Меню, Game Over, Настройки, Гримуар, Журнал, Практика, Мини-игры)
-     закрепляются по экрану телефона — ничего не обрезается! */
+  /* Оверлеи с чёткой иерархией z-index: Меню < Пауза < Гримуар/Журнал/Практика/Настройки < Мини-игры */
   .overlay,
   .pause-overlay,
   .settings-overlay,
@@ -5229,9 +5238,12 @@ body {
       max(10px, env(safe-area-inset-right))
       max(10px, env(safe-area-inset-bottom))
       max(10px, env(safe-area-inset-left)) !important;
-    z-index: 80 !important;
     overflow-y: auto !important;
   }
+  .overlay { z-index: 60 !important; }
+  .pause-overlay { z-index: 70 !important; }
+  .settings-overlay { z-index: 85 !important; }
+  .mg-overlay { z-index: 95 !important; }
 
   .menu-card,
   .pause-box,
@@ -5258,7 +5270,7 @@ body {
     top: auto !important;
     transform: rotate(-1deg) !important;
     max-width: 240px !important;
-    z-index: 70 !important;
+    z-index: 50 !important;
   }
 }
 
@@ -5466,9 +5478,12 @@ body {
     position: fixed !important;
     inset: 0 !important;
     padding: 8px !important;
-    z-index: 80 !important;
     overflow-y: auto !important;
   }
+  .overlay { z-index: 60 !important; }
+  .pause-overlay { z-index: 70 !important; }
+  .settings-overlay { z-index: 85 !important; }
+  .mg-overlay { z-index: 95 !important; }
 
   .menu-card,
   .pause-box,

@@ -473,7 +473,26 @@
   function spawnSingleDeathNoteFeather(pool) {
     const free = Fn.getFreeCells();
     if (free.length === 0 || pool.length === 0) return [];
-    const cell = free[Math.floor(Math.random() * free.length)];
+    // Исключаем область самой раскрытой Тетради Смерти снизу по центру (+ запас под имя над пером)
+    const nbW = 236;
+    const nbH = 74;
+    const nbX = CANVAS_W / 2 - nbW / 2;
+    const nbY = CANVAS_H - nbH - 10;
+    const padX = S.cellSize * 0.8;
+    const padTop = S.cellSize * 1.4;
+    const padBot = S.cellSize * 0.6;
+    const visibleFree = free.filter((c) => {
+      const px = (c.x + 0.5) * S.cellSize;
+      const py = (c.y + 0.5) * S.cellSize;
+      const inBook =
+        px >= nbX - padX &&
+        px <= nbX + nbW + padX &&
+        py >= nbY - padTop &&
+        py <= nbY + nbH + padBot;
+      return !inBook;
+    });
+    const candidates = visibleFree.length > 0 ? visibleFree : free;
+    const cell = candidates[Math.floor(Math.random() * candidates.length)];
     const name = pool.pop(); // берём уникальное имя без повторов
     return [{ x: cell.x, y: cell.y, name }];
   }
