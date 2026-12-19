@@ -254,6 +254,7 @@
   }
 
   function startSnakeBossIntro(now) {
+    if (Fn.markEventSeen) Fn.markEventSeen('boss_p1');
     S.apples = [];
     S.portals = null;
     S.portalMomentum = 0;
@@ -267,6 +268,7 @@
   }
 
   function startBossPhase1Direct(now, withGoal = 0) {
+    if (Fn.markEventSeen) Fn.markEventSeen('boss_p1');
     const b = createSnakeBossState(now);
     S.snakeBoss = b;
     b.subState = 'phase1';
@@ -1002,6 +1004,8 @@
   }
 
   function startBossPhase2(now, b) {
+    if (Fn.recordStageClear) Fn.recordStageClear('boss_p1');
+    if (Fn.markEventSeen) Fn.markEventSeen('boss_p2');
     b.subState = 'phase2';
     b.subStartAt = now;
     b.form = 'crimson';
@@ -2774,6 +2778,8 @@
   }
 
   function startBossStage31(now, b) {
+    if (Fn.recordStageClear) Fn.recordStageClear('boss_p2');
+    if (Fn.markEventSeen) Fn.markEventSeen('boss_p3_1');
     b.subState = 'phase3_1';
     b.subStartAt = now;
     b.hearts = 1;
@@ -2820,6 +2826,8 @@
   }
 
   function startBossStage32Glitch(now, b, fromReactor = true) {
+    if (Fn.recordStageClear) Fn.recordStageClear('boss_p3_1');
+    if (Fn.markEventSeen) Fn.markEventSeen('boss_p3_2');
     b.subState = 'phase3_2_intro';
     b.subStartAt = now;
     b.form = 'glitch';
@@ -2954,6 +2962,7 @@
   }
 
   function startBossStage33Battle(now, b) {
+    if (Fn.markEventSeen) Fn.markEventSeen('boss_p3_3');
     S.finalDoorOpen = true;
     S.finalSealed = true;
     b.subState = 'phase3_3';

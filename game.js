@@ -667,6 +667,9 @@
           Fn.unlockAchievement('boss_slayer');
           if (hadRiskPact) Fn.unlockAchievement('risk_champion');
         }
+        if (Fn.recordStageClear) {
+          ['boss_p1', 'boss_p2', 'boss_p3_1', 'boss_p3_2', 'boss_p3_3'].forEach((id) => Fn.recordStageClear(id));
+        }
       }
       if (!S.isPractice && !won && Fn.recordStageDeath) {
         Fn.recordStageDeath(S.lastDamageSource || 'Стена арены');
@@ -2497,7 +2500,7 @@
 
       const dx = t.clientX - S.touchStart.x;
       const dy = t.clientY - S.touchStart.y;
-      const threshold = 22;
+      const threshold = 18;
 
       if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
 
@@ -2516,16 +2519,72 @@
     if (S.paintEvent) S.mousePos = null;
   });
 
-  document.querySelectorAll('.dpad-btn').forEach((btn) => {
-    const handleDir = (e) => {
-      e.preventDefault();
-      const d = btn.dataset.dir;
+  // Слайд-крестовина: можно вести палец по D-pad не отрывая руки!
+  const dpadEl = document.querySelector('.dpad');
+  if (dpadEl) {
+    let activeDpadPointer = null;
+    let lastDpadDir = null;
+    const dpadBtns = {
+      up: dpadEl.querySelector('[data-dir="up"]'),
+      down: dpadEl.querySelector('[data-dir="down"]'),
+      left: dpadEl.querySelector('[data-dir="left"]'),
+      right: dpadEl.querySelector('[data-dir="right"]'),
+    };
+    const clearDpadHighlight = () => {
+      Object.values(dpadBtns).forEach((b) => b && b.classList.remove('is-active'));
+    };
+    const applyDpadFromPoint = (clientX, clientY, allowRepeat = false) => {
+      const rect = dpadEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = clientX - cx;
+      const dy = clientY - cy;
+      if (Math.hypot(dx, dy) < 10) return;
+      let d = null;
+      if (Math.abs(dx) > Math.abs(dy)) d = dx > 0 ? 'right' : 'left';
+      else d = dy > 0 ? 'down' : 'up';
+      if (!allowRepeat && d === lastDpadDir) return;
+      lastDpadDir = d;
+      clearDpadHighlight();
+      if (dpadBtns[d]) dpadBtns[d].classList.add('is-active');
       if (d === 'up') queueDirection({ x: 0, y: -1 });
       else if (d === 'down') queueDirection({ x: 0, y: 1 });
       else if (d === 'left') queueDirection({ x: -1, y: 0 });
       else if (d === 'right') queueDirection({ x: 1, y: 0 });
+      if (navigator.vibrate) {
+        try { navigator.vibrate(6); } catch {}
+      }
     };
-    btn.addEventListener('pointerdown', handleDir);
+    dpadEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      activeDpadPointer = e.pointerId;
+      if (dpadEl.setPointerCapture) {
+        try { dpadEl.setPointerCapture(e.pointerId); } catch {}
+      }
+      applyDpadFromPoint(e.clientX, e.clientY, true);
+    });
+    dpadEl.addEventListener('pointermove', (e) => {
+      if (activeDpadPointer !== e.pointerId) return;
+      e.preventDefault();
+      applyDpadFromPoint(e.clientX, e.clientY, false);
+    });
+    const endDpad = (e) => {
+      if (activeDpadPointer !== e.pointerId) return;
+      activeDpadPointer = null;
+      lastDpadDir = null;
+      clearDpadHighlight();
+    };
+    dpadEl.addEventListener('pointerup', endDpad);
+    dpadEl.addEventListener('pointercancel', endDpad);
+  }
+
+  window.addEventListener('resize', () => {
+    S.isTouchPerfMode = Boolean(
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+      window.innerWidth <= 920 ||
+      navigator.maxTouchPoints > 0
+    );
+    updateMobileControlsVisibility();
   });
 
   mobilePauseBtn.addEventListener('click', () => {

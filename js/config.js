@@ -1056,12 +1056,26 @@
     return DIFFICULTIES[S.settings.difficulty] || DIFFICULTIES.normal;
   }
 
+  function detectTouchPerfMode() {
+    try {
+      return Boolean(
+        (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+        window.innerWidth <= 920 ||
+        navigator.maxTouchPoints > 0
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  S.isTouchPerfMode = detectTouchPerfMode();
+
   function setShadow(blur, color) {
-    if (!S.settings.glowEffects) {
+    if (!S.settings.glowEffects || S.isTouchPerfMode) {
       ctx.shadowBlur = 0;
       return;
     }
-    ctx.shadowBlur = blur;
+    ctx.shadowBlur = Math.min(blur, 18);
     if (color !== undefined) ctx.shadowColor = color;
   }
 

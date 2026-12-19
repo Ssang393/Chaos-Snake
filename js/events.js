@@ -42,6 +42,7 @@
   }
 
   function startTetrisEvent(now, hard3x = false) {
+    if (Fn.markEventSeen) Fn.markEventSeen('red_apple');
     // Разбиваем нижние 2 ряда (34 колонки) на тетрис-блоки для гарантированного заполнения низа
     const colors = ['#00c7ff', '#ffd60a', '#bf5af2', '#30d158', '#ff9500', '#ff3b30', '#4e7cf6'];
     const pieces = [];
@@ -178,6 +179,7 @@
   }
 
   function startPaintEvent(now, hard3x = false) {
+    if (Fn.markEventSeen) Fn.markEventSeen('red_apple');
     const diff = getDifficulty();
     S.paintEvent = {
       hard3x,
@@ -300,6 +302,7 @@
   }
 
   function startMinesweeperEvent(now, hard3x = false) {
+    if (Fn.markEventSeen) Fn.markEventSeen('red_apple');
     // Гарантированная случайная безопасная зона 5x5 (без бомб и взрывов)
     const safeW = 5;
     const safeH = 5;
@@ -529,6 +532,7 @@
   }
 
   function startDeathNoteEvent(now, hard3x = false) {
+    if (Fn.markEventSeen) Fn.markEventSeen('gold_apple');
     const fakeNamesPool = ['Python', 'Elise', 'Hakita', 'Sanake', 'Ryuzaki', 'Ssang', 'John Pork'];
     for (let i = fakeNamesPool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -666,6 +670,7 @@
   }
 
   function startTimeStopEvent(now, hard3x = false) {
+    if (Fn.markEventSeen) Fn.markEventSeen('gold_apple');
     const head = S.snake[0];
     const originX = (head.x + 0.5) * S.cellSize;
     const originY = (head.y + 0.5) * S.cellSize;
@@ -893,6 +898,7 @@
   }
 
   function startDisasterEvent(now, hard3x = false) {
+    if (Fn.markEventSeen) Fn.markEventSeen('purple_green');
     if (S.disasterBag.length === 0) {
       S.disasterBag = ['meteors', 'lasers', 'spikes', 'storm', 'hail'];
       for (let i = S.disasterBag.length - 1; i > 0; i--) {
@@ -1281,6 +1287,7 @@
   }
 
   function startGreenCataclysm(now, hard3x = false) {
+    if (Fn.markEventSeen) Fn.markEventSeen('purple_green');
     const collapseSide = Math.random() < 0.5 ? 'left' : 'right';
     S.greenEvent = {
       hard3x,
@@ -1606,6 +1613,7 @@
   }
 
   function startSansEvent(now, hard3x = false) {
+    if (Fn.markEventSeen) Fn.markEventSeen('sans');
     if (S.sansAttackBag.length === 0) {
       S.sansAttackBag = ['blasters', 'bones'];
       if (Math.random() < 0.5) S.sansAttackBag.reverse();
@@ -1806,6 +1814,7 @@
       if (S.sansEvent.finalSalvoSpawned && S.sansEvent.blasters.length === 0) {
         Fn.tryDropIngredient('bone_dust', CANVAS_W / 2, CANVAS_H / 2, S.runTookDamageInSans ? 0.50 : 1.0);
         if (!S.runTookDamageInSans && Fn.unlockAchievement) Fn.unlockAchievement('sans_clean');
+        if (Fn.recordStageClear) Fn.recordStageClear('sans', 'Санс');
         S.sansEvent = null;
         eventTimerBadge.classList.add('hidden');
       }
@@ -1885,6 +1894,7 @@
       if (S.sansEvent.boneWaveIndex >= S.sansEvent.totalBoneWaves && S.sansEvent.boneWaves.length === 0) {
         Fn.tryDropIngredient('bone_dust', CANVAS_W / 2, CANVAS_H / 2, S.runTookDamageInSans ? 0.50 : 1.0);
         if (!S.runTookDamageInSans && Fn.unlockAchievement) Fn.unlockAchievement('sans_clean');
+        if (Fn.recordStageClear) Fn.recordStageClear('sans', 'Санс');
         S.sansEvent = null;
         eventTimerBadge.classList.add('hidden');
       }
@@ -1923,6 +1933,7 @@
   }
 
   function startMinosEvent(now, hard3x = false) {
+    if (Fn.markEventSeen) Fn.markEventSeen('minos');
     S.minosEvent = {
       hard3x,
       x: CANVAS_W / 2,
@@ -1972,6 +1983,7 @@
     if (!S.minosEvent) return;
     if (S.minosEvent.attacksLeft <= 0) {
       Fn.tryDropIngredient('minos_crown', S.minosEvent.x, S.minosEvent.y, 0.50);
+      if (Fn.recordStageClear) Fn.recordStageClear('minos', 'Минос Прайм');
       S.minosEvent = null;
       eventTimerBadge.classList.add('hidden');
       return;
@@ -2255,6 +2267,7 @@
   }
 
   function startEyeEvent(now, hard3x = false) {
+    if (Fn.markEventSeen) Fn.markEventSeen('eye');
     const startLeft = Math.random() < 0.5;
     const eyeHp = Math.max(4, Math.round(6 * Math.sqrt(getDifficulty().countMult)));
     S.eyeEvent = {
@@ -2386,6 +2399,7 @@
           window.SnakeAudio.playEyeRoar(true);
           Fn.tryDropIngredient('eye_retina', ex, ey, 0.50);
           if (Fn.unlockAchievement) Fn.unlockAchievement('eye_slayer');
+          if (Fn.recordStageClear) Fn.recordStageClear('eye');
           S.eyeEvent = null;
           eventTimerBadge.classList.add('hidden');
           Fn.showEventToast('🏆 Глаз Ктулху повержен!', 'Отличное уклонение!', '#30d158');
@@ -2445,6 +2459,7 @@
   }
 
   function startTwinsEvent(now, hard3x = false) {
+    if (Fn.markEventSeen) Fn.markEventSeen('twins');
     S.twinsEvent = {
       hard3x,
       startTime: now,
@@ -2520,6 +2535,7 @@
         window.SnakeAudio.playEyeRoar(true);
         Fn.tryDropIngredient('eye_retina', dropX, dropY, 0.70);
         if (Fn.unlockAchievement) Fn.unlockAchievement('eye_slayer');
+        if (Fn.recordStageClear) Fn.recordStageClear('twins');
         S.twinsEvent = null;
         eventTimerBadge.classList.add('hidden');
         Fn.showEventToast('🏆 Близнецы повержены!', 'Спазматизм и Ретинайзер уничтожены!', '#30d158');

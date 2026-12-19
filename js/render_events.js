@@ -1035,24 +1035,33 @@
     } else if (S.disaster.kind === 'storm' && S.disaster.wavePhase === 'active' && S.disaster.stormBolts) {
       const elapsed = now - S.disaster.wavePhaseAt;
       const alpha = clamp(1 - elapsed / 360, 0, 1);
-      S.disaster.stormBolts.forEach((bolt) => {
-        if (bolt.length < 2) return;
+      if (alpha > 0.01 && S.disaster.stormBolts.length > 0) {
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        ctx.strokeStyle = `rgba(0, 229, 255, ${alpha})`;
-        ctx.lineWidth = 7;
-        ctx.shadowColor = '#00e5ff';
-        setShadow(14);
+        ctx.shadowBlur = 0;
         ctx.beginPath();
-        bolt.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        S.disaster.stormBolts.forEach((bolt) => {
+          if (bolt.length < 2) return;
+          for (let idx = 0; idx < bolt.length; idx++) {
+            const p = bolt[idx];
+            if (idx === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          }
+        });
+        if (S.settings.glowEffects) {
+          ctx.strokeStyle = `rgba(0, 229, 255, ${alpha * 0.28})`;
+          ctx.lineWidth = 13;
+          ctx.stroke();
+        }
+        ctx.strokeStyle = `rgba(0, 229, 255, ${alpha})`;
+        ctx.lineWidth = 5.5;
         ctx.stroke();
-
         ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.2;
         ctx.stroke();
         ctx.restore();
-      });
+      }
     }
   }
 
@@ -1221,27 +1230,36 @@
         ctx.fill();
       });
     } else if (S.greenEvent.phase === 'spikes_half') {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.shadowBlur = 0;
       S.greenEvent.stormStrikes.forEach((s) => {
-        if (!s.struck) return;
+        if (!s.struck || !s.bolts || s.bolts.length === 0) return;
         const alpha = clamp(1 - (now - s.startTime - s.warnDuration) / 360, 0, 1);
+        if (alpha <= 0.01) return;
+        ctx.beginPath();
         s.bolts.forEach((bolt) => {
           if (bolt.length < 2) return;
-          ctx.save();
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.strokeStyle = `rgba(0, 229, 255, ${alpha})`;
-          ctx.lineWidth = 7;
-          ctx.shadowColor = '#00e5ff';
-          setShadow(14);
-          ctx.beginPath();
-          bolt.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-          ctx.stroke();
-          ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-          ctx.restore();
+          for (let idx = 0; idx < bolt.length; idx++) {
+            const p = bolt[idx];
+            if (idx === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          }
         });
+        if (S.settings.glowEffects) {
+          ctx.strokeStyle = `rgba(0, 229, 255, ${alpha * 0.28})`;
+          ctx.lineWidth = 13;
+          ctx.stroke();
+        }
+        ctx.strokeStyle = `rgba(0, 229, 255, ${alpha})`;
+        ctx.lineWidth = 5.5;
+        ctx.stroke();
+        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
       });
+      ctx.restore();
     }
   }
 

@@ -8,6 +8,7 @@
   const starSpriteCache = { normal: null, crimson: null };
 
   function startRedGauntlet(now) {
+    if (Fn.markEventSeen) Fn.markEventSeen('s2_p1');
     const diff = getDifficulty();
     S.shakeIntensity = Math.max(S.shakeIntensity, 12);
     S.redGauntlet = {
@@ -46,6 +47,7 @@
 
     const elapsed = now - S.redGauntlet.startTime;
     if (elapsed >= S.redGauntlet.duration) {
+      if (Fn.recordStageClear) Fn.recordStageClear('s2_p1', 'Арена 2 · Этап 1');
       S.redGauntlet = null;
       // Сразу после 1-й фазы бьёт молния в центр и появляется радужное яблоко для 2-й фазы!
       const rcx = 55;
@@ -143,15 +145,16 @@
         w.struck = true;
         S.shakeIntensity = Math.max(S.shakeIntensity, 7);
         window.SnakeAudio.playStormStrike();
-        // Рисуем молнии к репрезентативным точкам узора
-        const stride = Math.max(1, Math.floor(w.cells.length / 8));
+        // Рисуем молнии к репрезентативным точкам узора (меньше сегментов на телефонах)
+        const maxBolts = S.isTouchPerfMode ? 5 : 8;
+        const stride = Math.max(1, Math.floor(w.cells.length / maxBolts));
         w.bolts = [];
         for (let i = 0; i < w.cells.length; i += stride) {
           const c = w.cells[i];
           const tx = (c.x + 0.5) * S.cellSize;
           const ty = (c.y + 0.5) * S.cellSize;
           w.bolts.push(Fn.generateLightningBolt(tx + (Math.random() - 0.5) * 60, -10, tx, ty));
-          Fn.spawnParticles(tx, ty, '#00e5ff', 5, 130, 2.5);
+          Fn.spawnParticles(tx, ty, '#00e5ff', S.isTouchPerfMode ? 3 : 5, 130, 2.5);
         }
       }
       if (w.struck) {
@@ -373,29 +376,48 @@
 
     if (!S.redGauntlet) return;
 
-    // Фаза 1: предупреждения и активные клетки молний (как в фиолетовом шторме)
-    S.redGauntlet.lightningWaves.forEach((w) => {
+    // Фаза 1: предупреждения и активные клетки молний (батчинг без лишних stroke!)
+    const lWaves = S.redGauntlet.lightningWaves;
+    if (lWaves.length > 0) {
       ctx.save();
-      w.cells.forEach((c) => {
-        const cx = (c.x + 0.5) * S.cellSize;
-        const cy = (c.y + 0.5) * S.cellSize;
+      ctx.lineWidth = 1.6;
+      const warnPulse = Math.abs(Math.sin(now * 0.025)) * 0.35;
+      const cs = S.cellSize;
+      lWaves.forEach((w) => {
+        const dense = w.cells.length > 24;
         if (!w.struck) {
-          const alpha = 0.25 + Math.abs(Math.sin(now * 0.025)) * 0.35;
+          const alpha = 0.25 + warnPulse;
           ctx.fillStyle = `rgba(15, 25, 55, ${alpha + 0.15})`;
-          ctx.fillRect(c.x * S.cellSize, c.y * S.cellSize, S.cellSize, S.cellSize);
           ctx.strokeStyle = `rgba(0, 229, 255, ${alpha + 0.2})`;
-          ctx.lineWidth = 1.6;
-          ctx.strokeRect(c.x * S.cellSize + 1, c.y * S.cellSize + 1, S.cellSize - 2, S.cellSize - 2);
           ctx.beginPath();
-          ctx.arc(cx, cy, S.cellSize * 0.32, 0, Math.PI * 2);
+          w.cells.forEach((c) => {
+            const x0 = c.x * cs;
+            const y0 = c.y * cs;
+            ctx.rect(x0, y0, cs, cs);
+          });
+          ctx.fill();
           ctx.stroke();
+          if (!dense) {
+            ctx.beginPath();
+            w.cells.forEach((c) => {
+              const cx = (c.x + 0.5) * cs;
+              const cy = (c.y + 0.5) * cs;
+              ctx.moveTo(cx + cs * 0.32, cy);
+              ctx.arc(cx, cy, cs * 0.32, 0, Math.PI * 2);
+            });
+            ctx.stroke();
+          }
         } else {
           ctx.fillStyle = 'rgba(0, 229, 255, 0.5)';
-          ctx.fillRect(c.x * S.cellSize, c.y * S.cellSize, S.cellSize, S.cellSize);
+          ctx.beginPath();
+          w.cells.forEach((c) => {
+            ctx.rect(c.x * cs, c.y * cs, cs, cs);
+          });
+          ctx.fill();
         }
       });
       ctx.restore();
-    });
+    }
 
     // Фаза 2: огненные полосы (такой же многослойный анимированный огонь, как в зелёном яблоке!)
     if (S.redGauntlet.activeStrips.length > 0) {
@@ -499,28 +521,8 @@
 
     if (!S.redGauntlet) return;
 
-    // Фаза 1: молнии (свечение и толщина как в фиолетовом шторме)
-    S.redGauntlet.lightningWaves.forEach((w) => {
-      if (!w.struck || !w.bolts) return;
-      const alpha = clamp(1 - (now - w.startTime - w.warnMs) / 300, 0, 1);
-      w.bolts.forEach((bolt) => {
-        if (bolt.length < 2) return;
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = `rgba(0, 229, 255, ${alpha})`;
-        ctx.lineWidth = 7;
-        ctx.shadowColor = '#00e5ff';
-        setShadow(14);
-        ctx.beginPath();
-        bolt.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-        ctx.stroke();
-        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-        ctx.restore();
-      });
-    });
+    // Фаза 1: молнии (3-проходное свечение без тяжёлого shadowBlur — 60 FPS на телефонах!)
+    drawSharedLightningAir(S.redGauntlet.lightningWaves, now, 300);
 
     // Фаза 2: падающие метеоры (точный дизайн как в фиолетовом бедствии)
     S.redGauntlet.meteors.forEach((m) => {
@@ -596,6 +598,7 @@
   }
 
   function startRedGauntlet2(now) {
+    if (Fn.markEventSeen) Fn.markEventSeen('s2_p2');
     const diff = getDifficulty();
     const rollerCountMap = { ultra_easy: 3, easy: 3, normal: 4, hard: 5, pain: 5, hell: 6 };
     const rollerTotal = rollerCountMap[S.settings.difficulty] || 4;
@@ -649,6 +652,7 @@
     const elapsed = now - g2.startTime;
 
     if (elapsed >= g2.duration) {
+      if (Fn.recordStageClear) Fn.recordStageClear('s2_p2', 'Арена 2 · Этап 2');
       S.redGauntlet2 = null;
       // Спавним радужное яблоко для 3-й фазы выживания!
       const rcx = 55;
@@ -1171,6 +1175,7 @@
   }
 
   function startRedGauntlet3(now) {
+    if (Fn.markEventSeen) Fn.markEventSeen('s2_p3');
     const diff = getDifficulty();
     const reactorTimeMap = {
       ultra_easy: 7500,
@@ -1253,6 +1258,7 @@
     const elapsed = now - g3.startTime;
 
     if (elapsed >= g3.duration) {
+      if (Fn.recordStageClear) Fn.recordStageClear('s2_p3', 'Кнопки · Этап 3');
       S.redGauntlet3 = null;
       // Спавним радужное яблоко для финальной 4-й фазы выживания!
       const rcx = 55;
@@ -1684,27 +1690,37 @@
   }
 
   function drawSharedLightningAir(waves, now, dur = 320) {
+    if (!waves || waves.length === 0) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowBlur = 0;
     waves.forEach((w) => {
-      if (!w.struck || !w.bolts) return;
+      if (!w.struck || !w.bolts || w.bolts.length === 0) return;
       const alpha = clamp(1 - (now - w.startTime - w.warnMs) / dur, 0, 1);
+      if (alpha <= 0.01) return;
+      ctx.beginPath();
       w.bolts.forEach((bolt) => {
         if (bolt.length < 2) return;
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = `rgba(0, 229, 255, ${alpha})`;
-        ctx.lineWidth = 7;
-        ctx.shadowColor = '#00e5ff';
-        setShadow(14);
-        ctx.beginPath();
-        bolt.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-        ctx.stroke();
-        ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-        ctx.restore();
+        for (let idx = 0; idx < bolt.length; idx++) {
+          const p = bolt[idx];
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        }
       });
+      if (S.settings.glowEffects) {
+        ctx.strokeStyle = `rgba(0, 229, 255, ${alpha * 0.28})`;
+        ctx.lineWidth = 13;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = `rgba(0, 229, 255, ${alpha})`;
+      ctx.lineWidth = 5.5;
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
     });
+    ctx.restore();
   }
 
   function drawSharedMeteorsAir(meteors, now, skyOffset = 60) {
@@ -1849,10 +1865,11 @@
         ctx.arc(tr.x, tr.y, 6.5 * (alpha + 0.3), 0, Math.PI * 2);
         ctx.fill();
       });
-      ctx.save();
+      if (S.settings.glowEffects) {
+        const rg = Bake.getGlowDisc('#ff3b30', 19);
+        ctx.drawImage(rg.canvas, r.x - rg.cx, r.y - rg.cy);
+      }
       ctx.fillStyle = '#ff3b30';
-      ctx.shadowColor = '#ff3b30';
-      setShadow(14);
       ctx.beginPath();
       ctx.arc(r.x, r.y, 10, 0, Math.PI * 2);
       ctx.fill();
@@ -1860,13 +1877,13 @@
       ctx.beginPath();
       ctx.arc(r.x, r.y, 4.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     });
 
     drawSharedOrbitalsAir(g3.orbitals, now, 30);
   }
 
   function startRedGauntlet4(now) {
+    if (Fn.markEventSeen) Fn.markEventSeen('s2_p4');
     const diff = getDifficulty();
     S.redGauntlet4 = {
       startTime: now,
@@ -1912,6 +1929,7 @@
         Fn.tryDropIngredient('dark_crystal', 56 * S.cellSize, 15 * S.cellSize, 0.55);
       }
       if (Fn.unlockAchievement) Fn.unlockAchievement('knight_survivor');
+      if (Fn.recordStageClear) Fn.recordStageClear('s2_p4');
       Fn.showEventToast('🏆 РЁВ РЫЦАРЯ ПЕРЕЖИТ!', 'Все 4 фазы красной арены пройдены!', '#30d158');
       return;
     }
