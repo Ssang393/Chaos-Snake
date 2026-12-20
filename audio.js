@@ -71,7 +71,7 @@ window.SnakeAudio = (() => {
     noise.stop(start + duration + 0.02);
   }
 
-  function playSfxFile(filename, volume = 0.72, fallbackFn = null) {
+  function playSfxFile(filename, volume = 0.72, fallbackFn = null, maxMs = 0) {
     if (!enabled) return;
     try {
       const a = new Audio(`assets/sfx/${filename}`);
@@ -79,6 +79,14 @@ window.SnakeAudio = (() => {
       const p = a.play();
       if (p && typeof p.catch === 'function') {
         p.catch(() => { if (fallbackFn) fallbackFn(); });
+      }
+      if (maxMs > 0) {
+        setTimeout(() => {
+          try {
+            a.pause();
+            a.currentTime = 0;
+          } catch {}
+        }, maxMs);
       }
     } catch {
       if (fallbackFn) fallbackFn();
@@ -706,16 +714,18 @@ window.SnakeAudio = (() => {
     },
     playZaWarudo() {
       // Реальный звук ZA WARUDO (JoJo)
-      playSfxFile('za_warudo.mp3', 0.88, () => {
+      playSfxFile('za_warudo.wav', 0.88, () => {
         this.playTimeStopStart();
       });
     },
     playStarPlatinum() {
-      // Реальный звук Star Platinum ORA (JoJo)
-      playSfxFile('star_platinum.mp3', 0.82, () => {
+      // Один хлёсткий удар ORA! (обрезаем длинную серию из файла до первого удара + плотный бас)
+      playTone(115, 0.14, 'sawtooth', 0.16, 44, 0);
+      playNoise(0.08, 0.15, 2400, 0);
+      playSfxFile('star_platinum.mp3', 0.85, () => {
         playTone(280, 0.11, 'sawtooth', 0.13, 620, 0);
         playTone(1680, 0.2, 'triangle', 0.14, 960, 0.015);
-      });
+      }, 420);
     },
     playKingCrimson() {
       // Реальный звук King Crimson Time Erase (JoJo)

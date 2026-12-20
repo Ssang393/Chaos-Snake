@@ -3155,6 +3155,7 @@
       });
       b.shellShards = b.shellShards.filter((sh) => sh.until > now);
     }
+    if (b.empGlitchUntil && getGameNow() < b.empGlitchUntil) return;
 
     // --------------------------------------------------------
     // 1. ИНТРО-КАТСЦЕНА С РЕЖИССУРОЙ (~7.3 сек)

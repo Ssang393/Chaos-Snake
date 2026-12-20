@@ -1041,6 +1041,7 @@
     knightFront: new Image(),
     knightRoar: new Image(),
     knightSlash: new Image(),
+    snail: new Image(),
   };
   SPRITES.sans.src = 'assets/sans.png';
   SPRITES.gasterBlaster.src = 'assets/gaster_blaster.png';
@@ -1057,6 +1058,7 @@
   SPRITES.knightFront.src = 'assets/knight_front.png';
   SPRITES.knightRoar.src = 'assets/knight_roaring_sheet.png';
   SPRITES.knightSlash.src = 'assets/knight_slash_sheet.png';
+  SPRITES.snail.src = 'assets/snail.png';
 
   const S = {
     settings: null,

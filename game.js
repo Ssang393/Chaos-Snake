@@ -27,7 +27,11 @@
   function getEffectiveTickMs() {
     const base = S.chaosMode ? CHAOS_TICK_MS : CLASSIC_TICK_MS;
     const potMult = isSpeedPotionActive() ? 1.42 : 1;
-    return base / (S.adminSpeedMult * getDifficulty().speedMult * potMult);
+    const stoneMult =
+      S.artRun && S.artRun.superpower === 'stone_skin' && S.artRun.stoneArmor > 0 && S.artRun.stoneArmorActive
+        ? 0.22
+        : 1;
+    return base / (S.adminSpeedMult * getDifficulty().speedMult * potMult * stoneMult);
   }
 
   function showEventToast(title, desc, color) {
@@ -203,6 +207,7 @@
     if (S.redGauntlet3) count++;
     if (S.redGauntlet4) count++;
     if (
+      !(Fn.isInRickPocketArena && Fn.isInRickPocketArena()) &&
       S.snakeBoss &&
       (S.snakeBoss.subState === 'phase1' ||
         S.snakeBoss.subState === 'transition1to2' ||
@@ -376,13 +381,28 @@
       const hy = h ? (h.y + 0.5) * S.cellSize : CANVAS_H / 2;
       if (Fn.tryParryHit(now, hx, hy, opts)) return;
     }
-    // Каменная кожа (Сыворотка V) — одна прочность на весь забег
-    if (S.artRun && S.artRun.superpower === 'stone_skin' && S.artRun.stoneArmor > 0) {
+    // Прозрачность (Невидимость от Сыворотки V): уклонение от снарядов и рывков!
+    if (Fn.isInvisActive && Fn.isInvisActive(getGameNow()) && opts && opts.parryable) {
+      const h = S.snake[0];
+      const hx = h ? (h.x + 0.5) * S.cellSize : CANVAS_W / 2;
+      const hy = h ? (h.y + 0.5) * S.cellSize : CANVAS_H / 2;
+      spawnRing(hx, hy, '#bae6fd', 26);
+      return;
+    }
+    // Каменная кожа (Сыворотка V) — можно сбрасывать и надевать снова
+    if (S.artRun && S.artRun.superpower === 'stone_skin' && S.artRun.stoneArmor > 0 && S.artRun.stoneArmorActive) {
       S.artRun.stoneArmor = Math.max(0, S.artRun.stoneArmor - 1);
       S.invulnUntil = now + 900;
+      const h = S.snake[0];
+      const hx = h ? (h.x + 0.5) * S.cellSize : CANVAS_W / 2;
+      const hy = h ? (h.y + 0.5) * S.cellSize : CANVAS_H / 2;
+      spawnParticles(hx, hy, '#94a3b8', 14, 160, 3.5);
+      spawnParticles(hx, hy, '#475569', 10, 130, 3);
       if (S.artRun.stoneArmor <= 0) {
         S.artRun.superpower = null;
-        showEventToast('🪨 КАМЕННАЯ КОЖА РАЗБИТА', 'Ты снова без брони!', '#94a3b8');
+        S.tickMs = getEffectiveTickMs();
+        spawnRing(hx, hy, '#cbd5e1', 54);
+        showEventToast('🪨 КАМЕННАЯ КОЖА РАЗБИТА', 'Скорость восстановлена, но ты без брони!', '#94a3b8');
       } else {
         showEventToast('🪨 КОЖА ПОГЛОТИЛА УДАР', `Прочность: ${S.artRun.stoneArmor}`, '#cbd5e1');
       }
@@ -777,6 +797,7 @@
     if (S.randomEffect && S.randomEffect.kind === 'fake_apples') return;
     if (S.bossMinigame) return;
     if (
+      !(Fn.isInRickPocketArena && Fn.isInRickPocketArena()) &&
       S.snakeBoss &&
       (S.snakeBoss.subState === 'intro' ||
         S.snakeBoss.subState === 'rainbow_cutscene' ||
@@ -1184,6 +1205,9 @@
           window.SnakeAudio.playRickPortal();
           showEventToast('🧪 СБОЙ ПОРТАЛА!', 'Из зелёной щели выпала Колба Рика!', '#4ade80');
         }
+      } else if (inPocket) {
+        nextHead.x = (nextHead.x + S.cols) % S.cols;
+        nextHead.y = (nextHead.y + S.rows) % S.rows;
       } else if (S.godMode && isInMain(head.x, head.y)) {
         nextHead.x = (nextHead.x + S.cols) % S.cols;
         nextHead.y = (nextHead.y + S.rows) % S.rows;
@@ -1206,6 +1230,7 @@
 
     // Не позволяем игроку проходить сквозь тело Красной Змеи на фазах без тарана (или обрабатываем зажим Фазы 2)!
     if (
+      !inPocket &&
       S.snakeBoss &&
       (S.snakeBoss.subState === 'prologue' ||
         S.snakeBoss.subState === 'phase1' ||
@@ -1274,8 +1299,9 @@
     const willEat = eatenIdx !== -1;
     const willGrow = willEat || willEatBossGray;
 
-    // Столкновение с собой (в коридорах перехода и под Призрачной вуалью не умираем)
-    if (!S.godMode && !inCorridor && !isPhantomPotionActive(now)) {
+    // Столкновение с собой (в коридорах перехода, кармане Рика, под Невидимостью V и Призрачной вуалью не умираем)
+    const isVInvis = Boolean(Fn.isInvisActive && Fn.isInvisActive(getGameNow()));
+    if (!S.godMode && !inCorridor && !inPocket && !isVInvis && !isPhantomPotionActive(now)) {
       const bodyLimit = willGrow ? S.snake.length : S.snake.length - 1;
       for (let i = 0; i < bodyLimit; i++) {
         if (S.snake[i].x === nextHead.x && S.snake[i].y === nextHead.y) {
@@ -1291,7 +1317,7 @@
     S.snake.unshift(nextHead);
 
     // Проверка наступления на бомбу в режиме Сапёра
-    if (S.minesweeper && S.minesweeper.phase === 'countdown') {
+    if (!inPocket && S.minesweeper && S.minesweeper.phase === 'countdown') {
       const key = `${nextHead.x},${nextHead.y}`;
       if (S.minesweeper.bombs.has(key)) {
         Fn.explodeSingleBomb(nextHead.x, nextHead.y, now);
@@ -1348,6 +1374,7 @@
     }
 
     if (
+      !inPocket &&
       S.snakeBoss &&
       S.snakeBoss.subState === 'phase3_dissolve' &&
       S.snakeBoss.p3 &&
@@ -2110,6 +2137,9 @@
         Fn.syncEventHudBar(worldNow);
       }
       if (!isFrozen) {
+        if (now - S.lastTickTime > S.tickMs * 4) {
+          S.lastTickTime = now - S.tickMs;
+        }
         while (now - S.lastTickTime >= S.tickMs) {
           S.lastTickTime += S.tickMs;
           step(now);
@@ -2201,7 +2231,9 @@
     if (Fn.isInRickPocketArena && Fn.isInRickPocketArena()) {
       // Настоящая изолированная зелёная карманная арена Рика!
       Fn.drawRickPocketArena(now);
+      if (Fn.drawArtifactsBehindSnake) Fn.drawArtifactsBehindSnake(progress, worldNow);
       Fn.drawSnake(progress, worldNow);
+      if (Fn.drawArtifactsEffects) Fn.drawArtifactsEffects(worldNow, progress);
       Fn.drawEffects();
     } else {
       Fn.drawBoard(worldNow);
@@ -2216,6 +2248,7 @@
       Fn.drawRandomEffectGround(worldNow);
       Fn.drawApples(worldNow);
       Fn.drawPortalsAndOrbs(worldNow);
+      if (Fn.drawArtifactsBehindSnake) Fn.drawArtifactsBehindSnake(progress, worldNow);
       Fn.drawSnake(progress, worldNow);
       Fn.drawSnakeBossAir(worldNow);
       Fn.drawDisasterAir(worldNow);
@@ -2229,13 +2262,16 @@
       Fn.drawRedArenaStage4(worldNow);
       Fn.drawDeathNote(worldNow, progress);
       Fn.drawRandomEffectAir(worldNow);
-      if (Fn.drawArtifactsEffects) Fn.drawArtifactsEffects(worldNow);
+      if (Fn.drawArtifactsEffects) Fn.drawArtifactsEffects(worldNow, progress);
       Fn.drawEffects();
       Fn.drawTimeStopOverlayAndKnives(now);
       Fn.drawRedArenaStage2(worldNow);
     }
 
     ctx.restore();
+
+    // Пост-обработка киберпсихоза (разрывы кадра, двоение, виньетка, сбои)
+    if (Fn.drawCyberpsychosisPostProcess) Fn.drawCyberpsychosisPostProcess(now);
 
     // Импакт-фрейм (инверсия цветов на 125 мс)
     if (now < S.impactFrameUntil) {
@@ -2625,10 +2661,12 @@
       if (e.touches.length === 0) return;
       const t = e.touches[0];
       S.touchStart = { x: t.clientX, y: t.clientY };
+      S.touchSwiped = false;
+      S.touchErasingPaint = false;
       if (S.paintEvent && S.state === 'playing') {
         const pt = getCanvasCoordsFromTouch(t);
         S.mousePos = pt;
-        Fn.erasePaintAt(pt.x, pt.y);
+        S.touchErasingPaint = Boolean(Fn.erasePaintAt(pt.x, pt.y));
       }
     },
     { passive: true }
@@ -2640,21 +2678,26 @@
       if (!S.touchStart || e.touches.length === 0) return;
       const t = e.touches[0];
 
-      // Во время Пеинта палец на поле работает как ластик!
+      // Во время Пеинта палец на поле работает как ластик:
+      // если касание началось по стене или включён D-pad — только стираем;
+      // в режиме свайпа с пустого места — и стираем по пути, и не блокируем поворот!
       if (S.paintEvent && S.state === 'playing') {
         e.preventDefault();
         const pt = getCanvasCoordsFromTouch(t);
         S.mousePos = pt;
         Fn.erasePaintAt(pt.x, pt.y);
-        return;
+        if (S.touchErasingPaint || S.settings.mobileControls !== 'swipe') {
+          return;
+        }
       }
 
       // В режиме «Нет» свайп-управление отключено (остаётся только ластик MS Paint)
       if (S.settings.mobileControls === 'off') return;
+      if (S.touchSwiped) return;
 
       const dx = t.clientX - S.touchStart.x;
       const dy = t.clientY - S.touchStart.y;
-      const threshold = 14;
+      const threshold = 22;
 
       if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
 
@@ -2663,9 +2706,19 @@
       } else {
         queueDirection(dy > 0 ? { x: 0, y: 1 } : { x: 0, y: -1 });
       }
-      S.touchStart = { x: t.clientX, y: t.clientY };
+      S.touchSwiped = true;
     },
     { passive: false }
+  );
+
+  canvas.addEventListener(
+    'touchend',
+    () => {
+      S.touchStart = null;
+      S.touchSwiped = false;
+      S.touchErasingPaint = false;
+    },
+    { passive: true }
   );
 
   canvas.addEventListener('touchend', () => {

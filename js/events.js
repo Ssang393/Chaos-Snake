@@ -200,7 +200,7 @@
   }
 
   function erasePaintAt(px, py) {
-    if (!S.paintEvent || S.state !== 'playing') return;
+    if (!S.paintEvent || S.state !== 'playing') return false;
     const radius = S.cellSize * 1.65;
     let erased = false;
     S.paintEvent.wallCells.forEach((key) => {
@@ -215,6 +215,7 @@
     if (erased && Math.random() < 0.35) {
       Fn.spawnParticles(px, py, '#d0d0d0', 3, 60, 2.5);
     }
+    return erased;
   }
 
   function updatePaintEvent(now) {
@@ -376,7 +377,14 @@
       S.minesweeper.bombs.delete(`${bx},${by}`);
       S.minesweeper.numbers = computeMinesweeperNumbers(S.minesweeper.bombs);
       window.SnakeAudio.playSapperDisarm();
-      Fn.spawnParticles((bx + 0.5) * S.cellSize, (by + 0.5) * S.cellSize, '#94a3b8', 8, 90, 2.5);
+      const mx = (bx + 0.5) * S.cellSize;
+      const my = (by + 0.5) * S.cellSize;
+      S.flashColor = '#cbd5e1';
+      S.flashAlpha = 0.14;
+      Fn.spawnRing(mx, my, '#cbd5e1', 26);
+      Fn.spawnParticles(mx, my, '#78350f', 7, 120, 3.2); // комья земли
+      Fn.spawnParticles(mx, my, '#cbd5e1', 6, 85, 2.8);  // дымок
+      Fn.spawnParticles(mx, my, '#fde047', 4, 140, 2);   // искра металла
       return;
     }
     S.minesweeper.hitBomb = true;
@@ -411,7 +419,7 @@
       if (now - S.minesweeper.startTime >= S.minesweeper.introDuration) {
         S.minesweeper.phase = 'countdown';
         S.minesweeper.startTime = now;
-        S.lastTickTime = now;
+        S.lastTickTime = U.getGameNow();
         boardFrame.classList.remove('cutscene-active');
         eventTimerBadge.textContent = '💣 5.0с';
         window.SnakeAudio.playTimerTick(false);
@@ -2140,7 +2148,7 @@
         Fn.spawnParticles(bs.x, bs.y, '#00c7ff', 16, 160, 3.5);
         window.SnakeAudio.playMinosOrbBreak();
         S.minosEvent.blueSnake = null;
-        Fn.damagePlayer(now);
+        Fn.damagePlayer(now, 1, { parryable: true });
         if (!S.minosEvent || S.state !== 'playing') return;
       } else if (now >= bs.until) {
         Fn.spawnParticles(bs.x, bs.y, '#00c7ff', 12, 120, 3);
@@ -2259,7 +2267,7 @@
         S.cellSize * 0.72
       ) {
         S.minosEvent.dashHit = true;
-        Fn.damagePlayer(now);
+        Fn.damagePlayer(now, 1, { parryable: true });
         if (!S.minosEvent || S.state !== 'playing') return;
       }
 
@@ -2332,7 +2340,7 @@
         Fn.spawnParticles(orb.x, orb.y, '#ffd60a', 16, 170, 3.5);
         window.SnakeAudio.playMinosOrbBreak();
         S.minosEvent.orb = null;
-        Fn.damagePlayer(now);
+        Fn.damagePlayer(now, 1, { parryable: true });
         if (!S.minosEvent || S.state !== 'playing') return;
         S.minosEvent.phase = 'recover';
         S.minosEvent.phaseStart = now;
@@ -2409,7 +2417,7 @@
       S.eyeEvent.y += Math.sin(targetAngle) * hoverSpeed * dt;
 
       if (Math.hypot(hx - S.eyeEvent.x, hy - S.eyeEvent.y) < S.cellSize * 0.9) {
-        Fn.damagePlayer(now);
+        Fn.damagePlayer(now, 1, { parryable: true });
         if (!S.eyeEvent || S.state !== 'playing') return;
       }
 
@@ -2458,7 +2466,7 @@
 
       if (!S.eyeEvent.hitThisDash && Math.hypot(hx - S.eyeEvent.x, hy - S.eyeEvent.y) < S.cellSize * 0.95) {
         S.eyeEvent.hitThisDash = true;
-        Fn.damagePlayer(now);
+        Fn.damagePlayer(now, 1, { parryable: true });
         if (!S.eyeEvent || S.state !== 'playing') return;
       }
 
@@ -2656,7 +2664,7 @@
         spaz.y = clamp(spaz.y + Math.sin(targetAngle) * hoverSpd * dt, margin, CANVAS_H - margin);
 
         if (Math.hypot(hx - spaz.x, hy - spaz.y) < S.cellSize * 0.9) {
-          Fn.damagePlayer(now);
+          Fn.damagePlayer(now, 1, { parryable: true });
           if (!S.twinsEvent || S.state !== 'playing') return;
         }
 
@@ -2692,7 +2700,7 @@
 
         if (!spaz.hitThisDash && Math.hypot(hx - spaz.x, hy - spaz.y) < S.cellSize * 0.92) {
           spaz.hitThisDash = true;
-          Fn.damagePlayer(now);
+          Fn.damagePlayer(now, 1, { parryable: true });
           if (!S.twinsEvent || S.state !== 'playing') return;
         }
 
@@ -2867,7 +2875,7 @@
 
           if (!ret.hitThisDash && Math.hypot(hx - ret.x, hy - ret.y) < S.cellSize * 0.92) {
             ret.hitThisDash = true;
-            Fn.damagePlayer(now);
+            Fn.damagePlayer(now, 1, { parryable: true });
             if (!S.twinsEvent || S.state !== 'playing') return;
           }
 
@@ -2994,7 +3002,7 @@
       if (f.x < -20 || f.x > CANVAS_W + 20 || f.y < -20 || f.y > CANVAS_H + 20) return false;
       if (Math.hypot(hx - f.x, hy - f.y) < S.cellSize * 0.75) {
         Fn.spawnParticles(f.x, f.y, '#30d158', 10, 140, 3);
-        Fn.damagePlayer(now);
+        Fn.damagePlayer(now, 1, { parryable: true });
         return false;
       }
       return true;
@@ -3036,7 +3044,7 @@
       // Попадание по змейке
       if (Math.hypot(hx - b.x, hy - b.y) < S.cellSize * 0.65) {
         Fn.spawnParticles(b.x, b.y, '#ff3b30', 12, 150, 3);
-        Fn.damagePlayer(now);
+        Fn.damagePlayer(now, 1, { parryable: true });
         return false;
       }
 
@@ -3493,7 +3501,7 @@
         }
 
         if (Math.hypot(hx - b.x, hy - b.y) < S.cellSize * 0.72) {
-          Fn.damagePlayer(now);
+          Fn.damagePlayer(now, 1, { parryable: true });
           if (!S.randomEffect || S.state !== 'playing') return;
         }
       });

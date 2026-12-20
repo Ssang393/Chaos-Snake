@@ -1028,7 +1028,7 @@
           Fn.spawnParticles(r.x, r.y, '#bf5af2', 5, 90, 2.5);
         }
         if (Math.hypot(hx - r.x, hy - r.y) < S.cellSize * 0.72) {
-          Fn.damagePlayer(now);
+          Fn.damagePlayer(now, 1, { parryable: true });
           if (!S.redGauntlet2 || S.state !== 'playing') return;
         }
       });
@@ -1541,7 +1541,7 @@
       }
       if (Math.hypot(hx - r.x, hy - r.y) < S.cellSize * 0.72) {
         Fn.spawnParticles(r.x, r.y, '#ff3b30', 12, 160, 3);
-        Fn.damagePlayer(now, 1);
+        Fn.damagePlayer(now, 1, { parryable: true });
         return false;
       }
       return true;
@@ -2184,7 +2184,7 @@
       s.rot += dt * 5.5;
       if (s.x < xMin - 150 || s.x > xMax + 150 || s.y < -150 || s.y > CANVAS_H + 150) return false;
       if (Math.hypot(hx - s.x, hy - s.y) < S.cellSize * 0.72) {
-        Fn.damagePlayer(now, 1);
+        Fn.damagePlayer(now, 1, { parryable: true });
         return false;
       }
       return true;
@@ -2198,7 +2198,7 @@
       sh.rot += dt * 7;
       if (sh.x < xMin - 40 || sh.x > xMax + 40 || sh.y < -40 || sh.y > CANVAS_H + 40) return false;
       if (Math.hypot(hx - sh.x, hy - sh.y) < S.cellSize * 0.62) {
-        Fn.damagePlayer(now, 1);
+        Fn.damagePlayer(now, 1, { parryable: true });
         return false;
       }
       return true;
@@ -2246,7 +2246,7 @@
       }
       if (sl.slashed && now < sl.slashUntil) {
         if (pointToSegmentDist(hx, hy, sl.x1, sl.y1, sl.x2, sl.y2) < S.cellSize * 0.85) {
-          Fn.damagePlayer(now, 1);
+          Fn.damagePlayer(now, 1, { parryable: true });
           if (!S.redGauntlet4 || S.state !== 'playing') return;
         }
       }

@@ -5755,14 +5755,34 @@ body.mobile-swipe-mode #mobile-controls {
 @media (max-width: 900px), (pointer: coarse) {
   .artifact-hud-bar {
     position: fixed;
-    right: max(8px, env(safe-area-inset-right));
+    right: max(12px, env(safe-area-inset-right));
     left: auto;
     top: auto;
-    bottom: max(12px, env(safe-area-inset-bottom));
+    bottom: max(74px, calc(env(safe-area-inset-bottom) + 62px));
     transform: none;
     flex-direction: row;
-    padding: 5px;
-    gap: 6px;
+    padding: 6px;
+    gap: 7px;
+    border-radius: 14px;
+    background: rgba(12, 16, 24, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(6px);
+    z-index: 60;
+  }
+
+  body.mobile-swipe-mode .artifact-hud-bar {
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .art-hud-btn {
+    width: 48px;
+    height: 46px;
+    border-radius: 10px;
+  }
+
+  .art-hud-btn .art-svg {
+    width: 28px;
+    height: 28px;
   }
 }
 
@@ -5780,12 +5800,17 @@ body.mobile-swipe-mode #mobile-controls {
   .artifact-hud-bar {
     position: fixed;
     right: max(10px, env(safe-area-inset-right));
-    top: 50%;
-    bottom: auto;
-    transform: translateY(-50%);
+    top: auto;
+    bottom: max(68px, calc(env(safe-area-inset-bottom) + 56px));
+    transform: none;
     flex-direction: column;
-    padding: 4px;
-    gap: 5px;
+    padding: 5px;
+    gap: 6px;
+    z-index: 60;
+  }
+
+  body.mobile-swipe-mode .artifact-hud-bar {
+    bottom: max(12px, env(safe-area-inset-bottom));
   }
 }
 
