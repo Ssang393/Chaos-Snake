@@ -71,6 +71,20 @@ window.SnakeAudio = (() => {
     noise.stop(start + duration + 0.02);
   }
 
+  function playSfxFile(filename, volume = 0.72, fallbackFn = null) {
+    if (!enabled) return;
+    try {
+      const a = new Audio(`assets/sfx/${filename}`);
+      a.volume = Math.max(0, Math.min(1, volume * masterVolume));
+      const p = a.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => { if (fallbackFn) fallbackFn(); });
+      }
+    } catch {
+      if (fallbackFn) fallbackFn();
+    }
+  }
+
   return {
     setEnabled(val) {
       enabled = Boolean(val);
@@ -608,6 +622,115 @@ window.SnakeAudio = (() => {
     },
     playUiClick() {
       playTone(540, 0.04, 'triangle', 0.05, 720, 0);
+    },
+    // ===== АРТЕФАКТЫ (реальные MP3 из интернета в assets/sfx/ + Web Audio fallback) =====
+    playSandevistan(activate = true) {
+      const file = activate ? 'sandevistan_on.mp3' : 'sandevistan_off.mp3';
+      playSfxFile(file, activate ? 0.85 : 0.78, () => {
+        if (activate) {
+          playTone(2400, 0.045, 'square', 0.08 * masterVolume, 680, 0);
+          playTone(220, 0.45, 'sawtooth', 0.12 * masterVolume, 48, 0.04);
+        } else {
+          playTone(46, 0.34, 'sine', 0.16 * masterVolume, 185, 0);
+        }
+      });
+    },
+    playCyberpsychosis() {
+      playNoise(0.22, 0.18, 5200, 0);
+      playTone(960, 0.07, 'sawtooth', 0.1, 160, 0);
+      playTone(1680, 0.055, 'square', 0.07, 290, 0.05);
+      playTone(2440, 0.04, 'square', 0.045, 510, 0.09);
+      playTone(130, 0.18, 'sawtooth', 0.12, 62, 0.07);
+    },
+    playParrySwing() {
+      playNoise(0.11, 0.11, 2800, 0);
+      playTone(420, 0.09, 'triangle', 0.07, 160, 0);
+    },
+    playParry() {
+      // Реальный звук парирования из ULTRAKILL
+      playSfxFile('ultrakill_parry.mp3', 0.9, () => {
+        playTone(195, 0.13, 'sawtooth', 0.18, 58, 0);
+        playTone(2180, 0.28, 'triangle', 0.16, 2100, 0);
+      });
+    },
+    playParryOverheat() {
+      playNoise(0.42, 0.16, 1800, 0);
+      playTone(620, 0.28, 'sawtooth', 0.1, 110, 0.04);
+      playTone(310, 0.32, 'triangle', 0.08, 90, 0.09);
+    },
+    playRickPortal() {
+      // Реальный звук портальной пушки Rick and Morty
+      playSfxFile('rick_portal.mp3', 0.85, () => {
+        [420, 660, 520, 880].forEach((f, i) => {
+          playTone(f, 0.085, 'sine', 0.065, f * 1.45, 0.05 + i * 0.055);
+        });
+      });
+    },
+    playSapperDisarm() {
+      playTone(760, 0.055, 'triangle', 0.09, 1080, 0);
+      playTone(1240, 0.085, 'sine', 0.075, 920, 0.035);
+      playNoise(0.09, 0.08, 1100, 0.015);
+    },
+    playSerumInject() {
+      playNoise(0.2, 0.14, 3800, 0);
+      playTone(260, 0.28, 'sawtooth', 0.11, 980, 0.04);
+      playTone(580, 0.34, 'sine', 0.1, 1340, 0.12);
+      playTone(880, 0.2, 'triangle', 0.06, 1760, 0.22);
+    },
+    playLaserEyes() {
+      // Реальный звук лазерных глаз Хоумлендера (The Boys)
+      playSfxFile('homelander_laser.mp3', 0.85, () => {
+        playTone(168, 0.58, 'sawtooth', 0.12, 138, 0);
+        playTone(520, 0.52, 'square', 0.05, 440, 0.02);
+        playNoise(0.55, 0.15, 3400, 0);
+      });
+    },
+    playSonicScream() {
+      playTone(1120, 0.36, 'sawtooth', 0.14, 190, 0);
+      playTone(760, 0.32, 'triangle', 0.11, 140, 0.02);
+      playNoise(0.38, 0.2, 4200, 0);
+      playTone(2100, 0.32, 'sine', 0.05, 2020, 0.05);
+    },
+    playEmpBlast() {
+      playTone(280, 0.4, 'sawtooth', 0.16, 36, 0);
+      playTone(140, 0.46, 'sine', 0.18, 28, 0.01);
+      playNoise(0.3, 0.2, 5400, 0);
+      playTone(1480, 0.14, 'square', 0.07, 240, 0.03);
+      playTone(980, 0.12, 'square', 0.05, 190, 0.09);
+    },
+    playStandArrow() {
+      playTone(440, 0.3, 'triangle', 0.12, 880, 0);
+      playTone(659.25, 0.34, 'sine', 0.1, 1318.5, 0.08);
+      playTone(880, 0.24, 'sine', 0.08, 1760, 0.16);
+      playNoise(0.18, 0.13, 3000, 0.03);
+    },
+    playZaWarudo() {
+      // Реальный звук ZA WARUDO (JoJo)
+      playSfxFile('za_warudo.mp3', 0.88, () => {
+        this.playTimeStopStart();
+      });
+    },
+    playStarPlatinum() {
+      // Реальный звук Star Platinum ORA (JoJo)
+      playSfxFile('star_platinum.mp3', 0.82, () => {
+        playTone(280, 0.11, 'sawtooth', 0.13, 620, 0);
+        playTone(1680, 0.2, 'triangle', 0.14, 960, 0.015);
+      });
+    },
+    playKingCrimson() {
+      // Реальный звук King Crimson Time Erase (JoJo)
+      playSfxFile('king_crimson.mp3', 0.88, () => {
+        playTone(140, 0.48, 'sawtooth', 0.16, 36, 0);
+        playNoise(0.28, 0.2, 2800, 0.02);
+      });
+    },
+    playGerCancel() {
+      // Реальный звук Golden Experience Requiem (JoJo)
+      playSfxFile('ger_cancel.mp3', 0.88, () => {
+        [1567.98, 1318.5, 1046.5, 880, 659.25, 523.25].forEach((f, i) => {
+          playTone(f, 0.34, 'sine', 0.11, f * 1.07, i * 0.055);
+        });
+      });
     },
   };
 })();

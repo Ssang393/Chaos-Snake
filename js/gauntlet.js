@@ -48,6 +48,7 @@
     const elapsed = now - S.redGauntlet.startTime;
     if (elapsed >= S.redGauntlet.duration) {
       if (Fn.recordStageClear) Fn.recordStageClear('s2_p1', 'Арена 2 · Этап 1');
+      if (Fn.grantEddi) Fn.grantEddi(650);
       S.redGauntlet = null;
       // Сразу после 1-й фазы бьёт молния в центр и появляется радужное яблоко для 2-й фазы!
       const rcx = 55;
@@ -653,6 +654,7 @@
 
     if (elapsed >= g2.duration) {
       if (Fn.recordStageClear) Fn.recordStageClear('s2_p2', 'Арена 2 · Этап 2');
+      if (Fn.grantEddi) Fn.grantEddi(850);
       S.redGauntlet2 = null;
       // Спавним радужное яблоко для 3-й фазы выживания!
       const rcx = 55;
@@ -778,7 +780,7 @@
         if (Math.hypot(r.x - hx, r.y - hy) < S.cellSize * 1.45) {
           r.active = false;
           Fn.spawnParticles(r.x, r.y, '#ffd60a', 22, 180, 4);
-          Fn.damagePlayer(now, 2);
+          Fn.damagePlayer(now, 2, { parryable: true });
           if (!S.redGauntlet2 || S.state !== 'playing') return;
         }
 
@@ -933,8 +935,14 @@
 
     // 3. ФИНАЛ: КОСТИ + 3–7 РИКОШЕТОВ
     if (g2.subphase === 'bones_ricochet') {
+      const dk = S.settings.difficulty;
+      const isSoftBone = dk === 'ultra_easy' || dk === 'easy' || dk === 'normal';
       if (now >= g2.nextBoneAt && elapsed < 27500) {
-        const safeSize = 6;
+        const safeSizeMap = { ultra_easy: 9, easy: 8, normal: 7 };
+        const warnMap = { ultra_easy: 1200, easy: 1050, normal: 900 };
+        const sweepMap = { ultra_easy: 3500, easy: 3100, normal: 2750 };
+        const gapMap = { ultra_easy: 4400, easy: 3900, normal: 3400 };
+        const safeSize = safeSizeMap[dk] || 6;
         const safeX = 38 + 2 + Math.floor(Math.random() * (S.cols - safeSize - 4));
         const safeY = 2 + Math.floor(Math.random() * (S.rows - safeSize - 4));
         const walls = [
@@ -957,14 +965,15 @@
           safeSize,
           walls,
           startTime: now,
-          warnDuration: 680,
-          sweepDuration: 2200,
+          warnDuration: warnMap[dk] || 680,
+          sweepDuration: sweepMap[dk] || 2200,
           soundPlayed: false,
         });
-        g2.nextBoneAt = now + 2600;
+        g2.nextBoneAt = now + (gapMap[dk] || 2600);
         window.SnakeAudio.playSpikeWarn();
       }
 
+      const boneHitHalf = S.cellSize * (isSoftBone ? 0.52 : 0.65);
       g2.boneWaves.forEach((w) => {
         const wEl = now - w.startTime;
         if (wEl >= w.warnDuration && wEl < w.warnDuration + w.sweepDuration) {
@@ -978,14 +987,14 @@
             if (wall.horizontalSweep) {
               const lx = xMin + sweepPos * CANVAS_W;
               const inGap = hy >= wall.gapStart * S.cellSize && hy <= (wall.gapEnd + 1) * S.cellSize;
-              if (!inGap && Math.abs(hx - lx) < S.cellSize * 0.65) {
+              if (!inGap && Math.abs(hx - lx) < boneHitHalf) {
                 Fn.damagePlayer(now);
                 if (!S.redGauntlet2 || S.state !== 'playing') return;
               }
             } else {
               const ly = sweepPos * CANVAS_H;
               const inGap = hx >= wall.gapStart * S.cellSize && hx <= (wall.gapEnd + 1) * S.cellSize;
-              if (!inGap && Math.abs(hy - ly) < S.cellSize * 0.65) {
+              if (!inGap && Math.abs(hy - ly) < boneHitHalf) {
                 Fn.damagePlayer(now);
                 if (!S.redGauntlet2 || S.state !== 'playing') return;
               }
@@ -1264,6 +1273,7 @@
 
     if (elapsed >= g3.duration) {
       if (Fn.recordStageClear) Fn.recordStageClear('s2_p3', 'Кнопки · Этап 3');
+      if (Fn.grantEddi) Fn.grantEddi(1100);
       S.redGauntlet3 = null;
       // Спавним радужное яблоко для финальной 4-й фазы выживания!
       const rcx = 55;
@@ -1317,6 +1327,7 @@
         g3.defusedCount++;
         S.runReactorsDefused = (S.runReactorsDefused || 0) + 1;
         Fn.tryDropIngredient('detonator_fuse', px, py, 0.45);
+        Fn.tryDropIngredient('metal_scrap', px + 16, py, 0.55);
         // (reactor_master removed — achievements reworked)
         g3.activeReactor = null;
         g3.nextReactorAt = now + 380;
@@ -1935,6 +1946,7 @@
       }
       if (Fn.unlockAchievement) Fn.unlockAchievement('roaring');
       if (Fn.recordStageClear) Fn.recordStageClear('s2_p4');
+      if (Fn.grantEddi) Fn.grantEddi(1800);
       Fn.showEventToast('🏆 РЁВ РЫЦАРЯ ПЕРЕЖИТ!', 'Все 4 фазы красной арены пройдены!', '#30d158');
       return;
     }

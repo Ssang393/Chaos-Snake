@@ -1299,6 +1299,11 @@
 
   function drawPortalsAndOrbs(now) {
     if (!S.portals) return;
+    const isRick = Boolean(Fn.isRickPortalGunActive && Fn.isRickPortalGunActive());
+    const colA = isRick ? '#22c55e' : '#00c7ff';
+    const colB = isRick ? '#4ade80' : '#ff9500';
+    const inA = isRick ? '#dcfce7' : '#b8f2ff';
+    const inB = isRick ? '#bbf7d0' : '#ffe0a3';
     const orbT = clamp((now - S.portals.firedAt) / S.portals.orbDuration, 0, 1);
 
     if (orbT < 1) {
@@ -1309,29 +1314,29 @@
       const oy = lerp(S.portals.gunOrigin.y, S.portals.exitPx.y, orbT);
 
       ctx.save();
-      ctx.fillStyle = '#00c7ff';
-      ctx.shadowColor = '#00c7ff';
+      ctx.fillStyle = colA;
+      ctx.shadowColor = colA;
       setShadow(10);
       ctx.beginPath();
       ctx.arc(bx, by, 5, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#ff9500';
-      ctx.shadowColor = '#ff9500';
+      ctx.fillStyle = colB;
+      ctx.shadowColor = colB;
       ctx.beginPath();
       ctx.arc(ox, oy, 5, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     } else {
-      // Постоянные овальные порталы на стенах (синий и оранжевый)
+      // Постоянные овальные порталы на стенах (синий/оранжевый или кислотно-зелёные у Рика)
       const isVert = S.portals.wallSide === 'left' || S.portals.wallSide === 'right';
       const rx = isVert ? 4.5 : S.cellSize * 0.55;
       const ry = isVert ? S.cellSize * 0.55 : 4.5;
       const pulse = 1 + Math.sin(now * 0.01) * 0.1;
 
       [
-        { pos: S.portals.entryPx, color: '#00c7ff', inner: '#b8f2ff' },
-        { pos: S.portals.exitPx, color: '#ff9500', inner: '#ffe0a3' },
+        { pos: S.portals.entryPx, color: colA, inner: inA },
+        { pos: S.portals.exitPx, color: colB, inner: inB },
       ].forEach((p) => {
         ctx.save();
         ctx.shadowColor = p.color;

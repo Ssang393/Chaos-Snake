@@ -13,6 +13,7 @@
   const STORAGE_SETTINGS_KEY = 'snake_chaos_settings_v1';
   const STORAGE_ALCHEMY_KEY = 'snake_alchemy_v1';
   const STORAGE_PROFILE_KEY = 'snake_chaos_profile_v1';
+  const STORAGE_ARTIFACTS_KEY = 'snake_chaos_artifacts_v1';
 
   const DIFFICULTIES = {
     ultra_easy: {
@@ -319,7 +320,106 @@
       glow: '#fde047',
       rarity: 'legendary',
     },
+    metal_scrap: {
+      id: 'metal_scrap',
+      name: 'Металлический скрап',
+      source: 'Кнопки детонатора (Этап 3 / Змея 2) · 55%',
+      spoilerReq: ['s2_p3', 'boss_p3_1'],
+      color: '#64748b',
+      glow: '#cbd5e1',
+      rarity: 'rare',
+    },
+    rick_flask: {
+      id: 'rick_flask',
+      name: 'Колба Рика',
+      source: 'Перегрузка порталов x4 · 100% (поймай из щели)',
+      spoilerReq: ['boss_p1'],
+      color: '#22c55e',
+      glow: '#86efac',
+      rarity: 'epic',
+    },
+    sapper_flag: {
+      id: 'sapper_flag',
+      name: 'Флажок сапёра',
+      source: 'Появляется на арене Сапёра — подбери до взрыва!',
+      color: '#ef4444',
+      glow: '#fca5a5',
+      rarity: 'rare',
+    },
+    mystery_mat: {
+      id: 'mystery_mat',
+      name: 'Загадочный материал',
+      source: 'Редкий золотой метеорит (Метеоритный дождь)',
+      color: '#facc15',
+      glow: '#fde68a',
+      rarity: 'legendary',
+    },
   };
+
+  const ARTIFACTS = [
+    {
+      id: 'sandevistan',
+      name: 'Сандевистан',
+      ref: 'Cyberpunk',
+      type: 'active',
+      rarity: 'legendary',
+      desc: '5 с замедляет мир на 60%, сохраняя твою скорость. Спам вызывает киберпсихоз и потерю ❤️!',
+      obtainText: 'Квест Рипердока: 20 000 Эдди (или кредит на 5 забегов → улитка!)',
+      priceEddi: 20000,
+    },
+    {
+      id: 'feedbacker',
+      name: 'Feedbacker',
+      ref: 'ULTRAKILL',
+      type: 'active',
+      rarity: 'epic',
+      desc: 'Окно парирования 0.5–1 с: отбивает снаряды и рывки с hitstop! Спам → перегрев 30 с (промах → 5 с).',
+      obtainText: 'Ачивка «IS THAT MINOS PRIME?» + 6 Метал. скрапа',
+      reqAch: 'is_that_minos',
+      cost: { metal_scrap: 6 },
+    },
+    {
+      id: 'rick_portal',
+      name: 'Пушка Рика',
+      ref: 'Rick & Morty',
+      type: 'hybrid',
+      rarity: 'epic',
+      desc: 'Зелёные порталы + разлом 3 клетки в изолированную лечащую комнату на 10 с (КД 10 с, 3 заряда).',
+      obtainText: 'Ачивка «Так Так Так..» + 1 Колба Рика',
+      reqAch: 'well_well_well',
+      cost: { rick_flask: 1 },
+    },
+    {
+      id: 'compound_v',
+      name: 'Сыворотка V',
+      ref: 'The Boys',
+      type: 'consumable',
+      rarity: 'legendary',
+      desc: 'Одноразовая: 25% случайная суперсила (6 шт.), 50% −1 ❤️, 25% −2 ❤️. Сохраняется до использования.',
+      obtainText: 'Редкий чёрный кейс на Арене 2 (шанс 1 к 100)',
+    },
+    {
+      id: 'sapper_shovel',
+      name: 'Лопатка сапёра',
+      ref: 'Сапёр',
+      type: 'passive',
+      rarity: 'rare',
+      desc: 'Полный иммунитет ко всем минам Сапёра. Пока в руке — нельзя использовать другие артефакты.',
+      obtainText: 'Ачивка «Истинный сапер.» + 5 Флажков + 15 Пороха',
+      reqAch: 'true_sapper',
+      cost: { sapper_flag: 5, sapper_powder: 15 },
+    },
+    {
+      id: 'stand_arrow',
+      name: 'Стрела Стенда',
+      ref: 'JoJo',
+      type: 'consumable',
+      rarity: 'legendary',
+      desc: 'Одноразовая: 50% мгновенная смерть, 50% случайный стенд (The World, Star Platinum, King Crimson, GER).',
+      obtainText: '1 Остановившаяся стрелка + 1 Загадочный материал',
+      cost: { stopped_hand: 1, mystery_mat: 1 },
+    },
+  ];
 
   const POTION_RECIPES = [
     {
@@ -697,6 +797,9 @@
     slot2: '2',
     slot3: '3',
     slot4: '4',
+    art1: 'f',
+    art2: 'e',
+    art3: 'q',
   };
 
   const CONSOLE_THEMES = [
@@ -855,6 +958,14 @@
   const itemsOverlayEl = document.getElementById('items-overlay');
   const itemsCloseBtn = document.getElementById('items-close-btn');
   const itemsOpenCraftBtn = document.getElementById('items-open-craft-btn');
+  const itemsOpenArtifactsBtn = document.getElementById('items-open-artifacts-btn');
+  const artifactsOverlayEl = document.getElementById('artifacts-overlay');
+  const artifactsCloseBtn = document.getElementById('artifacts-close-btn');
+  const artifactsEddiValEl = document.getElementById('artifacts-eddi-val');
+  const artifactsRipperBoxEl = document.getElementById('artifacts-ripper-box');
+  const artifactsSlotsEl = document.getElementById('artifacts-slots');
+  const artifactsGridEl = document.getElementById('artifacts-grid');
+  const artifactHudBarEl = document.getElementById('artifact-hud-bar');
   const pauseRestartBtn = document.getElementById('pause-restart-btn');
   const pauseMenuBtn = document.getElementById('pause-menu-btn');
   const runSummaryMetaEl = document.getElementById('run-summary-meta');
@@ -1245,10 +1356,10 @@
   S.settings = loadSettings();
 
   const C = {
-    BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, CLASSIC_TICK_MS, CHAOS_TICK_MS, STORAGE_BEST_KEY, STORAGE_SETTINGS_KEY, STORAGE_ALCHEMY_KEY, STORAGE_PROFILE_KEY, DIFFICULTIES, APPLE_TYPES, GREEN_BOARD, PURPLE_BOARD, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, FROZEN_BOARD, canvas, ctx, INGREDIENTS, POTION_RECIPES, SNAKE_SKINS, ACHIEVEMENT_RARITIES, ACHIEVEMENTS, PRACTICE_TARGETS, BESTIARY_ENTRIES, DEFAULT_KEYBINDS, CONSOLE_THEMES, STAGE_TIPS, MAX_HEARTS, BOSS_XMIN, BOSS_XMAX, BOSS_YMIN, BOSS_YMAX, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_CENTER_XMIN, BOSS_CENTER_XMAX, BOSS_CENTER_YMIN, BOSS_CENTER_YMAX, GRAY_APPLE_TYPE, SPRITES,
+    BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, CLASSIC_TICK_MS, CHAOS_TICK_MS, STORAGE_BEST_KEY, STORAGE_SETTINGS_KEY, STORAGE_ALCHEMY_KEY, STORAGE_PROFILE_KEY, STORAGE_ARTIFACTS_KEY, DIFFICULTIES, APPLE_TYPES, GREEN_BOARD, PURPLE_BOARD, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, FROZEN_BOARD, canvas, ctx, INGREDIENTS, POTION_RECIPES, ARTIFACTS, SNAKE_SKINS, ACHIEVEMENT_RARITIES, ACHIEVEMENTS, PRACTICE_TARGETS, BESTIARY_ENTRIES, DEFAULT_KEYBINDS, CONSOLE_THEMES, STAGE_TIPS, MAX_HEARTS, BOSS_XMIN, BOSS_XMAX, BOSS_YMIN, BOSS_YMAX, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_CENTER_XMIN, BOSS_CENTER_XMAX, BOSS_CENTER_YMIN, BOSS_CENTER_YMAX, GRAY_APPLE_TYPE, SPRITES,
   };
   const DOM = {
-    gameWrapper, boardFrame, phaseBadge, potionHudBarEl, eventTimerBadge, heartsDisplay, scoreEl, bestScoreEl, overlayEl, overlayTitleEl, overlayStatsEl, overlayHintEl, finalScoreEl, finalBestEl, playBtn, soundBtn, pauseBtn, pauseOverlay, resumeBtn, adminPanel, adminCloseBtn, admGodBtn, diffBadgeEl, settingsBtn, settingsOverlay, settingsCloseBtn, settingsDoneBtn, overlaySettingsBtn, overlayCraftBtn, craftReadyPillEl, craftOverlayEl, craftCloseBtn, craftIngredientsListEl, craftRecipesListEl, craftLoadoutSlotsEl, craftCauldronStatusEl, craftSlotsCounterEl, craftTabRecipesBtn, craftTabBagBtn, craftLeftRecipesView, craftLeftBagView, craftBagFullEl, craftFilterAvailBtn, craftPrevPageBtn, craftNextPageBtn, craftPageNumEl, craftIngHintEl, craftDetailNumEl, craftRecipeDetailEl, pauseSettingsBtn, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, mobileControlsEl, mobileContextHintEl, mobilePauseBtn, bossBarEl, bossAppleIconEl, bossScoreEl, bossBestScoreEl, bossHeartsDisplayEl, bossNameBadgeEl, bossPhaseBadgeEl, bossGoalPillEl, bossGoalLabelEl, bossGoalValEl, bossMeterWrapEl, bossMeterLabelEl, bossMeterFillEl, burnBadgeEl, mgOverlayEl, mgTitleEl, mgSubtitleEl, mgTimerEl, mgBodyEl, mgStatusEl, eventToastEl, eventToastDotEl, eventToastTitleEl, eventToastDescEl, healComboBadge, activeBuffsBarEl, stageBadgeEl, powerLedEl, handheldStatusEl, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, bestiaryCloseBtn, bestiaryListEl, bestiaryDetailEl, profileOverlayEl, profileCloseBtn, skinsListEl, achievementsListEl, profileStatsEl, practiceOverlayEl, practiceCloseBtn, practiceGridEl, practiceProgressEl, itemsOverlayEl, itemsCloseBtn, itemsOpenCraftBtn, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, volumeSliderEl, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, keybindsGridEl, keybindsResetBtn, themeGridEl, eventHudBarEl, eventHudCatEl, eventHudNameEl, eventHudStatEl, tipStickerEl, tipStickerTitleEl, tipStickerBodyEl, tipStickerMetaEl, tipStickerCloseEl, overlayBestLineEl, overlayWinsLineEl, goldenShieldBadgeEl, riskPactBadgeEl, menuSnackBannerEl,
+    gameWrapper, boardFrame, phaseBadge, potionHudBarEl, eventTimerBadge, heartsDisplay, scoreEl, bestScoreEl, overlayEl, overlayTitleEl, overlayStatsEl, overlayHintEl, finalScoreEl, finalBestEl, playBtn, soundBtn, pauseBtn, pauseOverlay, resumeBtn, adminPanel, adminCloseBtn, admGodBtn, diffBadgeEl, settingsBtn, settingsOverlay, settingsCloseBtn, settingsDoneBtn, overlaySettingsBtn, overlayCraftBtn, craftReadyPillEl, craftOverlayEl, craftCloseBtn, craftIngredientsListEl, craftRecipesListEl, craftLoadoutSlotsEl, craftCauldronStatusEl, craftSlotsCounterEl, craftTabRecipesBtn, craftTabBagBtn, craftLeftRecipesView, craftLeftBagView, craftBagFullEl, craftFilterAvailBtn, craftPrevPageBtn, craftNextPageBtn, craftPageNumEl, craftIngHintEl, craftDetailNumEl, craftRecipeDetailEl, pauseSettingsBtn, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, mobileControlsEl, mobileContextHintEl, mobilePauseBtn, bossBarEl, bossAppleIconEl, bossScoreEl, bossBestScoreEl, bossHeartsDisplayEl, bossNameBadgeEl, bossPhaseBadgeEl, bossGoalPillEl, bossGoalLabelEl, bossGoalValEl, bossMeterWrapEl, bossMeterLabelEl, bossMeterFillEl, burnBadgeEl, mgOverlayEl, mgTitleEl, mgSubtitleEl, mgTimerEl, mgBodyEl, mgStatusEl, eventToastEl, eventToastDotEl, eventToastTitleEl, eventToastDescEl, healComboBadge, activeBuffsBarEl, stageBadgeEl, powerLedEl, handheldStatusEl, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, bestiaryCloseBtn, bestiaryListEl, bestiaryDetailEl, profileOverlayEl, profileCloseBtn, skinsListEl, achievementsListEl, profileStatsEl, practiceOverlayEl, practiceCloseBtn, practiceGridEl, practiceProgressEl, itemsOverlayEl, itemsCloseBtn, itemsOpenCraftBtn, itemsOpenArtifactsBtn, artifactsOverlayEl, artifactsCloseBtn, artifactsEddiValEl, artifactsRipperBoxEl, artifactsSlotsEl, artifactsGridEl, artifactHudBarEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, volumeSliderEl, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, keybindsGridEl, keybindsResetBtn, themeGridEl, eventHudBarEl, eventHudCatEl, eventHudNameEl, eventHudStatEl, tipStickerEl, tipStickerTitleEl, tipStickerBodyEl, tipStickerMetaEl, tipStickerCloseEl, overlayBestLineEl, overlayWinsLineEl, goldenShieldBadgeEl, riskPactBadgeEl, menuSnackBannerEl,
   };
   const U = {
     loadSettings, saveSettings, getDifficulty, setShadow, areApplesMuted, getGameNow, getWorldNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, getMaxHearts, getDifficultyDropMult, lerp, clamp, easeOutCubic, easeInOutCubic, mixRgb, distToSegment, pointToSegmentDist,

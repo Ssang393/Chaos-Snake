@@ -298,11 +298,29 @@
                   <strong>Гримуар</strong>
                   <small>Варка зелий и сумка</small>
                 </button>
-                <button type="button" class="items-tile gba-btn locked" disabled title="В разработке">
+                <button id="items-open-artifacts-btn" type="button" class="items-tile gba-btn">
                   <span class="items-tile-icon">🗿</span>
                   <strong>Артефакты</strong>
-                  <small>🔒 Временно закрыто</small>
+                  <small>3 слота · реликвии и квест</small>
                 </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Меню «Артефакты» (3 слота + квест Рипердока + крафт) -->
+          <div id="artifacts-overlay" class="settings-overlay hidden" role="dialog" aria-label="Артефакты">
+            <div class="meta-card gba-win artifacts-card">
+              <div class="settings-header">
+                <h2 class="gba-pixel-head">🗿 АРТЕФАКТЫ</h2>
+                <span id="artifacts-eddi-val" class="eddi-pill">€$ 0</span>
+                <button id="artifacts-close-btn" class="gba-close" type="button" aria-label="Закрыть">×</button>
+              </div>
+              <div class="artifacts-body">
+                <div id="artifacts-ripper-box" class="ripper-box"></div>
+                <div class="settings-label">Слоты в забег (3 шт. · кл. F / E / Q)</div>
+                <div id="artifacts-slots" class="artifacts-slots-row"></div>
+                <div class="settings-label">Коллекция и создание</div>
+                <div id="artifacts-grid" class="artifacts-grid"></div>
               </div>
             </div>
           </div>
@@ -541,6 +559,9 @@
         <div class="hw-vents" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       </div>
 
+      <!-- 3 отдельных слота артефактов (плавающая панель сбоку — не масштабирует игру!) -->
+      <div id="artifact-hud-bar" class="artifact-hud-bar hidden" aria-label="Слоты артефактов"></div>
+
       <!-- Стикер-совет на корпусе геймбоя (появляется после 3+ смертей на этапе) -->
       <aside id="tip-sticker" class="tip-sticker hidden" aria-label="Совет по этапу">
         <span class="sticker-tape" aria-hidden="true"></span>
@@ -653,6 +674,16 @@
           </div>
         </div>
 
+        <div class="admin-group">
+          <div class="admin-label">Артефакты (Тест)</div>
+          <div class="admin-grid">
+            <button type="button" class="adm-btn" data-adm="adm_art_all">🗿 +Все артефакты</button>
+            <button type="button" class="adm-btn" data-adm="adm_eddi">€$ +20 000 Эдди</button>
+            <button type="button" class="adm-btn" data-adm="adm_comp_v">💉 +Сыворотка V</button>
+            <button type="button" class="adm-btn" data-adm="adm_stand_arrow">🏹 +Стрела Стенда</button>
+          </div>
+        </div>
+
         <button type="button" class="adm-btn danger full" data-adm="clear">Очистить все эффекты</button>
       </div>
     </aside>
@@ -661,6 +692,7 @@
   <script src="audio.js"></script>
   <script src="js/config.js"></script>
   <script src="js/alchemy.js"></script>
+  <script src="js/artifacts.js"></script>
   <script src="js/meta.js"></script>
   <script src="js/events.js"></script>
   <script src="js/render_events.js"></script>

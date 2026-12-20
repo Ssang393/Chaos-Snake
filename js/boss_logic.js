@@ -1760,7 +1760,7 @@
           }));
           if (!ram.hitTailOrPlayer && Math.hypot(hx - cx, hy - cy) <= S.cellSize * 1.05) {
             ram.hitTailOrPlayer = true;
-            Fn.damagePlayer(now, 1);
+            Fn.damagePlayer(now, 1, { parryable: true });
             if (S.snake.length > 5) {
               S.snake.splice(-2);
               S.prevSnake = S.snake.map((s) => ({ ...s }));
@@ -2038,7 +2038,7 @@
         }
         if (el >= gb.chargeDuration && el < gb.chargeDuration + gb.beamDuration) {
           if (distToSegment(hx, hy, gb.x, gb.y, gb.x + Math.cos(gb.angle) * 900, gb.y + Math.sin(gb.angle) * 900) <= S.cellSize * 0.65) {
-            Fn.damagePlayer(now, 1);
+            Fn.damagePlayer(now, 1, { parryable: true });
           }
         }
       });
@@ -2265,7 +2265,7 @@
           const curTx = lerp(es.x1, es.x2, t) + arcS * 0.55;
           const curTy = lerp(es.y1, es.y2, t) + arcS * 0.35;
           if (distToSegment(hx, hy, bpx, bpy, curTx, curTy) <= S.cellSize * 0.65) {
-            Fn.damagePlayer(now, 1);
+            Fn.damagePlayer(now, 1, { parryable: true });
           }
           if (now - es.lastSparkAt >= 65) {
             es.lastSparkAt = now;
@@ -3779,7 +3779,7 @@
             triggerBossPunishLaser(now, b, 'Попытка зажать без победы в шаре «?»!');
           } else if (now >= b.hurtCooldownUntil) {
             b.hurtCooldownUntil = now + 900;
-            Fn.damagePlayer(now, 1);
+            Fn.damagePlayer(now, 1, { parryable: true });
           }
         } else if (now >= b.hurtCooldownUntil) {
           b.hurtCooldownUntil = now + 900;
@@ -3892,7 +3892,7 @@
             Fn.spawnParticles(mv.x, mv.y, '#ff9500', 30, 260, 4.8);
             window.SnakeAudio.playMinosJudgementBoom();
             if (Math.hypot(hx - mv.x, hy - mv.y) <= S.cellSize * 6.2) {
-              Fn.damagePlayer(now, 1);
+              Fn.damagePlayer(now, 1, { parryable: true });
             }
             p2.cycleStage = 'clamp_window';
             p2.clampUntil = now + 5200;
@@ -4110,7 +4110,7 @@
             window.SnakeAudio.playExplosion(true);
             window.SnakeAudio.playLaserBeam();
             if (isBossCenterCell(pHead.x, pHead.y)) {
-              Fn.damagePlayer(now, 1);
+              Fn.damagePlayer(now, 1, { parryable: true });
               Fn.applyPlayerBurn(now, 10000);
             }
           } else {
@@ -4246,7 +4246,7 @@
           const sy = lerp(s.y1, s.y2, st);
           if (!s.hitPlayer && Math.hypot(hx - sx, hy - sy) <= S.cellSize * 0.72) {
             s.hitPlayer = true;
-            Fn.damagePlayer(now, 1);
+            Fn.damagePlayer(now, 1, { parryable: true });
           }
         }
       });
@@ -4262,7 +4262,7 @@
         }
         if (el >= l.warnMs && el < l.warnMs + l.fireMs) {
           if (distToSegment(hx, hy, l.x1, l.y1, l.x2, l.y2) <= S.cellSize * 0.56) {
-            Fn.damagePlayer(now, 1);
+            Fn.damagePlayer(now, 1, { parryable: true });
           }
         }
       });
@@ -4321,7 +4321,7 @@
           S.shakeIntensity = Math.max(S.shakeIntensity, 8);
           window.SnakeAudio.playExplosion(false);
           if (Math.abs(pHead.x - bm.x) <= 1 && Math.abs(pHead.y - bm.y) <= 1) {
-            Fn.damagePlayer(now, 1);
+            Fn.damagePlayer(now, 1, { parryable: true });
           }
         }
       });
@@ -4381,7 +4381,7 @@
             if (S.dir.x * c.dir.x + S.dir.y * c.dir.y === 0) {
               destroyBossClone(c, now, 'cut');
             } else {
-              Fn.damagePlayer(now, 1);
+              Fn.damagePlayer(now, 1, { parryable: true });
               destroyBossClone(c, now, 'crash');
             }
             return;

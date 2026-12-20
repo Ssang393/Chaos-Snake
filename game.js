@@ -2,7 +2,7 @@
   'use strict';
   const { C, DOM, S, U, Fn, Bake } = App;
   const { CHAOS_TICK_MS, CLASSIC_TICK_MS, APPLE_TYPES, MAX_HEARTS, BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, STORAGE_BEST_KEY, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_XMAX, GRAY_APPLE_TYPE, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, ctx, canvas, DIFFICULTIES, INGREDIENTS, POTION_RECIPES, DEFAULT_KEYBINDS, CONSOLE_THEMES } = C;
-  const { eventToastTitleEl, eventToastDescEl, eventToastDotEl, eventToastEl, heartsDisplay, healComboBadge, burnBadgeEl, phaseBadge, pauseOverlay, pauseBtn, gameWrapper, boardFrame, eventTimerBadge, scoreEl, overlayEl, playBtn, bestScoreEl, overlayTitleEl, finalScoreEl, finalBestEl, overlayStatsEl, overlayHintEl, mobileControlsEl, mobileContextHintEl, diffBadgeEl, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, soundBtn, settingsOverlay, adminPanel, craftOverlayEl, mobilePauseBtn, settingsBtn, overlaySettingsBtn, pauseSettingsBtn, settingsCloseBtn, settingsDoneBtn, resumeBtn, adminCloseBtn, admGodBtn, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, profileOverlayEl, itemsOverlayEl, practiceOverlayEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, menuSnackBannerEl, volumeSliderEl, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, themeGridEl } = DOM;
+  const { eventToastTitleEl, eventToastDescEl, eventToastDotEl, eventToastEl, heartsDisplay, healComboBadge, burnBadgeEl, phaseBadge, pauseOverlay, pauseBtn, gameWrapper, boardFrame, eventTimerBadge, scoreEl, overlayEl, playBtn, bestScoreEl, overlayTitleEl, finalScoreEl, finalBestEl, overlayStatsEl, overlayHintEl, mobileControlsEl, mobileContextHintEl, diffBadgeEl, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, soundBtn, settingsOverlay, adminPanel, craftOverlayEl, mobilePauseBtn, settingsBtn, overlaySettingsBtn, pauseSettingsBtn, settingsCloseBtn, settingsDoneBtn, resumeBtn, adminCloseBtn, admGodBtn, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, profileOverlayEl, itemsOverlayEl, artifactsOverlayEl, practiceOverlayEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, menuSnackBannerEl, volumeSliderEl, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, themeGridEl } = DOM;
   const { getGameNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, getMaxHearts, getDifficulty, clamp, getWorldNow, lerp, easeInOutCubic, areApplesMuted, saveSettings } = U;
 
   let extraRoomsCache = null;
@@ -364,9 +364,30 @@
     return true;
   }
 
-  function damagePlayer(now, amount = 1) {
+  function damagePlayer(now, amount = 1, opts = null) {
     if (S.godMode || now < S.invulnUntil || S.state !== 'playing') return;
     if (isPhantomPotionActive(getGameNow())) return;
+    if (Fn.isInRickPocketArena && Fn.isInRickPocketArena()) return;
+    // Парирование (Feedbacker) / Star Platinum / GER Return to Zero
+    // Только атаки с явным флагом { parryable: true } парируются Feedbacker!
+    if (Fn.tryParryHit) {
+      const h = S.snake[0];
+      const hx = h ? (h.x + 0.5) * S.cellSize : CANVAS_W / 2;
+      const hy = h ? (h.y + 0.5) * S.cellSize : CANVAS_H / 2;
+      if (Fn.tryParryHit(now, hx, hy, opts)) return;
+    }
+    // Каменная кожа (Сыворотка V) — одна прочность на весь забег
+    if (S.artRun && S.artRun.superpower === 'stone_skin' && S.artRun.stoneArmor > 0) {
+      S.artRun.stoneArmor = Math.max(0, S.artRun.stoneArmor - 1);
+      S.invulnUntil = now + 900;
+      if (S.artRun.stoneArmor <= 0) {
+        S.artRun.superpower = null;
+        showEventToast('🪨 КАМЕННАЯ КОЖА РАЗБИТА', 'Ты снова без брони!', '#94a3b8');
+      } else {
+        showEventToast('🪨 КОЖА ПОГЛОТИЛА УДАР', `Прочность: ${S.artRun.stoneArmor}`, '#cbd5e1');
+      }
+      return;
+    }
     if (S.goldenHearts > 0) {
       S.goldenHearts = Math.max(0, S.goldenHearts - 1);
       S.invulnUntil = now + 1400;
@@ -546,6 +567,8 @@
   function startGame() {
     resetGame();
     S.state = 'playing';
+    if (Fn.resetArtifactRunState) Fn.resetArtifactRunState();
+    if (Fn.renderArtifactsHud) Fn.renderArtifactsHud();
     overlayEl.classList.add('hidden');
     pauseBtn.classList.remove('hidden');
     if (Fn.hideTipSticker) Fn.hideTipSticker();
@@ -680,12 +703,15 @@
         if (Fn.recordStageClear) {
           ['boss_p1', 'boss_p2', 'boss_p3_1', 'boss_p3_2', 'boss_p3_3'].forEach((id) => Fn.recordStageClear(id));
         }
+        if (Fn.grantEddi) Fn.grantEddi(3500);
       }
       if (!S.isPractice && !won && Fn.recordStageDeath) {
         Fn.recordStageDeath(S.lastDamageSource || 'Стена арены');
       }
+      if (Fn.onRunFinishedForLoan) Fn.onRunFinishedForLoan();
       Fn.saveProfile();
     }
+    if (Fn.renderArtifactsHud) Fn.renderArtifactsHud();
     if (Fn.syncEventHudBar) Fn.syncEventHudBar(getWorldNow());
 
     if (!S.isPractice && S.score > S.bestScore) {
@@ -1032,9 +1058,12 @@
 
     const head = S.snake[0];
 
-    // Портальная пушка: за 2 клетки до стены выпускает синий и оранжевый орбы и ставит постоянные порталы!
-    const portalBounds = S.hasPortalGun ? getRoomBounds(head.x, head.y) : null;
-    if (S.hasPortalGun && portalBounds) {
+    // Портальная пушка (обычная ИЛИ апгрейд Рика Санчеза): ставит порталы на стенах!
+    const isRickGun = Boolean(Fn.isRickPortalGunActive && Fn.isRickPortalGunActive());
+    const hasAnyPortalGun = Boolean(S.hasPortalGun || isRickGun);
+    const inPocket = Boolean(Fn.isInRickPocketArena && Fn.isInRickPocketArena());
+    const portalBounds = hasAnyPortalGun && !inPocket ? getRoomBounds(head.x, head.y) : null;
+    if (hasAnyPortalGun && !inPocket && portalBounds) {
       let dist = Infinity;
       let wallSide = '';
       let entry = null;
@@ -1107,7 +1136,11 @@
     if (!isCellWalkable(nextHead.x, nextHead.y)) {
       if (inCorridor) {
         return;
-      } else if (S.hasPortalGun && portalBounds) {
+      } else if (inPocket) {
+        // В карманной арене Рика стены безопасно оборачиваются
+        nextHead.x = (nextHead.x + S.cols) % S.cols;
+        nextHead.y = (nextHead.y + S.rows) % S.rows;
+      } else if (hasAnyPortalGun && portalBounds) {
         const entryX = (head.x + 0.5) * S.cellSize;
         const entryY = (head.y + 0.5) * S.cellSize;
         if (nextHead.x < portalBounds.xMin) nextHead.x = portalBounds.xMax;
@@ -1117,10 +1150,12 @@
         const exitX = (nextHead.x + 0.5) * S.cellSize;
         const exitY = (nextHead.y + 0.5) * S.cellSize;
 
-        spawnRing(entryX, entryY, '#00c7ff', 28);
-        spawnParticles(entryX, entryY, '#00c7ff', 10 + S.portalMomentum * 3, 140, 3);
-        spawnRing(exitX, exitY, '#ff9500', 28);
-        spawnParticles(exitX, exitY, '#ff9500', 10 + S.portalMomentum * 3, 140, 3);
+        const cA = isRickGun ? '#22c55e' : '#00c7ff';
+        const cB = isRickGun ? '#4ade80' : '#ff9500';
+        spawnRing(entryX, entryY, cA, 28);
+        spawnParticles(entryX, entryY, cA, 10 + S.portalMomentum * 3, 140, 3);
+        spawnRing(exitX, exitY, cB, 28);
+        spawnParticles(exitX, exitY, cB, 10 + S.portalMomentum * 3, 140, 3);
 
         // Накопление инерции ТОЛЬКО при повторном проходе через те же самые порталы!
         const pairKey = S.dir.x !== 0 ? `H:${head.y}` : `V:${head.x}`;
@@ -1142,6 +1177,12 @@
             'Скорость резко возросла!',
             '#00c7ff'
           );
+        }
+        // Перегрузка порталов x4 → шанс выбросить Колбу Рика!
+        if (S.portalMomentum >= 4 && S.artRun && !S.artRun.rickFlaskDrop && !S.alchemy.ingredients.rick_flask) {
+          S.artRun.rickFlaskDrop = { x: exitX, y: exitY, until: getGameNow() + 9000 };
+          window.SnakeAudio.playRickPortal();
+          showEventToast('🧪 СБОЙ ПОРТАЛА!', 'Из зелёной щели выпала Колба Рика!', '#4ade80');
         }
       } else if (S.godMode && isInMain(head.x, head.y)) {
         nextHead.x = (nextHead.x + S.cols) % S.cols;
@@ -1609,6 +1650,13 @@
         until: now + 520,
       };
       S.rainbowApple = { x: rcx, y: rcy, spawnedAt: now };
+      // Редкий шанс 1 к 100 появления чёрного кейса с Сывороткой V на Арене 2!
+      if (!S.isPractice && S.artRun && !S.artRun.briefcase && Math.random() < 0.01) {
+        const bcX = (38 + 4 + Math.floor(Math.random() * 26) + 0.5) * S.cellSize;
+        const bcY = (4 + Math.floor(Math.random() * 22) + 0.5) * S.cellSize;
+        S.artRun.briefcase = { x: bcX, y: bcY, spawnedAt: getGameNow(), until: getGameNow() + 18000 };
+        showEventToast('💼 ЧЁРНЫЙ КЕЙС!', 'На Арене 2 замечена контрабанда V!', '#38bdf8');
+      }
       S.flashColor = '#ffffff';
       S.flashAlpha = 0.4;
       S.shakeIntensity = Math.max(S.shakeIntensity, 10);
@@ -1973,12 +2021,14 @@
           (S.snakeBoss.subState === 'phase3_dissolve' && S.snakeBoss.p3 && !S.snakeBoss.p3.victoryApple)))
     );
     const isChrono = isChronoPotionActive(now);
+    const isSandy = Boolean(Fn.isSandevistanActive && Fn.isSandevistanActive(now));
+    const isWorldStand = Boolean(Fn.isTheWorldActive && Fn.isTheWorldActive(now));
     const isRisk = Boolean(S.riskPactActive);
     let worldDt = dt;
-    if (S.state === 'playing' && !S.isPaused && (isTimeFrozen || isMinigameLock)) {
+    if (S.state === 'playing' && !S.isPaused && (isTimeFrozen || isMinigameLock || isWorldStand)) {
       S.totalTimeStopFrozenMs += dt * 1000;
     } else if (S.state === 'playing' && !S.isPaused) {
-      const pace = (isChrono ? 0.55 : 1) * (isRisk ? 1.35 : 1);
+      const pace = (isChrono ? 0.55 : 1) * (isSandy ? 0.4 : 1) * (isRisk ? 1.35 : 1);
       if (pace !== 1) {
         S.totalTimeStopFrozenMs += dt * 1000 * (1 - pace);
         worldDt = dt * pace;
@@ -2091,17 +2141,21 @@
       if (!isMinesweeperIntro) {
         Fn.updateTimeStop(now, dt);
       }
+      const inPocketLoop = Boolean(Fn.isInRickPocketArena && Fn.isInRickPocketArena());
       if (!isMinigameFrozenNow && !isMinesweeperIntro) {
+        if (Fn.updateArtifacts) Fn.updateArtifacts(worldNow, worldDt);
         updateHealing(worldNow, worldDt);
-        updateRoomProgression(worldNow);
-        Fn.updateRedGauntlet(worldNow, worldDt);
-        Fn.updateRedGauntlet2(worldNow, worldDt);
-        Fn.updateRedGauntlet3(worldNow, worldDt);
-        Fn.updateRedGauntlet4(worldNow, worldDt);
+        if (!inPocketLoop) {
+          updateRoomProgression(worldNow);
+          Fn.updateRedGauntlet(worldNow, worldDt);
+          Fn.updateRedGauntlet2(worldNow, worldDt);
+          Fn.updateRedGauntlet3(worldNow, worldDt);
+          Fn.updateRedGauntlet4(worldNow, worldDt);
+        }
       }
 
-      // Во время остановки времени Дио, катсцены фальшивых яблок или интро Сапёра другие опасности замирают!
-      if (!isTimeFrozen && !isMinigameFrozenNow) {
+      // Во время остановки времени Дио, катсцены фальшивых яблок, интро Сапёра или карманной арены Рика внешние опасности замирают!
+      if (!isTimeFrozen && !isMinigameFrozenNow && !inPocketLoop) {
         if (isMinesweeperIntro) {
           Fn.updateMinesweeper(worldNow);
         } else {
@@ -2144,34 +2198,42 @@
     ctx.scale(cam.zoom, cam.zoom);
     ctx.translate(-cam.cx, -cam.cy);
 
-    Fn.drawBoard(worldNow);
-    drawWorldMap(worldNow);
-    Fn.drawRedArenaGround(worldNow);
-    Fn.drawRedArenaStage3Ground(worldNow);
-    Fn.drawRedArenaStage4Ground(worldNow);
-    Fn.drawSnakeBossGround(worldNow);
-    Fn.drawTetrisAndPaint(worldNow);
-    Fn.drawDisasterGround(worldNow);
-    Fn.drawGreenCataclysmGround(worldNow);
-    Fn.drawRandomEffectGround(worldNow);
-    Fn.drawApples(worldNow);
-    Fn.drawPortalsAndOrbs(worldNow);
-    Fn.drawSnake(progress, worldNow);
-    Fn.drawSnakeBossAir(worldNow);
-    Fn.drawDisasterAir(worldNow);
-    Fn.drawGreenCataclysmAir(worldNow);
-    Fn.drawSansEvent(worldNow);
-    Fn.drawMinosEvent(worldNow);
-    Fn.drawEyeEvent(worldNow);
-    Fn.drawTwinsEvent(worldNow);
-    Fn.drawRedArenaAir(worldNow);
-    Fn.drawRedArenaStage3Air(worldNow);
-    Fn.drawRedArenaStage4(worldNow);
-    Fn.drawDeathNote(worldNow, progress);
-    Fn.drawRandomEffectAir(worldNow);
-    Fn.drawEffects();
-    Fn.drawTimeStopOverlayAndKnives(now);
-    Fn.drawRedArenaStage2(worldNow);
+    if (Fn.isInRickPocketArena && Fn.isInRickPocketArena()) {
+      // Настоящая изолированная зелёная карманная арена Рика!
+      Fn.drawRickPocketArena(now);
+      Fn.drawSnake(progress, worldNow);
+      Fn.drawEffects();
+    } else {
+      Fn.drawBoard(worldNow);
+      drawWorldMap(worldNow);
+      Fn.drawRedArenaGround(worldNow);
+      Fn.drawRedArenaStage3Ground(worldNow);
+      Fn.drawRedArenaStage4Ground(worldNow);
+      Fn.drawSnakeBossGround(worldNow);
+      Fn.drawTetrisAndPaint(worldNow);
+      Fn.drawDisasterGround(worldNow);
+      Fn.drawGreenCataclysmGround(worldNow);
+      Fn.drawRandomEffectGround(worldNow);
+      Fn.drawApples(worldNow);
+      Fn.drawPortalsAndOrbs(worldNow);
+      Fn.drawSnake(progress, worldNow);
+      Fn.drawSnakeBossAir(worldNow);
+      Fn.drawDisasterAir(worldNow);
+      Fn.drawGreenCataclysmAir(worldNow);
+      Fn.drawSansEvent(worldNow);
+      Fn.drawMinosEvent(worldNow);
+      Fn.drawEyeEvent(worldNow);
+      Fn.drawTwinsEvent(worldNow);
+      Fn.drawRedArenaAir(worldNow);
+      Fn.drawRedArenaStage3Air(worldNow);
+      Fn.drawRedArenaStage4(worldNow);
+      Fn.drawDeathNote(worldNow, progress);
+      Fn.drawRandomEffectAir(worldNow);
+      if (Fn.drawArtifactsEffects) Fn.drawArtifactsEffects(worldNow);
+      Fn.drawEffects();
+      Fn.drawTimeStopOverlayAndKnives(now);
+      Fn.drawRedArenaStage2(worldNow);
+    }
 
     ctx.restore();
 
@@ -2405,6 +2467,10 @@
         Fn.closeCraftOverlay();
         return;
       }
+      if (artifactsOverlayEl && !artifactsOverlayEl.classList.contains('hidden')) {
+        Fn.closeArtifactsModal();
+        return;
+      }
       if (itemsOverlayEl && !itemsOverlayEl.classList.contains('hidden')) {
         Fn.closeItemsMenu();
         return;
@@ -2455,6 +2521,25 @@
     }
     if (lowKey === (kb.slot4 || '4').toLowerCase() || key === '4') {
       Fn.usePotionSlot(3);
+      return;
+    }
+    const art1Key = (kb.art1 || 'f').toLowerCase();
+    const art2Key = (kb.art2 || 'e').toLowerCase();
+    const art3Key = (kb.art3 || 'q').toLowerCase();
+    if (lowKey === art1Key || e.code === 'KeyF' || lowKey === 'а') {
+      if (Fn.useArtifactSlot) Fn.useArtifactSlot(0);
+      return;
+    }
+    if (lowKey === art2Key || e.code === 'KeyE' || lowKey === 'у') {
+      if (Fn.useArtifactSlot) Fn.useArtifactSlot(1);
+      return;
+    }
+    if (lowKey === art3Key || e.code === 'KeyQ' || lowKey === 'й') {
+      if (Fn.useArtifactSlot) Fn.useArtifactSlot(2);
+      return;
+    }
+    if (lowKey === 'g' || e.code === 'KeyG' || lowKey === 'п') {
+      if (Fn.activatePowerOrStand) Fn.activatePowerOrStand();
       return;
     }
 
@@ -3037,6 +3122,42 @@
       Fn.renderHudPotions();
       if (craftOverlayEl && !craftOverlayEl.classList.contains('hidden')) Fn.renderCraftModal();
       showEventToast('⚡ +ВСЕ ЗЕЛЬЯ', '+1 каждого из 7 зелий добавлено в сумку!', '#00e5ff');
+    } else if (action === 'adm_art_all') {
+      if (S.artifacts) {
+        ['sandevistan', 'feedbacker', 'rick_portal', 'sapper_shovel'].forEach((id) => {
+          if (!S.artifacts.owned.includes(id)) S.artifacts.owned.push(id);
+        });
+        S.artifacts.consumables.compound_v = (S.artifacts.consumables.compound_v || 0) + 2;
+        S.artifacts.consumables.stand_arrow = (S.artifacts.consumables.stand_arrow || 0) + 2;
+        if (!S.artifacts.equipped.some(Boolean)) {
+          S.artifacts.equipped = ['sandevistan', 'feedbacker', 'rick_portal'];
+        }
+        if (Fn.saveArtifacts) Fn.saveArtifacts();
+        if (Fn.renderArtifactsHud) Fn.renderArtifactsHud();
+        if (artifactsOverlayEl && !artifactsOverlayEl.classList.contains('hidden') && Fn.renderArtifactsModal) Fn.renderArtifactsModal();
+        showEventToast('🗿 +ВСЕ АРТЕФАКТЫ', 'Открыты все 6 артефактов (+2 V и +2 Стрелы)!', '#facc15');
+      }
+    } else if (action === 'adm_eddi') {
+      if (S.artifacts) {
+        S.artifacts.eddi += 20000;
+        if (Fn.saveArtifacts) Fn.saveArtifacts();
+        if (Fn.renderArtifactsModal) Fn.renderArtifactsModal();
+        showEventToast('€$ +20 000 ЭДДИ', `Баланс: ${S.artifacts.eddi.toLocaleString('ru-RU')} €$`, '#facc15');
+      }
+    } else if (action === 'adm_comp_v') {
+      if (S.artifacts) {
+        S.artifacts.consumables.compound_v = (S.artifacts.consumables.compound_v || 0) + 1;
+        if (Fn.saveArtifacts) Fn.saveArtifacts();
+        if (Fn.renderArtifactsModal) Fn.renderArtifactsModal();
+        showEventToast('💉 +1 СЫВОРОТКА V', 'Добавлена в Предметы → Артефакты!', '#38bdf8');
+      }
+    } else if (action === 'adm_stand_arrow') {
+      if (S.artifacts) {
+        S.artifacts.consumables.stand_arrow = (S.artifacts.consumables.stand_arrow || 0) + 1;
+        if (Fn.saveArtifacts) Fn.saveArtifacts();
+        if (Fn.renderArtifactsModal) Fn.renderArtifactsModal();
+        showEventToast('🏹 +1 СТРЕЛА СТЕНДА', 'Добавлена в Предметы → Артефакты!', '#facc15');
+      }
     } else if (action === 'clear') {
       clearActiveEventsForAdmin();
     }

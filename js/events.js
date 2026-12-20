@@ -99,6 +99,7 @@
 
     if (S.tetrisEvent.phase === 'clearing') {
       if (now - S.tetrisEvent.clearAt >= 500) {
+        if (Fn.grantEddi) Fn.grantEddi(200);
         S.tetrisEvent = null;
         eventTimerBadge.classList.add('hidden');
       }
@@ -295,6 +296,7 @@
     }
 
     if (elapsed >= S.paintEvent.duration) {
+      if (Fn.grantEddi) Fn.grantEddi(220);
       S.paintEvent = null;
       eventTimerBadge.classList.add('hidden');
       Fn.updateMobileControlsVisibility();
@@ -355,11 +357,28 @@
 
     eventTimerBadge.textContent = '💣 ОСМОТР ПОЛЯ...';
     eventTimerBadge.classList.remove('hidden');
+    // Спавним 1–2 флажка сапёра для крафта Лопатки сапёра
+    if (S.artRun) {
+      S.artRun.sapperFlags = [];
+      const free = Fn.getFreeCells ? Fn.getFreeCells() : [];
+      const flagCount = Math.min(2, free.length);
+      for (let i = 0; i < flagCount; i++) {
+        const fc = free[Math.floor(Math.random() * free.length)];
+        if (fc) S.artRun.sapperFlags.push({ x: fc.x, y: fc.y });
+      }
+    }
     window.SnakeAudio.playTimerTick(false);
   }
 
   function explodeSingleBomb(bx, by, now) {
     if (!S.minesweeper) return;
+    if (Fn.isMineImmune && Fn.isMineImmune()) {
+      S.minesweeper.bombs.delete(`${bx},${by}`);
+      S.minesweeper.numbers = computeMinesweeperNumbers(S.minesweeper.bombs);
+      window.SnakeAudio.playSapperDisarm();
+      Fn.spawnParticles((bx + 0.5) * S.cellSize, (by + 0.5) * S.cellSize, '#94a3b8', 8, 90, 2.5);
+      return;
+    }
     S.minesweeper.hitBomb = true;
     S.minesweeper.bombs.delete(`${bx},${by}`);
     S.minesweeper.numbers = computeMinesweeperNumbers(S.minesweeper.bombs);
@@ -463,6 +482,7 @@
         if (!S.minesweeper.hitBomb && ['pain', 'hell'].includes(S.settings.difficulty) && Fn.unlockAchievement) {
           Fn.unlockAchievement('true_sapper');
         }
+        if (Fn.grantEddi) Fn.grantEddi(220);
         S.minesweeper = null;
       }
     }
@@ -659,6 +679,7 @@
         S.flashColor = '#ff3b30';
         S.flashAlpha = 0.75;
         S.shakeIntensity = 14;
+        if (Fn.grantEddi) Fn.grantEddi(320);
         S.deathNote = null;
         S.hearts = 0;
         Fn.updateHeartsUI();
@@ -678,6 +699,7 @@
         const hx = S.snake[0] ? (S.snake[0].x + 0.5) * S.cellSize : CANVAS_W / 2;
         const hy = S.snake[0] ? (S.snake[0].y + 0.5) * S.cellSize : CANVAS_H / 2;
         Fn.tryDropIngredient('deathnote_page', hx, hy, 0.30);
+        if (Fn.grantEddi) Fn.grantEddi(320);
         S.deathNote = null;
         eventTimerBadge.classList.add('hidden');
         Fn.showEventToast('📓 Тетрадь Смерти исчезла!', 'Все 4 имени не сработали!', '#30d158');
@@ -907,7 +929,7 @@
           k.active = false;
           Fn.spawnParticles(k.x, k.y, k.isRoller ? '#ffd60a' : '#ff3b30', k.isRoller ? 24 : 14, 190, 4);
           if (S.timeStop) S.timeStop.tookDamage = true;
-          Fn.damagePlayer(now, k.damage || 1);
+          Fn.damagePlayer(now, k.damage || 1, { parryable: true });
           return;
         }
 
@@ -926,6 +948,7 @@
         if (!S.timeStop.tookDamage && ['normal', 'hard', 'pain', 'hell'].includes(S.settings.difficulty) && Fn.unlockAchievement) {
           Fn.unlockAchievement('the_world');
         }
+        if (Fn.grantEddi) Fn.grantEddi(350);
         S.timeStop = null;
       }
     }
@@ -990,13 +1013,28 @@
   function spawnMeteor(now) {
     const tx = 1 + Math.floor(Math.random() * (S.cols - 2));
     const ty = 1 + Math.floor(Math.random() * (S.rows - 2));
+    const fallDuration = Math.max(400, Math.round(850 / getDifficulty().attackSpeedMult));
     S.disaster.meteors.push({
       tx,
       ty,
       startTime: now,
-      fallDuration: Math.max(400, Math.round(850 / getDifficulty().attackSpeedMult)),
+      fallDuration,
       impacted: false,
     });
+    // Редкий Золотой метеорит — оставляет Загадочный материал для Стрелы Стенда!
+    if (S.artRun && !S.artRun.goldenMeteor && Math.random() < 0.08) {
+      const gx = (1 + Math.floor(Math.random() * (S.cols - 2)) + 0.5) * S.cellSize;
+      const gy = (1 + Math.floor(Math.random() * (S.rows - 2)) + 0.5) * S.cellSize;
+      S.artRun.goldenMeteor = {
+        tx: gx,
+        ty: gy,
+        startAt: getGameNow(),
+        fallMs: fallDuration,
+        landed: false,
+        matUntil: getGameNow() + 14000,
+      };
+      Fn.showEventToast('🌠 ЗОЛОТОЙ МЕТЕОРИТ!', 'Подбери осколок после падения!', '#facc15');
+    }
     window.SnakeAudio.playMeteorFall();
   }
 
@@ -1103,6 +1141,7 @@
         const hx = S.snake[0] ? (S.snake[0].x + 0.5) * S.cellSize : CANVAS_W / 2;
         const hy = S.snake[0] ? (S.snake[0].y + 0.5) * S.cellSize : CANVAS_H / 2;
         Fn.tryDropIngredient('meteor_shard', hx, hy, 0.22);
+        if (Fn.grantEddi) Fn.grantEddi(260);
         S.disaster = null;
       }
     } else if (S.disaster.kind === 'lasers') {
@@ -1156,6 +1195,7 @@
       });
 
       if (S.disaster.spawnedCount >= S.disaster.totalLasers && !anyActive) {
+        if (Fn.grantEddi) Fn.grantEddi(260);
         S.disaster = null;
       }
     } else if (S.disaster.kind === 'spikes') {
@@ -1184,7 +1224,8 @@
             const hx = S.snake[0] ? (S.snake[0].x + 0.5) * S.cellSize : CANVAS_W / 2;
             const hy = S.snake[0] ? (S.snake[0].y + 0.5) * S.cellSize : CANVAS_H / 2;
             Fn.tryDropIngredient('hailstone', hx, hy, 0.35);
-            S.disaster = null;
+            if (Fn.grantEddi) Fn.grantEddi(260);
+        S.disaster = null;
           } else {
             S.disaster.wavePhase = 'init';
           }
@@ -1224,7 +1265,8 @@
           if (S.disaster.wave >= S.disaster.totalWaves) {
             const dropCell = (S.disaster.cells && S.disaster.cells[0]) || { x: Math.floor(S.cols / 2), y: Math.floor(S.rows / 2) };
             Fn.tryDropIngredient('lightning_clot', (dropCell.x + 0.5) * S.cellSize, (dropCell.y + 0.5) * S.cellSize, 0.15);
-            S.disaster = null;
+            if (Fn.grantEddi) Fn.grantEddi(260);
+        S.disaster = null;
           } else {
             S.disaster.wavePhase = 'init';
           }
@@ -1306,7 +1348,8 @@
             const hx = S.snake[0] ? (S.snake[0].x + 0.5) * S.cellSize : CANVAS_W / 2;
             const hy = S.snake[0] ? (S.snake[0].y + 0.5) * S.cellSize : CANVAS_H / 2;
             Fn.tryDropIngredient('hailstone', hx, hy, 0.35);
-            S.disaster = null;
+            if (Fn.grantEddi) Fn.grantEddi(260);
+        S.disaster = null;
           } else {
             S.disaster.wavePhase = 'init';
           }
@@ -1572,6 +1615,7 @@
           const hy = S.snake[0] ? (S.snake[0].y + 0.5) * S.cellSize : CANVAS_H / 2;
           Fn.tryDropIngredient('ash', hx, hy, 0.22);
           if (Fn.unlockAchievement) Fn.unlockAchievement('green_event');
+          if (Fn.grantEddi) Fn.grantEddi(450);
           S.greenEvent = null;
           eventTimerBadge.classList.add('hidden');
           spawnMinecraftGoldenApple(now);
@@ -1852,6 +1896,7 @@
           Fn.unlockAchievement('stronger_than_you');
         }
         if (Fn.recordStageClear) Fn.recordStageClear('sans', 'Санс');
+        if (Fn.grantEddi) Fn.grantEddi(600);
         S.sansEvent = null;
         eventTimerBadge.classList.add('hidden');
       }
@@ -1934,6 +1979,7 @@
           Fn.unlockAchievement('stronger_than_you');
         }
         if (Fn.recordStageClear) Fn.recordStageClear('sans', 'Санс');
+        if (Fn.grantEddi) Fn.grantEddi(600);
         S.sansEvent = null;
         eventTimerBadge.classList.add('hidden');
       }
@@ -2026,6 +2072,7 @@
         Fn.unlockAchievement('is_that_minos');
       }
       if (Fn.recordStageClear) Fn.recordStageClear('minos', 'Минос Прайм');
+      if (Fn.grantEddi) Fn.grantEddi(700);
       S.minosEvent = null;
       eventTimerBadge.classList.add('hidden');
       return;
@@ -2442,6 +2489,7 @@
           Fn.tryDropIngredient('eye_retina', ex, ey, 0.50);
           if (Fn.unlockAchievement) Fn.unlockAchievement('glaziki');
           if (Fn.recordStageClear) Fn.recordStageClear('eye');
+          if (Fn.grantEddi) Fn.grantEddi(550);
           S.eyeEvent = null;
           eventTimerBadge.classList.add('hidden');
           Fn.showEventToast('🏆 Глаз Ктулху повержен!', 'Отличное уклонение!', '#30d158');
@@ -2577,6 +2625,7 @@
         window.SnakeAudio.playEyeRoar(true);
         Fn.tryDropIngredient('eye_retina', dropX, dropY, 0.70);
         if (Fn.recordStageClear) Fn.recordStageClear('twins');
+        if (Fn.grantEddi) Fn.grantEddi(900);
         S.twinsEvent = null;
         eventTimerBadge.classList.add('hidden');
         Fn.showEventToast('🏆 Близнецы повержены!', 'Спазматизм и Ретинайзер уничтожены!', '#30d158');
