@@ -311,7 +311,15 @@
     const head = S.snake[0];
 
     const diff = getDifficulty();
-    const bombChance = clamp(0.16 * diff.countMult, 0.08, 0.28);
+    const bombChanceMap = {
+      ultra_easy: 0.055,
+      easy: 0.085,
+      normal: 0.125,
+      hard: 0.165,
+      pain: 0.205,
+      hell: 0.25,
+    };
+    const bombChance = bombChanceMap[S.settings.difficulty] ?? clamp(0.14 * diff.countMult, 0.06, 0.26);
     const bombs = new Set();
     for (let y = 0; y < S.rows; y++) {
       for (let x = 0; x < S.cols; x++) {

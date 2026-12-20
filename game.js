@@ -2,7 +2,7 @@
   'use strict';
   const { C, DOM, S, U, Fn, Bake } = App;
   const { CHAOS_TICK_MS, CLASSIC_TICK_MS, APPLE_TYPES, MAX_HEARTS, BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, STORAGE_BEST_KEY, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_XMAX, GRAY_APPLE_TYPE, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, ctx, canvas, DIFFICULTIES, INGREDIENTS, POTION_RECIPES, DEFAULT_KEYBINDS, CONSOLE_THEMES } = C;
-  const { eventToastTitleEl, eventToastDescEl, eventToastDotEl, eventToastEl, heartsDisplay, healComboBadge, burnBadgeEl, phaseBadge, pauseOverlay, pauseBtn, gameWrapper, boardFrame, eventTimerBadge, scoreEl, overlayEl, playBtn, bestScoreEl, overlayTitleEl, finalScoreEl, finalBestEl, overlayStatsEl, overlayHintEl, mobileControlsEl, mobileContextHintEl, diffBadgeEl, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, soundBtn, settingsOverlay, adminPanel, craftOverlayEl, mobilePauseBtn, settingsBtn, overlaySettingsBtn, pauseSettingsBtn, settingsCloseBtn, settingsDoneBtn, resumeBtn, adminCloseBtn, admGodBtn, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, profileOverlayEl, practiceOverlayEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, menuSnackBannerEl, volumeSliderEl, volumeValEl, zoomSliderEl, zoomValEl, toggleCrtEl, themeGridEl } = DOM;
+  const { eventToastTitleEl, eventToastDescEl, eventToastDotEl, eventToastEl, heartsDisplay, healComboBadge, burnBadgeEl, phaseBadge, pauseOverlay, pauseBtn, gameWrapper, boardFrame, eventTimerBadge, scoreEl, overlayEl, playBtn, bestScoreEl, overlayTitleEl, finalScoreEl, finalBestEl, overlayStatsEl, overlayHintEl, mobileControlsEl, mobileContextHintEl, diffBadgeEl, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, soundBtn, settingsOverlay, adminPanel, craftOverlayEl, mobilePauseBtn, settingsBtn, overlaySettingsBtn, pauseSettingsBtn, settingsCloseBtn, settingsDoneBtn, resumeBtn, adminCloseBtn, admGodBtn, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, profileOverlayEl, practiceOverlayEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, menuSnackBannerEl, volumeSliderEl, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, themeGridEl } = DOM;
   const { getGameNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, getMaxHearts, getDifficulty, clamp, getWorldNow, lerp, easeInOutCubic, areApplesMuted, saveSettings } = U;
 
   let extraRoomsCache = null;
@@ -751,12 +751,37 @@
       return;
     }
 
-    const lastDir = S.inputQueue.length > 0 ? S.inputQueue[S.inputQueue.length - 1] : S.dir;
-    const isSame = newDir.x === lastDir.x && newDir.y === lastDir.y;
-    const isOpposite = newDir.x === -lastDir.x && newDir.y === -lastDir.y;
+    // Умная очередь поворотов в стиле Google Snake:
+    // - до 3 быстрых поворотов подряд (разворот U-turn и зигзаги не теряются)
+    // - если успел нажать не туда перед тиком — можно сразу скорректировать направление
+    // - нельзя случайно развернуться на 180° в собственную шею
+    const q = S.inputQueue;
+    if (q.length === 0) {
+      const isSame = newDir.x === S.dir.x && newDir.y === S.dir.y;
+      const isOpposite = newDir.x === -S.dir.x && newDir.y === -S.dir.y;
+      if (!isSame && !isOpposite) {
+        q.push(newDir);
+      }
+      return;
+    }
 
-    if (!isSame && !isOpposite && S.inputQueue.length < 2) {
-      S.inputQueue.push(newDir);
+    const lastDir = q[q.length - 1];
+    if (newDir.x === lastDir.x && newDir.y === lastDir.y) return;
+
+    const prevRef = q.length >= 2 ? q[q.length - 2] : S.dir;
+    const oppositeToLast = newDir.x === -lastDir.x && newDir.y === -lastDir.y;
+    const validForPrev =
+      !(newDir.x === prevRef.x && newDir.y === prevRef.y) &&
+      !(newDir.x === -prevRef.x && newDir.y === -prevRef.y);
+
+    if (oppositeToLast && validForPrev) {
+      // Корректировка ещё не выполненного поворота (например Up -> Down при движении Right)
+      q[q.length - 1] = newDir;
+      return;
+    }
+
+    if (!oppositeToLast && q.length < 3) {
+      q.push(newDir);
     }
   }
 
@@ -1951,9 +1976,10 @@
     }
     const worldNow = now - S.totalTimeStopFrozenMs;
 
+    const isMinesweeperIntro = Boolean(S.minesweeper && S.minesweeper.phase === 'intro');
     const isFrozen =
       S.isPaused ||
-      (S.minesweeper && S.minesweeper.phase === 'intro') ||
+      isMinesweeperIntro ||
       isTimeFrozen ||
       isFakeCutscene ||
       isBossCutscene;
@@ -2049,11 +2075,13 @@
 
       Fn.updateBossMinigame(now, dt);
       const isMinigameFrozenNow = Boolean(S.bossMinigame) || now < S.minigameResumeFreezeUntil;
-      if (isMinigameFrozenNow && !isMinigameLock) {
+      if ((isMinigameFrozenNow && !isMinigameLock) || isMinesweeperIntro) {
         S.lastTickTime = now;
       }
-      Fn.updateTimeStop(now, dt);
-      if (!isMinigameFrozenNow) {
+      if (!isMinesweeperIntro) {
+        Fn.updateTimeStop(now, dt);
+      }
+      if (!isMinigameFrozenNow && !isMinesweeperIntro) {
         updateHealing(worldNow, worldDt);
         updateRoomProgression(worldNow);
         Fn.updateRedGauntlet(worldNow, worldDt);
@@ -2062,23 +2090,27 @@
         Fn.updateRedGauntlet4(worldNow, worldDt);
       }
 
-      // Во время остановки времени Дио или катсцены фальшивых яблок другие опасности замирают!
+      // Во время остановки времени Дио, катсцены фальшивых яблок или интро Сапёра другие опасности замирают!
       if (!isTimeFrozen && !isMinigameFrozenNow) {
-        Fn.updateSnakeBoss(worldNow, worldDt);
-        Fn.updateRandomEffect(worldNow, worldDt);
-        if (!isFakeCutscene) {
-          updateAppleTeleports(worldNow);
+        if (isMinesweeperIntro) {
           Fn.updateMinesweeper(worldNow);
-          Fn.updateDisaster(worldNow);
-          Fn.updateGreenCataclysm(worldNow);
-          Fn.updateSansEvent(worldNow);
-          Fn.updateMinosEvent(worldNow, worldDt);
-          Fn.updateEyeEvent(worldNow, worldDt);
-          Fn.updateTwinsEvent(worldNow, worldDt);
-          Fn.updateDeathNote(worldNow);
-          Fn.updateTetrisEvent(worldNow);
-          Fn.updatePaintEvent(worldNow);
-          Fn.checkRandomEffectTrigger(worldNow);
+        } else {
+          Fn.updateSnakeBoss(worldNow, worldDt);
+          Fn.updateRandomEffect(worldNow, worldDt);
+          if (!isFakeCutscene) {
+            updateAppleTeleports(worldNow);
+            Fn.updateMinesweeper(worldNow);
+            Fn.updateDisaster(worldNow);
+            Fn.updateGreenCataclysm(worldNow);
+            Fn.updateSansEvent(worldNow);
+            Fn.updateMinosEvent(worldNow, worldDt);
+            Fn.updateEyeEvent(worldNow, worldDt);
+            Fn.updateTwinsEvent(worldNow, worldDt);
+            Fn.updateDeathNote(worldNow);
+            Fn.updateTetrisEvent(worldNow);
+            Fn.updatePaintEvent(worldNow);
+            Fn.checkRandomEffectTrigger(worldNow);
+          }
         }
       }
     } else if (S.state === 'cutscene' && S.cutscene) {
@@ -2211,9 +2243,10 @@
     if (toggleCrtEl) toggleCrtEl.checked = S.settings.crtScanlines !== false;
     if (volumeSliderEl) volumeSliderEl.value = String(Math.round((S.settings.sfxVolume ?? 0.85) * 100));
     if (volumeValEl) volumeValEl.textContent = `${Math.round((S.settings.sfxVolume ?? 0.85) * 100)}%`;
-    const zoomPct = Math.max(70, Math.min(130, Math.round((S.settings.zoom ?? 100) / 5) * 5));
-    if (zoomSliderEl) zoomSliderEl.value = String(zoomPct);
+    const zoomPct = Math.max(70, Math.min(130, Math.round((S.settings.zoom ?? 100) / 10) * 10));
     if (zoomValEl) zoomValEl.textContent = `${zoomPct}%`;
+    if (zoomMinusBtn) zoomMinusBtn.disabled = zoomPct <= 70;
+    if (zoomPlusBtn) zoomPlusBtn.disabled = zoomPct >= 130;
     if (gameWrapper) gameWrapper.classList.toggle('no-crt', S.settings.crtScanlines === false);
     const themeId = CONSOLE_THEMES.some((t) => t.id === S.settings.theme) ? S.settings.theme : 'indigo';
     if (document.body && document.body.dataset) {
@@ -2411,19 +2444,22 @@
 
     if (S.isPaused) return;
 
-    if (key === kb.up || lowKey === (kb.up || '').toLowerCase()) {
+    // Игнорируем автоповтор зажатой клавиши для точных поворотов
+    if (e.repeat) return;
+
+    if (key === kb.up || lowKey === (kb.up || '').toLowerCase() || e.code === 'KeyW') {
       queueDirection({ x: 0, y: -1 });
       return;
     }
-    if (key === kb.down || lowKey === (kb.down || '').toLowerCase()) {
+    if (key === kb.down || lowKey === (kb.down || '').toLowerCase() || e.code === 'KeyS') {
       queueDirection({ x: 0, y: 1 });
       return;
     }
-    if (key === kb.left || lowKey === (kb.left || '').toLowerCase()) {
+    if (key === kb.left || lowKey === (kb.left || '').toLowerCase() || e.code === 'KeyA') {
       queueDirection({ x: -1, y: 0 });
       return;
     }
-    if (key === kb.right || lowKey === (kb.right || '').toLowerCase()) {
+    if (key === kb.right || lowKey === (kb.right || '').toLowerCase() || e.code === 'KeyD') {
       queueDirection({ x: 1, y: 0 });
       return;
     }
@@ -2514,7 +2550,7 @@
 
       const dx = t.clientX - S.touchStart.x;
       const dy = t.clientY - S.touchStart.y;
-      const threshold = 18;
+      const threshold = 14;
 
       if (Math.abs(dx) < threshold && Math.abs(dy) < threshold) return;
 
@@ -2553,7 +2589,7 @@
       const cy = rect.top + rect.height / 2;
       const dx = clientX - cx;
       const dy = clientY - cy;
-      if (Math.hypot(dx, dy) < 10) return;
+      if (Math.hypot(dx, dy) < 8) return;
       let d = null;
       if (Math.abs(dx) > Math.abs(dy)) d = dx > 0 ? 'right' : 'left';
       else d = dy > 0 ? 'down' : 'up';
@@ -2678,12 +2714,33 @@
     });
   }
 
-  if (zoomSliderEl) {
-    zoomSliderEl.addEventListener('input', () => {
-      S.settings.zoom = clamp(Math.round(Number(zoomSliderEl.value) / 5) * 5, 70, 130);
-      saveSettings();
-      syncSettingsUI();
-      if (Fn.updateCamera) Fn.updateCamera(1);
+  const applyZoomStep = (nextZoom) => {
+    S.settings.zoom = clamp(Math.round(nextZoom / 10) * 10, 70, 130);
+    saveSettings();
+    syncSettingsUI();
+    if (Fn.updateCamera) Fn.updateCamera(1);
+    if (window.SnakeAudio.playUiClick) window.SnakeAudio.playUiClick();
+  };
+
+  if (zoomMinusBtn) {
+    zoomMinusBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      applyZoomStep((S.settings.zoom ?? 100) - 10);
+      zoomMinusBtn.blur();
+    });
+  }
+
+  if (zoomPlusBtn) {
+    zoomPlusBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      applyZoomStep((S.settings.zoom ?? 100) + 10);
+      zoomPlusBtn.blur();
+    });
+  }
+
+  if (zoomValEl) {
+    zoomValEl.addEventListener('click', () => {
+      applyZoomStep(100);
     });
   }
 

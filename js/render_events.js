@@ -154,10 +154,11 @@
       darkColor = `rgb(${FROZEN_BOARD.dark[0]}, ${FROZEN_BOARD.dark[1]}, ${FROZEN_BOARD.dark[2]})`;
     }
 
-    // Тёмная пустота вокруг комнат в режиме непрерывной карты
-    if (S.chaosMode) {
+    // Тёмная пустота вокруг комнат в режиме непрерывной карты или при отдалении камеры
+    const zCur = (S.settings && S.settings.zoom ? S.settings.zoom : 100) / 100;
+    if (S.chaosMode || zCur < 1) {
       ctx.fillStyle = '#090612';
-      ctx.fillRect(S.camX - CANVAS_W, S.camY - CANVAS_H, CANVAS_W * 2, CANVAS_H * 2);
+      ctx.fillRect(S.camX - CANVAS_W * 1.5, S.camY - CANVAS_H * 1.5, CANVAS_W * 3, CANVAS_H * 3);
     }
 
     const key = `${S.cols}|${S.rows}|${lightColor}|${darkColor}`;
@@ -450,8 +451,13 @@
       ctx.restore();
     }
 
-    // Глаза
-    const eyeDir = S.snakeBoss && S.snakeBoss.playerDirOverride ? S.snakeBoss.playerDirOverride : S.dir;
+    // Глаза сразу смотрят в сторону запланированного поворота (мгновенный отклик как в Google Snake)
+    const eyeDir =
+      S.snakeBoss && S.snakeBoss.playerDirOverride
+        ? S.snakeBoss.playerDirOverride
+        : S.inputQueue && S.inputQueue.length > 0
+          ? S.inputQueue[0]
+          : S.dir;
     const eyeOffsetForward = S.cellSize * 0.14;
     const eyeOffsetSide = S.cellSize * 0.19;
     const perpX = -eyeDir.y;
@@ -846,9 +852,9 @@
       }
     }
 
-    // Пользовательская настройка приближения/масштаба (70%–130%)
+    // Пользовательская настройка приближения/масштаба (70%–130%) — работает вживую
     const userZoom = clamp((S.settings && S.settings.zoom ? S.settings.zoom : 100) / 100, 0.7, 1.3);
-    if (userZoom !== 1 && (S.state === 'playing' || S.state === 'paused' || S.isPaused)) {
+    if (userZoom !== 1 && S.state !== 'cutscene') {
       zoom *= userZoom;
     }
 

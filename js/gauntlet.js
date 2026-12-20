@@ -600,8 +600,8 @@
   function startRedGauntlet2(now) {
     if (Fn.markEventSeen) Fn.markEventSeen('s2_p2');
     const diff = getDifficulty();
-    const rollerCountMap = { ultra_easy: 3, easy: 3, normal: 4, hard: 5, pain: 5, hell: 6 };
-    const rollerTotal = rollerCountMap[S.settings.difficulty] || 4;
+    const rollerCountMap = { ultra_easy: 2, easy: 2, normal: 3, hard: 5, pain: 5, hell: 6 };
+    const rollerTotal = rollerCountMap[S.settings.difficulty] || 3;
     const ricochetMap = { ultra_easy: 3, easy: 3, normal: 4, hard: 5, pain: 6, hell: 7 };
 
     S.redGauntlet2 = {
@@ -695,11 +695,16 @@
       eventTimerBadge.textContent = `⏱️ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} | 💀 ${remG}с`;
     }
 
-    // 1. БЕТОНОУКЛАДЧИКИ (3–6 штук, после исчезновения -> бластеры)
+    // 1. БЕТОНОУКЛАДЧИКИ (на нормале и ниже — меньше, медленнее, с большим предупреждением и меньшим числом отскоков)
     if (g2.subphase === 'rollers') {
+      const dk = S.settings.difficulty;
+      const rollerGapMap = { ultra_easy: 920, easy: 820, normal: 720 };
+      const rollerWarnMap = { ultra_easy: 1150, easy: 1050, normal: 950 };
+      const rollerBounceMap = { ultra_easy: 1, easy: 1, normal: 2 };
+      const rollerSpdBaseMap = { ultra_easy: 295, easy: 325, normal: 360 };
       if (g2.rollersSpawned < g2.rollerTotal && now >= g2.nextRollerAt) {
         g2.rollersSpawned++;
-        g2.nextRollerAt = now + 520;
+        g2.nextRollerAt = now + (rollerGapMap[dk] || 520);
         const side = Math.floor(Math.random() * 4);
         let sx, sy;
         if (side === 0) {
@@ -716,7 +721,7 @@
           sy = 30 + Math.random() * (CANVAS_H - 60);
         }
         const angle = Math.atan2(hy - sy, hx - sx) + (Math.random() - 0.5) * 0.25;
-        const spd = 470 * Math.sqrt(diff.attackSpeedMult);
+        const spd = (rollerSpdBaseMap[dk] || 470) * Math.sqrt(diff.attackSpeedMult);
         g2.rollers.push({
           x: sx,
           y: sy,
@@ -724,8 +729,8 @@
           vx: Math.cos(angle) * spd,
           vy: Math.sin(angle) * spd,
           spawnedAt: now,
-          warnMs: 750,
-          bouncesLeft: 3,
+          warnMs: rollerWarnMap[dk] || 750,
+          bouncesLeft: rollerBounceMap[dk] !== undefined ? rollerBounceMap[dk] : 3,
           active: true,
         });
         window.SnakeAudio.playKnifeSpawn();
@@ -1975,14 +1980,20 @@
     }
 
     // 2. 8.5–15.5с: Две плотные противоположные спиральные ленты звёзд (0:23-0:26)
+    // На сложностях нормал и ниже — заметно шире зазоры и спокойнее скорость
     if (elapsed >= 8500 && elapsed < 15500) {
       if (now >= g4.nextVortexAt) {
-        g4.nextVortexAt = now + Math.max(85, Math.round(135 / spd));
-        g4.vortexAngle += 0.24;
-        const arms = S.settings.difficulty === 'hell' ? 3 : 2;
+        const dk = S.settings.difficulty;
+        const isSoft = dk === 'ultra_easy' || dk === 'easy' || dk === 'normal';
+        const vInterval =
+          dk === 'ultra_easy' ? 260 : dk === 'easy' ? 215 : dk === 'normal' ? 190 : Math.max(85, Math.round(135 / spd));
+        g4.nextVortexAt = now + vInterval;
+        g4.vortexAngle += dk === 'ultra_easy' ? 0.34 : isSoft ? 0.3 : 0.24;
+        const arms = dk === 'hell' ? 3 : dk === 'ultra_easy' || dk === 'easy' ? 1 : 2;
+        const starBase = dk === 'ultra_easy' ? 175 : dk === 'easy' ? 190 : dk === 'normal' ? 200 : 250;
         for (let a = 0; a < arms; a++) {
           const ang = g4.vortexAngle + (a * Math.PI * 2) / arms;
-          const v = 250 * spd;
+          const v = starBase * spd;
           g4.stars.push({
             x: g4.kx + Math.cos(ang) * 18,
             y: g4.ky + Math.sin(ang) * 18,
@@ -2003,8 +2014,10 @@
         window.SnakeAudio.playKnightVacuum();
       }
       if (now >= g4.nextVortexAt) {
-        g4.nextVortexAt = now + Math.max(460, Math.round(740 / spd));
-        const ringCount = S.settings.difficulty === 'hell' ? 10 : 7;
+        const dk = S.settings.difficulty;
+        const vacGap = dk === 'ultra_easy' ? 1050 : dk === 'easy' ? 920 : dk === 'normal' ? 840 : Math.max(460, Math.round(740 / spd));
+        g4.nextVortexAt = now + vacGap;
+        const ringCount = dk === 'hell' ? 10 : dk === 'ultra_easy' ? 4 : dk === 'easy' ? 5 : dk === 'normal' ? 6 : 7;
         const baseA = (g4.ringWaveIdx++) * 0.28;
         for (let i = 0; i < ringCount; i++) {
           const ang = baseA + (i * Math.PI * 2) / ringCount;

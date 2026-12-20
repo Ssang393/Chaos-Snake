@@ -1517,8 +1517,7 @@ body.chaos-mode .ambient-bg {
 .pause-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(6, 4, 12, 0.72);
-  backdrop-filter: blur(4px);
+  background: rgba(6, 4, 12, 0.78);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1718,7 +1717,6 @@ body.chaos-mode .ambient-bg {
   inset: 0;
   z-index: 45;
   background: rgba(8, 10, 16, 0.84);
-  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3297,8 +3295,7 @@ body {
 
 /* ===== ГЛАВНОЕ МЕНЮ И ИТОГИ ЗАБЕГА ===== */
 .overlay {
-  background: rgba(24, 20, 17, 0.56) !important;
-  backdrop-filter: blur(2px);
+  background: rgba(24, 20, 17, 0.62) !important;
   padding: 12px !important;
 }
 
@@ -3511,6 +3508,53 @@ body {
   gap: 7px;
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
+}
+
+.zoom-ctrl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.zoom-step-btn {
+  width: 34px;
+  height: 28px;
+  border: 2px solid var(--win-border);
+  border-radius: 4px;
+  background: var(--win-bg);
+  color: var(--win-fg);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+
+.zoom-step-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.zoom-step-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.zoom-val {
+  min-width: 44px;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--win-fg);
+  cursor: pointer;
 }
 
 .keybinds-grid {
