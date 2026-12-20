@@ -460,6 +460,9 @@
         const hy = S.snake[0] ? (S.snake[0].y + 0.5) * S.cellSize : CANVAS_H / 2;
         const ch = S.minesweeper.hitBomb ? 0.20 : 0.40;
         Fn.tryDropIngredient('sapper_powder', hx, hy, ch);
+        if (!S.minesweeper.hitBomb && ['pain', 'hell'].includes(S.settings.difficulty) && Fn.unlockAchievement) {
+          Fn.unlockAchievement('true_sapper');
+        }
         S.minesweeper = null;
       }
     }
@@ -903,6 +906,7 @@
         ) {
           k.active = false;
           Fn.spawnParticles(k.x, k.y, k.isRoller ? '#ffd60a' : '#ff3b30', k.isRoller ? 24 : 14, 190, 4);
+          if (S.timeStop) S.timeStop.tookDamage = true;
           Fn.damagePlayer(now, k.damage || 1);
           return;
         }
@@ -919,6 +923,9 @@
         const hy = S.snake[0] ? (S.snake[0].y + 0.5) * S.cellSize : CANVAS_H / 2;
         const chance = S.timeStop && S.timeStop.ateApple ? 0.45 : 0.25;
         Fn.tryDropIngredient('stopped_hand', hx, hy, chance);
+        if (!S.timeStop.tookDamage && ['normal', 'hard', 'pain', 'hell'].includes(S.settings.difficulty) && Fn.unlockAchievement) {
+          Fn.unlockAchievement('the_world');
+        }
         S.timeStop = null;
       }
     }
@@ -1564,6 +1571,7 @@
           const hx = S.snake[0] ? (S.snake[0].x + 0.5) * S.cellSize : CANVAS_W / 2;
           const hy = S.snake[0] ? (S.snake[0].y + 0.5) * S.cellSize : CANVAS_H / 2;
           Fn.tryDropIngredient('ash', hx, hy, 0.22);
+          if (Fn.unlockAchievement) Fn.unlockAchievement('green_event');
           S.greenEvent = null;
           eventTimerBadge.classList.add('hidden');
           spawnMinecraftGoldenApple(now);
@@ -1840,7 +1848,9 @@
 
       if (S.sansEvent.finalSalvoSpawned && S.sansEvent.blasters.length === 0) {
         Fn.tryDropIngredient('bone_dust', CANVAS_W / 2, CANVAS_H / 2, S.runTookDamageInSans ? 0.50 : 1.0);
-        if (!S.runTookDamageInSans && Fn.unlockAchievement) Fn.unlockAchievement('sans_clean');
+        if (!S.runTookDamageInSans && ['normal', 'hard', 'pain', 'hell'].includes(S.settings.difficulty) && Fn.unlockAchievement) {
+          Fn.unlockAchievement('stronger_than_you');
+        }
         if (Fn.recordStageClear) Fn.recordStageClear('sans', 'Санс');
         S.sansEvent = null;
         eventTimerBadge.classList.add('hidden');
@@ -1920,7 +1930,9 @@
 
       if (S.sansEvent.boneWaveIndex >= S.sansEvent.totalBoneWaves && S.sansEvent.boneWaves.length === 0) {
         Fn.tryDropIngredient('bone_dust', CANVAS_W / 2, CANVAS_H / 2, S.runTookDamageInSans ? 0.50 : 1.0);
-        if (!S.runTookDamageInSans && Fn.unlockAchievement) Fn.unlockAchievement('sans_clean');
+        if (!S.runTookDamageInSans && ['normal', 'hard', 'pain', 'hell'].includes(S.settings.difficulty) && Fn.unlockAchievement) {
+          Fn.unlockAchievement('stronger_than_you');
+        }
         if (Fn.recordStageClear) Fn.recordStageClear('sans', 'Санс');
         S.sansEvent = null;
         eventTimerBadge.classList.add('hidden');
@@ -2010,6 +2022,9 @@
     if (!S.minosEvent) return;
     if (S.minosEvent.attacksLeft <= 0) {
       Fn.tryDropIngredient('minos_crown', S.minosEvent.x, S.minosEvent.y, 0.50);
+      if (['pain', 'hell'].includes(S.settings.difficulty) && Fn.unlockAchievement) {
+        Fn.unlockAchievement('is_that_minos');
+      }
       if (Fn.recordStageClear) Fn.recordStageClear('minos', 'Минос Прайм');
       S.minosEvent = null;
       eventTimerBadge.classList.add('hidden');
@@ -2425,7 +2440,7 @@
           Fn.spawnParticles(ex, ey, '#ffffff', 20, 200, 4);
           window.SnakeAudio.playEyeRoar(true);
           Fn.tryDropIngredient('eye_retina', ex, ey, 0.50);
-          if (Fn.unlockAchievement) Fn.unlockAchievement('eye_slayer');
+          if (Fn.unlockAchievement) Fn.unlockAchievement('glaziki');
           if (Fn.recordStageClear) Fn.recordStageClear('eye');
           S.eyeEvent = null;
           eventTimerBadge.classList.add('hidden');
@@ -2561,7 +2576,6 @@
         const dropY = ret.hp <= 0 ? ret.y : spaz.y;
         window.SnakeAudio.playEyeRoar(true);
         Fn.tryDropIngredient('eye_retina', dropX, dropY, 0.70);
-        if (Fn.unlockAchievement) Fn.unlockAchievement('eye_slayer');
         if (Fn.recordStageClear) Fn.recordStageClear('twins');
         S.twinsEvent = null;
         eventTimerBadge.classList.add('hidden');

@@ -2,7 +2,7 @@
   'use strict';
   const { C, DOM, S, U, Fn, Bake } = App;
   const { CHAOS_TICK_MS, CLASSIC_TICK_MS, APPLE_TYPES, MAX_HEARTS, BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, STORAGE_BEST_KEY, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_XMAX, GRAY_APPLE_TYPE, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, ctx, canvas, DIFFICULTIES, INGREDIENTS, POTION_RECIPES, DEFAULT_KEYBINDS, CONSOLE_THEMES } = C;
-  const { eventToastTitleEl, eventToastDescEl, eventToastDotEl, eventToastEl, heartsDisplay, healComboBadge, burnBadgeEl, phaseBadge, pauseOverlay, pauseBtn, gameWrapper, boardFrame, eventTimerBadge, scoreEl, overlayEl, playBtn, bestScoreEl, overlayTitleEl, finalScoreEl, finalBestEl, overlayStatsEl, overlayHintEl, mobileControlsEl, mobileContextHintEl, diffBadgeEl, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, soundBtn, settingsOverlay, adminPanel, craftOverlayEl, mobilePauseBtn, settingsBtn, overlaySettingsBtn, pauseSettingsBtn, settingsCloseBtn, settingsDoneBtn, resumeBtn, adminCloseBtn, admGodBtn, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, profileOverlayEl, practiceOverlayEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, menuSnackBannerEl, volumeSliderEl, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, themeGridEl } = DOM;
+  const { eventToastTitleEl, eventToastDescEl, eventToastDotEl, eventToastEl, heartsDisplay, healComboBadge, burnBadgeEl, phaseBadge, pauseOverlay, pauseBtn, gameWrapper, boardFrame, eventTimerBadge, scoreEl, overlayEl, playBtn, bestScoreEl, overlayTitleEl, finalScoreEl, finalBestEl, overlayStatsEl, overlayHintEl, mobileControlsEl, mobileContextHintEl, diffBadgeEl, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, soundBtn, settingsOverlay, adminPanel, craftOverlayEl, mobilePauseBtn, settingsBtn, overlaySettingsBtn, pauseSettingsBtn, settingsCloseBtn, settingsDoneBtn, resumeBtn, adminCloseBtn, admGodBtn, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, profileOverlayEl, itemsOverlayEl, practiceOverlayEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, menuSnackBannerEl, volumeSliderEl, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, themeGridEl } = DOM;
   const { getGameNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, getMaxHearts, getDifficulty, clamp, getWorldNow, lerp, easeInOutCubic, areApplesMuted, saveSettings } = U;
 
   let extraRoomsCache = null;
@@ -665,8 +665,17 @@
           Fn.tryDropIngredient('rainbow_scale', CANVAS_W / 2 + 24, CANVAS_H / 2, 1.0);
         }
         if (Fn.unlockAchievement) {
-          Fn.unlockAchievement('boss_slayer');
-          if (hadRiskPact) Fn.unlockAchievement('risk_champion');
+          if (S.settings.difficulty === 'pain') Fn.unlockAchievement('hell_pain');
+          if (S.settings.difficulty === 'hell') Fn.unlockAchievement('hell_hell');
+        }
+        if (hadRiskPact) {
+          S.profile.permMaxHearts = 4;
+          if (S.alchemy && S.alchemy.maxSlots < 4) {
+            S.alchemy.maxSlots = 4;
+            Fn.normalizeAlchemyLoadout();
+            Fn.saveAlchemy();
+            Fn.renderHudPotions();
+          }
         }
         if (Fn.recordStageClear) {
           ['boss_p1', 'boss_p2', 'boss_p3_1', 'boss_p3_2', 'boss_p3_3'].forEach((id) => Fn.recordStageClear(id));
@@ -944,6 +953,7 @@
       S.lastTickTime = getGameNow();
       S.nextRandomEffectAt = S.lastTickTime + 10000;
       S.nextEffectScore = S.score + 5;
+      if (Fn.unlockAchievement) Fn.unlockAchievement('what_the_hell');
       showEventToast(
         '⚡ Фиолетовая арена 2x!',
         '5 цветных яблок, повышенная скорость и телепорты',
@@ -2391,6 +2401,10 @@
     if (key === 'Escape') {
       if (craftOverlayEl && !craftOverlayEl.classList.contains('hidden')) {
         Fn.closeCraftOverlay();
+        return;
+      }
+      if (itemsOverlayEl && !itemsOverlayEl.classList.contains('hidden')) {
+        Fn.closeItemsMenu();
         return;
       }
       if (bestiaryOverlayEl && !bestiaryOverlayEl.classList.contains('hidden')) {

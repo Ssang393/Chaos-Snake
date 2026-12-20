@@ -4,6 +4,7 @@
   const {
     STORAGE_PROFILE_KEY,
     SNAKE_SKINS,
+    ACHIEVEMENT_RARITIES,
     ACHIEVEMENTS,
     BESTIARY_ENTRIES,
     PRACTICE_TARGETS,
@@ -37,6 +38,9 @@
     practiceCloseBtn,
     practiceGridEl,
     practiceProgressEl,
+    itemsOverlayEl,
+    itemsCloseBtn,
+    itemsOpenCraftBtn,
     keybindsGridEl,
     keybindsResetBtn,
     boardFrame,
@@ -62,6 +66,7 @@
       totalRuns: 0,
       bestCombo: 1,
       totalPlaySec: 0,
+      potionsBrewed: 0,
       permMaxHearts: 3,
       unlockedSkins: ['classic'],
       equippedSkin: 'classic',
@@ -102,6 +107,7 @@
         totalRuns: Math.max(0, Math.floor(Number(p.totalRuns) || 0)),
         bestCombo: Math.max(1, Number(p.bestCombo) || 1),
         totalPlaySec: Math.max(0, Math.floor(Number(p.totalPlaySec) || 0)),
+        potionsBrewed: Math.max(0, Math.floor(Number(p.potionsBrewed) || 0)),
         permMaxHearts: Number(p.permMaxHearts) === 4 ? 4 : 3,
         unlockedSkins: skins,
         equippedSkin: eq,
@@ -183,31 +189,11 @@
     if (!ach || S.profile.achievements.includes(id)) return false;
 
     S.profile.achievements.push(id);
-    if (ach.unlockSkin && !S.profile.unlockedSkins.includes(ach.unlockSkin)) {
-      S.profile.unlockedSkins.push(ach.unlockSkin);
-    }
-    if (ach.grantIng && S.alchemy) {
-      Object.entries(ach.grantIng).forEach(([ingId, qty]) => {
-        if (INGREDIENTS[ingId]) {
-          S.alchemy.ingredients[ingId] = (S.alchemy.ingredients[ingId] || 0) + qty;
-        }
-      });
-      Fn.saveAlchemy();
-      Fn.updateAlchemyReadyBadge();
-    }
-    if (ach.grantRiskReward) {
-      S.profile.permMaxHearts = 4;
-      if (S.alchemy) {
-        S.alchemy.maxSlots = 4;
-        Fn.normalizeAlchemyLoadout();
-        Fn.saveAlchemy();
-        Fn.renderHudPotions();
-      }
-    }
     saveProfile();
     syncHandheldChrome();
     if (window.SnakeAudio.playAchievement) window.SnakeAudio.playAchievement();
-    Fn.showEventToast(`🏆 АЧИВКА: ${ach.title.toUpperCase()}`, ach.rewardText, '#ffd60a');
+    const rar = ACHIEVEMENT_RARITIES[ach.rarity] || ACHIEVEMENT_RARITIES.common;
+    Fn.showEventToast(`🏆 ${ach.title}`, `${rar.label} · ${ach.desc}`, rar.color);
     return true;
   }
 
@@ -552,17 +538,32 @@
       }).join('');
     }
     if (achievementsListEl) {
-      achievementsListEl.innerHTML = ACHIEVEMENTS.map((a) => {
+      const renderAchCard = (a) => {
         const done = S.profile.achievements.includes(a.id);
         const hidden = !done && a.spoilerReq && !hasSeenAny(a.spoilerReq);
-        return `<div class="ach-card${done ? ' done' : ''}${hidden ? ' locked' : ''}">
-          <div>
-            <strong>${done ? '☑' : hidden ? '🔒' : '☐'} ${hidden ? 'Скрытое достижение' : a.title}</strong>
+        const rar = ACHIEVEMENT_RARITIES[a.rarity] || ACHIEVEMENT_RARITIES.common;
+        const greenCls = a.greenText && !hidden ? ' ach-green' : '';
+        return `<div class="ach-card rar-${a.rarity || 'common'}${done ? ' done' : ''}${hidden ? ' locked' : ''}${greenCls}">
+          <div class="ach-main">
+            <div class="ach-title-row">
+              <strong class="ach-title">${done ? '🏆' : hidden ? '🔒' : '☐'} ${hidden ? 'Скрытое достижение' : a.title}</strong>
+              <span class="ach-rarity-badge" style="background:${rar.color}">${rar.label}</span>
+            </div>
             <div class="ach-desc">${hidden ? 'Встреть соответствующее испытание, чтобы раскрыть условие.' : a.desc}</div>
           </div>
-          <span class="ach-reward">${done ? 'ПОЛУЧЕНО' : hidden ? '???' : a.rewardText}</span>
+          <span class="ach-status-pill">${done ? 'ПОЛУЧЕНО' : 'ЗАКРЫТО'}</span>
         </div>`;
-      }).join('');
+      };
+      const plain = ACHIEVEMENTS.filter((a) => a.tier !== 'reward');
+      const reward = ACHIEVEMENTS.filter((a) => a.tier === 'reward');
+      const doneCount = S.profile.achievements.length;
+      achievementsListEl.innerHTML = `
+        <div class="ach-progress-bar">Открыто: <b>${doneCount} / ${ACHIEVEMENTS.length}</b></div>
+        <div class="ach-section-title">Обычные достижения</div>
+        <div class="ach-section-grid">${plain.map(renderAchCard).join('')}</div>
+        <div class="ach-section-title reward">С будущей наградой</div>
+        <div class="ach-section-grid">${reward.map(renderAchCard).join('')}</div>
+      `;
     }
   }
 
@@ -672,7 +673,27 @@
     practiceOverlayEl.classList.add('hidden');
   }
 
+  function openItemsMenu() {
+    if (!itemsOverlayEl) return;
+    itemsOverlayEl.classList.remove('hidden');
+  }
+
+  function closeItemsMenu() {
+    if (!itemsOverlayEl) return;
+    itemsOverlayEl.classList.add('hidden');
+  }
+
   // ===== ПОДПИСКИ =====
+  if (itemsCloseBtn) itemsCloseBtn.addEventListener('click', closeItemsMenu);
+  if (itemsOpenCraftBtn) {
+    itemsOpenCraftBtn.addEventListener('click', () => {
+      closeItemsMenu();
+      if (Fn.openCraftOverlay) Fn.openCraftOverlay();
+    });
+  }
+  document.querySelectorAll('[data-open-items]').forEach((btn) => {
+    btn.addEventListener('click', openItemsMenu);
+  });
   if (overlayBestiaryBtn) overlayBestiaryBtn.addEventListener('click', openBestiary);
   if (bestiaryCloseBtn) bestiaryCloseBtn.addEventListener('click', closeBestiary);
   document.querySelectorAll('[data-journal-tab]').forEach((btn) => {
@@ -786,5 +807,7 @@
     launchPractice,
     openPractice,
     closePractice,
+    openItemsMenu,
+    closeItemsMenu,
   });
 })(window.SnakeApp);

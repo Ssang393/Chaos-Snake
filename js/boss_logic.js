@@ -255,6 +255,11 @@
 
   function startSnakeBossIntro(now) {
     if (Fn.markEventSeen) Fn.markEventSeen('boss_p1');
+    if (S.portalMomentum >= 4) S.enteredBossAtMaxPortal = true;
+    if (Fn.unlockAchievement) {
+      Fn.unlockAchievement('rival');
+      if (S.hasPortalGun) Fn.unlockAchievement('well_well_well');
+    }
     S.apples = [];
     S.portals = null;
     S.portalMomentum = 0;
@@ -269,6 +274,10 @@
 
   function startBossPhase1Direct(now, withGoal = 0) {
     if (Fn.markEventSeen) Fn.markEventSeen('boss_p1');
+    if (Fn.unlockAchievement) {
+      Fn.unlockAchievement('rival');
+      if (S.hasPortalGun) Fn.unlockAchievement('well_well_well');
+    }
     const b = createSnakeBossState(now);
     S.snakeBoss = b;
     b.subState = 'phase1';
@@ -3756,6 +3765,10 @@
       const playerHitsBoss = b.segments.some((s) => s.x === pHead.x && s.y === pHead.y);
       const bossHitsPlayer = S.snake.some((s) => s.x === bhNow.x && s.y === bhNow.y);
       if ((playerHitsBoss || bossHitsPlayer) && !Fn.isInBlueCorridor(pHead.x, pHead.y)) {
+        if ((S.portalMomentum >= 4 || S.enteredBossAtMaxPortal) && Fn.unlockAchievement) {
+          Fn.unlockAchievement('terminal_velocity');
+          S.enteredBossAtMaxPortal = false;
+        }
         if (b.subState === 'phase2' && b.p2) {
           if (b.p2.cycleStage === 'clamp_window') {
             triggerBossPhase2ClampHit(now, b);
@@ -4328,7 +4341,7 @@
           Fn.triggerHealAction('boss_hit', now);
           S.runReactorsDefused = (S.runReactorsDefused || 0) + 1;
           Fn.tryDropIngredient('detonator_fuse', rx, ry, 0.45);
-          if (S.runReactorsDefused >= 3 && Fn.unlockAchievement) Fn.unlockAchievement('reactor_master');
+          // (reactor_master removed — achievements reworked)
           b.reactor = null;
           Fn.showEventToast('✅ Кнопка детонатора отключена!', 'Взрыв отменён!', '#30d158');
         } else if (!r.defused && rEl >= r.duration) {

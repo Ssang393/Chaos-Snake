@@ -1317,7 +1317,7 @@
         g3.defusedCount++;
         S.runReactorsDefused = (S.runReactorsDefused || 0) + 1;
         Fn.tryDropIngredient('detonator_fuse', px, py, 0.45);
-        if (S.runReactorsDefused >= 3 && Fn.unlockAchievement) Fn.unlockAchievement('reactor_master');
+        // (reactor_master removed — achievements reworked)
         g3.activeReactor = null;
         g3.nextReactorAt = now + 380;
       } else if (rEl >= r.duration) {
@@ -1933,7 +1933,7 @@
       if (S.settings.difficulty === 'hell') {
         Fn.tryDropIngredient('dark_crystal', 56 * S.cellSize, 15 * S.cellSize, 0.55);
       }
-      if (Fn.unlockAchievement) Fn.unlockAchievement('knight_survivor');
+      if (Fn.unlockAchievement) Fn.unlockAchievement('roaring');
       if (Fn.recordStageClear) Fn.recordStageClear('s2_p4');
       Fn.showEventToast('🏆 РЁВ РЫЦАРЯ ПЕРЕЖИТ!', 'Все 4 фазы красной арены пройдены!', '#30d158');
       return;

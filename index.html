@@ -285,6 +285,28 @@
             </div>
           </div>
 
+          <!-- Меню «Предметы» (Гримуар + закрытые пока Артефакты) -->
+          <div id="items-overlay" class="settings-overlay hidden" role="dialog" aria-label="Предметы">
+            <div class="meta-card gba-win items-card">
+              <div class="settings-header">
+                <h2 class="gba-pixel-head">🎒 ПРЕДМЕТЫ</h2>
+                <button id="items-close-btn" class="gba-close" type="button" aria-label="Закрыть">×</button>
+              </div>
+              <div class="items-menu-grid">
+                <button id="items-open-craft-btn" type="button" class="items-tile gba-btn">
+                  <span class="items-tile-icon">🧪</span>
+                  <strong>Гримуар</strong>
+                  <small>Варка зелий и сумка</small>
+                </button>
+                <button type="button" class="items-tile gba-btn locked" disabled title="В разработке">
+                  <span class="items-tile-icon">🗿</span>
+                  <strong>Артефакты</strong>
+                  <small>🔒 Временно закрыто</small>
+                </button>
+              </div>
+            </div>
+          </div>
+
           <!-- Создание / Алхимический Гримуар -->
           <div id="craft-overlay" class="settings-overlay craft-overlay hidden" role="dialog" aria-label="Алхимический Гримуар">
             <div class="grimoire-book">
@@ -419,7 +441,7 @@
 
                 <div class="menu-sub-row idle-only">
                   <button id="overlay-craft-btn" class="gba-btn" type="button">
-                    🧪 Гримуар <span id="craft-ready-pill" class="craft-ready-pill hidden">1</span>
+                    🎒 Предметы <span id="craft-ready-pill" class="craft-ready-pill hidden">1</span>
                   </button>
                   <button id="overlay-practice-btn" class="gba-btn" type="button">
                     ⚔ Практика
@@ -430,8 +452,8 @@
                 </div>
 
                 <div class="menu-sub-row two-col summary-only">
-                  <button id="summary-craft-btn" class="gba-btn" type="button" data-open-craft="1">
-                    🧪 Гримуар
+                  <button id="summary-craft-btn" class="gba-btn" type="button" data-open-items="1">
+                    🎒 Предметы
                   </button>
                   <button id="overlay-menu-btn" class="gba-btn subtle" type="button">
                     ← В меню

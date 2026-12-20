@@ -389,6 +389,13 @@
       S.alchemy.ingredients[ingId] = Math.max(0, (S.alchemy.ingredients[ingId] || 0) - need);
     });
     S.alchemy.potions[rec.id] = (S.alchemy.potions[rec.id] || 0) + 1;
+    if (!S.isPractice && S.profile) {
+      S.profile.potionsBrewed = (S.profile.potionsBrewed || 0) + 1;
+      if (Fn.saveProfile) Fn.saveProfile();
+      if (S.profile.potionsBrewed >= 5 && Fn.unlockAchievement) {
+        Fn.unlockAchievement('alchemy_5');
+      }
+    }
     equipPotionToSlot(rec.id);
     saveAlchemy();
     window.SnakeAudio.playBrewPotion();
@@ -581,7 +588,12 @@
     craftOverlayEl.classList.add('hidden');
   }
 
-  if (overlayCraftBtn) overlayCraftBtn.addEventListener('click', openCraftOverlay);
+  if (overlayCraftBtn) {
+    overlayCraftBtn.addEventListener('click', () => {
+      if (Fn.openItemsMenu) Fn.openItemsMenu();
+      else openCraftOverlay();
+    });
+  }
   if (craftCloseBtn) craftCloseBtn.addEventListener('click', closeCraftOverlay);
   if (potionHudBarEl) {
     potionHudBarEl.addEventListener('click', (e) => {

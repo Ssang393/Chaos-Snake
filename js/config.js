@@ -457,65 +457,124 @@
     },
   ];
 
+  const ACHIEVEMENT_RARITIES = {
+    common: { label: 'ОБЫЧНАЯ', color: '#64748b' },
+    uncommon: { label: 'НЕОБЫЧНАЯ', color: '#16a34a' },
+    rare: { label: 'РЕДКАЯ', color: '#2563eb' },
+    epic: { label: 'ЭПИЧЕСКАЯ', color: '#9333ea' },
+    legendary: { label: 'ЛЕГЕНДАРНАЯ', color: '#d97706' },
+  };
+
   const ACHIEVEMENTS = [
+    // Без награды (7)
     {
-      id: 'score_25',
-      title: 'Быстрый старт',
-      desc: 'Набрать 25 очков в обычном забеге',
-      rewardText: 'Скин «Циан-Релиз» + 1 Порох',
-      grantIng: { sapper_powder: 1 },
-      unlockSkin: 'cyber',
+      id: 'what_the_hell',
+      tier: 'plain',
+      rarity: 'common',
+      title: 'что за черт?',
+      desc: 'яблоки плодятся',
     },
     {
-      id: 'eye_slayer',
-      title: 'Взор бездны',
-      desc: 'Одолеть Глаз Ктулху или Близнецов',
-      rewardText: 'Скин «Лесной Яд» + 1 Сетчатка',
-      grantIng: { eye_retina: 1 },
-      unlockSkin: 'emerald_venom',
-      spoilerReq: ['eye', 'twins'],
+      id: 'green_event',
+      tier: 'plain',
+      rarity: 'common',
+      title: 'Зеленый',
+      desc: 'зеленый',
+      greenText: true,
     },
     {
-      id: 'sans_clean',
-      title: 'Неприкасаемый',
-      desc: 'Пережить атаку Санса без единого удара',
-      rewardText: '+2 Костяной пыли',
-      grantIng: { bone_dust: 2 },
-      spoilerReq: ['sans'],
+      id: 'the_world',
+      tier: 'plain',
+      rarity: 'uncommon',
+      title: 'The WORLD',
+      desc: 'Мне показалось или тут появились ножи?',
     },
     {
-      id: 'reactor_master',
-      title: 'Сапёр-мастер',
-      desc: 'Отключить 3 кнопки детонатора за один забег',
-      rewardText: '+1 Предохранитель',
-      grantIng: { detonator_fuse: 1 },
-      spoilerReq: ['s2_p3', 'boss_p3_1'],
+      id: 'true_sapper',
+      tier: 'plain',
+      rarity: 'rare',
+      title: 'Истинный сапер.',
+      desc: 'Мины? да пошли они к черту',
     },
     {
-      id: 'knight_survivor',
-      title: 'Свет во тьме',
-      desc: 'Выжить в финале Рокочущего Рыцаря (Этап 4)',
-      rewardText: 'Скин «Рыцарь Тьмы» + 1 Тёмный кристалл',
-      grantIng: { dark_crystal: 1 },
-      unlockSkin: 'knight',
+      id: 'glaziki',
+      tier: 'plain',
+      rarity: 'uncommon',
+      title: 'Glaziki.',
+      desc: 'к черту эти glaza',
+      spoilerReq: ['eye'],
+    },
+    {
+      id: 'roaring',
+      tier: 'plain',
+      rarity: 'rare',
+      title: 'Рокот.',
+      desc: "DON'T MAKE ANOTHER FOUNTAIN!!!",
       spoilerReq: ['s2_p4'],
     },
     {
-      id: 'boss_slayer',
-      title: 'Падение Змеи 2',
-      desc: 'Победить финального босса в обычном забеге',
-      rewardText: 'Скин «Змея 2» + 2 Багровой чешуи',
-      grantIng: { crimson_scale: 2 },
-      unlockSkin: 'crimson_boss',
+      id: 'rival',
+      tier: 'plain',
+      rarity: 'rare',
+      title: 'Неприятель.',
+      desc: 'А мы похожи.',
+      spoilerReq: ['boss_p1'],
+    },
+    // С будущей наградой (7) — пока без самих наград
+    {
+      id: 'hell_pain',
+      tier: 'reward',
+      rarity: 'epic',
+      title: 'Адская боль.',
+      desc: 'Рот болит и Хвосту больно',
       spoilerReq: ['boss_p1'],
     },
     {
-      id: 'risk_champion',
-      title: 'Повелитель Хаоса',
-      desc: 'Победить Змею 2 под Зельем Риска',
-      rewardText: 'Навсегда: 4-й слот пояса и 4-е ❤️',
-      grantRiskReward: true,
+      id: 'hell_hell',
+      tier: 'reward',
+      rarity: 'legendary',
+      title: 'Адский черт его возьми АД.',
+      desc: 'khgdslghlkdhgkhsd.',
       spoilerReq: ['boss_p1'],
+    },
+    {
+      id: 'stronger_than_you',
+      tier: 'reward',
+      rarity: 'epic',
+      title: 'Stronger than You.',
+      desc: 'Вы любите Кетчуп?',
+      spoilerReq: ['sans'],
+    },
+    {
+      id: 'well_well_well',
+      tier: 'reward',
+      rarity: 'epic',
+      title: 'Так Так Так..',
+      desc: 'Знаешь что хуже всего в Изобретение Телепортации? Ты вдруг Можешь перемещаться по всей галактике и первое что ты узнаешь что ты изобрел телепортацию позже всех, К счастью скоро ты изобретешь кое-что во много раз мощнее.',
+      spoilerReq: ['boss_p1'],
+    },
+    {
+      id: 'terminal_velocity',
+      tier: 'reward',
+      rarity: 'legendary',
+      title: 'Терминальная скорость.',
+      desc: 'Не гоняйте пацаны',
+      spoilerReq: ['boss_p1'],
+    },
+    {
+      id: 'alchemy_5',
+      tier: 'reward',
+      rarity: 'uncommon',
+      title: 'Алхимия.',
+      desc: 'Finally тархун.',
+    },
+    {
+      id: 'is_that_minos',
+      tier: 'reward',
+      rarity: 'rare',
+      title: 'IS THAT MINOS PRIME?',
+      desc: 'Победить Миноса Прайма на сложности Боль и выше',
+      spoilerReq: ['minos'],
     },
   ];
 
@@ -793,6 +852,9 @@
   const practiceCloseBtn = document.getElementById('practice-close-btn');
   const practiceGridEl = document.getElementById('practice-grid');
   const practiceProgressEl = document.getElementById('practice-progress');
+  const itemsOverlayEl = document.getElementById('items-overlay');
+  const itemsCloseBtn = document.getElementById('items-close-btn');
+  const itemsOpenCraftBtn = document.getElementById('items-open-craft-btn');
   const pauseRestartBtn = document.getElementById('pause-restart-btn');
   const pauseMenuBtn = document.getElementById('pause-menu-btn');
   const runSummaryMetaEl = document.getElementById('run-summary-meta');
@@ -1180,10 +1242,10 @@
   S.settings = loadSettings();
 
   const C = {
-    BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, CLASSIC_TICK_MS, CHAOS_TICK_MS, STORAGE_BEST_KEY, STORAGE_SETTINGS_KEY, STORAGE_ALCHEMY_KEY, STORAGE_PROFILE_KEY, DIFFICULTIES, APPLE_TYPES, GREEN_BOARD, PURPLE_BOARD, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, FROZEN_BOARD, canvas, ctx, INGREDIENTS, POTION_RECIPES, SNAKE_SKINS, ACHIEVEMENTS, PRACTICE_TARGETS, BESTIARY_ENTRIES, DEFAULT_KEYBINDS, CONSOLE_THEMES, STAGE_TIPS, MAX_HEARTS, BOSS_XMIN, BOSS_XMAX, BOSS_YMIN, BOSS_YMAX, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_CENTER_XMIN, BOSS_CENTER_XMAX, BOSS_CENTER_YMIN, BOSS_CENTER_YMAX, GRAY_APPLE_TYPE, SPRITES,
+    BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, CLASSIC_TICK_MS, CHAOS_TICK_MS, STORAGE_BEST_KEY, STORAGE_SETTINGS_KEY, STORAGE_ALCHEMY_KEY, STORAGE_PROFILE_KEY, DIFFICULTIES, APPLE_TYPES, GREEN_BOARD, PURPLE_BOARD, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, FROZEN_BOARD, canvas, ctx, INGREDIENTS, POTION_RECIPES, SNAKE_SKINS, ACHIEVEMENT_RARITIES, ACHIEVEMENTS, PRACTICE_TARGETS, BESTIARY_ENTRIES, DEFAULT_KEYBINDS, CONSOLE_THEMES, STAGE_TIPS, MAX_HEARTS, BOSS_XMIN, BOSS_XMAX, BOSS_YMIN, BOSS_YMAX, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_CENTER_XMIN, BOSS_CENTER_XMAX, BOSS_CENTER_YMIN, BOSS_CENTER_YMAX, GRAY_APPLE_TYPE, SPRITES,
   };
   const DOM = {
-    gameWrapper, boardFrame, phaseBadge, potionHudBarEl, eventTimerBadge, heartsDisplay, scoreEl, bestScoreEl, overlayEl, overlayTitleEl, overlayStatsEl, overlayHintEl, finalScoreEl, finalBestEl, playBtn, soundBtn, pauseBtn, pauseOverlay, resumeBtn, adminPanel, adminCloseBtn, admGodBtn, diffBadgeEl, settingsBtn, settingsOverlay, settingsCloseBtn, settingsDoneBtn, overlaySettingsBtn, overlayCraftBtn, craftReadyPillEl, craftOverlayEl, craftCloseBtn, craftIngredientsListEl, craftRecipesListEl, craftLoadoutSlotsEl, craftCauldronStatusEl, craftSlotsCounterEl, craftTabRecipesBtn, craftTabBagBtn, craftLeftRecipesView, craftLeftBagView, craftBagFullEl, craftFilterAvailBtn, craftPrevPageBtn, craftNextPageBtn, craftPageNumEl, craftIngHintEl, craftDetailNumEl, craftRecipeDetailEl, pauseSettingsBtn, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, mobileControlsEl, mobileContextHintEl, mobilePauseBtn, bossBarEl, bossAppleIconEl, bossScoreEl, bossBestScoreEl, bossHeartsDisplayEl, bossNameBadgeEl, bossPhaseBadgeEl, bossGoalPillEl, bossGoalLabelEl, bossGoalValEl, bossMeterWrapEl, bossMeterLabelEl, bossMeterFillEl, burnBadgeEl, mgOverlayEl, mgTitleEl, mgSubtitleEl, mgTimerEl, mgBodyEl, mgStatusEl, eventToastEl, eventToastDotEl, eventToastTitleEl, eventToastDescEl, healComboBadge, activeBuffsBarEl, stageBadgeEl, powerLedEl, handheldStatusEl, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, bestiaryCloseBtn, bestiaryListEl, bestiaryDetailEl, profileOverlayEl, profileCloseBtn, skinsListEl, achievementsListEl, profileStatsEl, practiceOverlayEl, practiceCloseBtn, practiceGridEl, practiceProgressEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, volumeSliderEl, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, keybindsGridEl, keybindsResetBtn, themeGridEl, eventHudBarEl, eventHudCatEl, eventHudNameEl, eventHudStatEl, tipStickerEl, tipStickerTitleEl, tipStickerBodyEl, tipStickerMetaEl, tipStickerCloseEl, overlayBestLineEl, overlayWinsLineEl, goldenShieldBadgeEl, riskPactBadgeEl, menuSnackBannerEl,
+    gameWrapper, boardFrame, phaseBadge, potionHudBarEl, eventTimerBadge, heartsDisplay, scoreEl, bestScoreEl, overlayEl, overlayTitleEl, overlayStatsEl, overlayHintEl, finalScoreEl, finalBestEl, playBtn, soundBtn, pauseBtn, pauseOverlay, resumeBtn, adminPanel, adminCloseBtn, admGodBtn, diffBadgeEl, settingsBtn, settingsOverlay, settingsCloseBtn, settingsDoneBtn, overlaySettingsBtn, overlayCraftBtn, craftReadyPillEl, craftOverlayEl, craftCloseBtn, craftIngredientsListEl, craftRecipesListEl, craftLoadoutSlotsEl, craftCauldronStatusEl, craftSlotsCounterEl, craftTabRecipesBtn, craftTabBagBtn, craftLeftRecipesView, craftLeftBagView, craftBagFullEl, craftFilterAvailBtn, craftPrevPageBtn, craftNextPageBtn, craftPageNumEl, craftIngHintEl, craftDetailNumEl, craftRecipeDetailEl, pauseSettingsBtn, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, mobileControlsEl, mobileContextHintEl, mobilePauseBtn, bossBarEl, bossAppleIconEl, bossScoreEl, bossBestScoreEl, bossHeartsDisplayEl, bossNameBadgeEl, bossPhaseBadgeEl, bossGoalPillEl, bossGoalLabelEl, bossGoalValEl, bossMeterWrapEl, bossMeterLabelEl, bossMeterFillEl, burnBadgeEl, mgOverlayEl, mgTitleEl, mgSubtitleEl, mgTimerEl, mgBodyEl, mgStatusEl, eventToastEl, eventToastDotEl, eventToastTitleEl, eventToastDescEl, healComboBadge, activeBuffsBarEl, stageBadgeEl, powerLedEl, handheldStatusEl, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, bestiaryCloseBtn, bestiaryListEl, bestiaryDetailEl, profileOverlayEl, profileCloseBtn, skinsListEl, achievementsListEl, profileStatsEl, practiceOverlayEl, practiceCloseBtn, practiceGridEl, practiceProgressEl, itemsOverlayEl, itemsCloseBtn, itemsOpenCraftBtn, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, volumeSliderEl, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, keybindsGridEl, keybindsResetBtn, themeGridEl, eventHudBarEl, eventHudCatEl, eventHudNameEl, eventHudStatEl, tipStickerEl, tipStickerTitleEl, tipStickerBodyEl, tipStickerMetaEl, tipStickerCloseEl, overlayBestLineEl, overlayWinsLineEl, goldenShieldBadgeEl, riskPactBadgeEl, menuSnackBannerEl,
   };
   const U = {
     loadSettings, saveSettings, getDifficulty, setShadow, areApplesMuted, getGameNow, getWorldNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, getMaxHearts, getDifficultyDropMult, lerp, clamp, easeOutCubic, easeInOutCubic, mixRgb, distToSegment, pointToSegmentDist,
