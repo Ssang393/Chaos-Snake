@@ -36,7 +36,7 @@
       mineNumbers: new Map(),
       mineExplosions: [],
     };
-    Fn.showEventToast('🌈⚡ РАДУЖНЫЙ ШТОРМ (30с)!', 'Фаза 1: Узор из молний!', '#00e5ff');
+    Fn.showEventToast('Начало испытания(30с)!', 'Фаза 1: Узор из молний!', '#00e5ff');
   }
 
   function updateRedGauntlet(now, dt) {
@@ -70,7 +70,7 @@
       Fn.spawnParticles(rpx, rpy, '#00e5ff', 20, 200, 4);
       Fn.spawnRing(rpx, rpy, '#ffd60a', 42);
       window.SnakeAudio.playStormStrike();
-      Fn.showEventToast('🌈 Фаза 2 готова!', 'Коснись радужного яблока в центре красной арены!', '#ffd60a');
+      Fn.showEventToast('Фаза 2 готова!', 'Коснись радужного яблока в центре красной арены!', '#ffd60a');
       return;
     }
 
@@ -175,7 +175,7 @@
         S.redGauntlet.phase = 2;
         S.redGauntlet.stripPhase = 'init';
         S.redGauntlet.nextMeteorAt = now + 200;
-        Fn.showEventToast('🔥☄️ ФАЗА 2: ОГОНЬ И МЕТЕОРИТЫ!', 'Уворачивайся от полос и падающих метеоров!', '#ff9500');
+        Fn.showEventToast('Фаза 2', 'Уворачивайся от полос и падающих метеоров!', '#ff9500');
       }
 
       // Огненные линии по SURVIVE
@@ -302,7 +302,7 @@
             if (n > 0) S.redGauntlet.mineNumbers.set(`${x},${y}`, n);
           }
         }
-        Fn.showEventToast('🌀💣 ФАЗА 3: КРУТИЛКА И МИНЫ!', 'Обходи лазер и не наступай на мины!', '#ff2a85');
+        Fn.showEventToast('Фаза 3', 'Обходи лазер и не наступай на мины!', '#ff2a85');
       }
 
       // Крутилка в центре SURVIVE
@@ -630,7 +630,7 @@
       boneWaves: [],
       nextBoneAt: 0,
     };
-    Fn.showEventToast('🚜🔥 ФАЗА 2 (30с): УКЛАДЧИКИ!', 'Уклоняйся от бетоноукладчиков!', '#ffd60a');
+    Fn.showEventToast('ФАЗА 2 (30с)!', 'Уклоняйся от бетоноукладчиков!', '#ffd60a');
   }
 
   function spawnStage2BlasterAt(sx, sy, tx, ty, chargeMs, now) {
@@ -674,7 +674,7 @@
       Fn.spawnParticles(rpx, rpy, '#00e5ff', 20, 200, 4);
       Fn.spawnRing(rpx, rpy, '#ffd60a', 42);
       window.SnakeAudio.playStormStrike();
-      Fn.showEventToast('🌈 Фаза 3 готова!', 'Коснись радужного яблока в центре красной арены!', '#ffd60a');
+      Fn.showEventToast('Фаза 3 готова!', 'Коснись радужного яблока в центре красной арены!', '#ffd60a');
       return;
     }
 
@@ -793,7 +793,7 @@
         g2.subphase = 'edge_blasters';
         g2.subphaseStart = now;
         g2.nextEdgeBlasterAt = now + 150;
-        Fn.showEventToast('💀 ГАСТЕР-БЛАСТЕРЫ!', 'Уклоняйся от выстрелов с краёв арены!', '#00c7ff');
+        Fn.showEventToast('Гастер бласты!', 'Уклоняйся от выстрелов с краёв арены!', '#00c7ff');
       }
     }
 
@@ -841,7 +841,7 @@
           const by = scy + Math.sin(ang) * 246;
           g2.circleSlots.push({ x: bx, y: by, angle: ang + Math.PI, readyAt: now });
         }
-        Fn.showEventToast('💀🌀 КРУГ БЛАСТЕРОВ!', 'Круговая карусель ускоряется!', '#00e5ff');
+        Fn.showEventToast('Крутилка из бластеров!', 'THE WORLD REVOLVING!', '#00e5ff');
       }
     }
 

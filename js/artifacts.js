@@ -301,7 +301,7 @@
       S.artifacts.loanActive = false;
       S.artifacts.snailActive = false;
       if (S.artRun) S.artRun.snail = null;
-      Fn.showEventToast('🎉 КРЕДИТ ПОГАШЕН!', 'Долг Рипердоку закрыт — улитка отозвана!', '#30d158');
+      Fn.showEventToast('🎉 КРЕДИТ ПОГАШЕН!', 'Спасибо за покупку чумба', '#30d158');
     }
     saveArtifacts();
     if (artifactsEddiValEl) artifactsEddiValEl.textContent = `€$ ${S.artifacts.eddi.toLocaleString('ru-RU')}`;
@@ -322,7 +322,7 @@
     S.artifacts.loanRunsLeft = Math.max(0, S.artifacts.loanRunsLeft - 1);
     if (S.artifacts.loanRunsLeft <= 0 && !S.artifacts.snailActive) {
       S.artifacts.snailActive = true;
-      Fn.showEventToast('🐌 БЕССМЕРТНАЯ УЛИТКА!', 'Кредит не погашен — теперь она идёт за тобой...', '#ef4444');
+      Fn.showEventToast('🐌 БЕССМЕРТНАЯ УЛИТКА!', 'ВЕРНИ ДЕНЬГИ МАТЬ ТВОЮ!', '#ef4444');
     }
     saveArtifacts();
   }
@@ -448,7 +448,7 @@
       window.SnakeAudio.playGerCancel();
       Fn.spawnRing(wx, wy, '#fde047', 120);
       Fn.spawnParticles(wx, wy, '#fef08a', 28, 280, 4.2);
-      Fn.showEventToast('✨ RETURN TO ZERO', 'GER отменил бедствие в ноль!', '#facc15');
+      Fn.showEventToast('✨ RETURN TO ZERO', 'Отмена бедствия', '#facc15');
       renderArtifactsHud();
       return true;
     }
@@ -547,7 +547,7 @@
         S.artRun.psychRecoverAt = gNow + 14000;
         S.artRun.nextPsychSoundAt = gNow + 2200;
         S.artRun.nextPsychBurstAt = gNow + 2600;
-        Fn.showEventToast('⚡ SANDEVISTAN', 'Мир замедлен на 60% (5 с)', '#facc15');
+        Fn.showEventToast('⚡ SANDEVISTAN', 'Это мир замедлен или ты ускорен?', '#facc15');
       } else if (lvl === 2) {
         S.artRun.psychRecoverAt = gNow + 22000;
         S.artRun.nextPsychGlitchAt = gNow + 900;
@@ -555,7 +555,7 @@
         S.artRun.nextPsychSoundAt = gNow + 600;
         S.artRun.nextPsychBurstAt = gNow + 800;
         window.SnakeAudio.playCyberpsychosis();
-        Fn.showEventToast('⚡ SANDEVISTAN', 'В голове слегка шумит...', '#fbbf24');
+        Fn.showEventToast('⚡ SANDEVISTAN', 'Никаких больше имплантов.. SNAKE!', '#fbbf24');
       } else {
         S.artRun.psychRecoverAt = gNow + 34000 + (lvl - 3) * 14000;
         S.artRun.nextPsychGlitchAt = gNow + 350;
@@ -566,7 +566,7 @@
         Fn.damagePlayer(wNow, 1);
         Fn.showEventToast(
           `⚠ КИБЕРПСИХОЗ (ур. ${lvl})!`,
-          'Галлюцинации, сбои и потеря контроля (−1 ❤️)!',
+          'Бежать некуда чумба',
           '#ef4444'
         );
       }
