@@ -34,14 +34,14 @@
     const badgeMap = {
       intro: 'ПОЯВЛЕНИЕ',
       prologue: 'ПРОЛОГ',
-      rainbow_cutscene: '🌈 ЯБЛОКО!',
-      powerup: '🌈 УСИЛЕНИЕ',
+      rainbow_cutscene: 'ЯБЛОКО!',
+      powerup: 'УСИЛЕНИЕ',
       phase1: `ФАЗА 1 · ${S.snakeBoss.cycle}`,
       transition1to2: '💢 ТАРАН!',
       shell_crack: '💥 ПРОБИТИЕ',
       phase2:
         S.snakeBoss.p2 && S.snakeBoss.p2.cycleStage === 'clamp_window'
-          ? '⚡ УЯЗВИМА!'
+          ? 'УЯЗВИМА!'
           : S.snakeBoss.p2 && S.snakeBoss.p2.miniWon
             ? '💢 ЯРОСТЬ 1.5×'
             : 'МАЛИНОВАЯ · Ф2',
@@ -50,7 +50,7 @@
       phase3_2: '🌀 3.2 ПОБЕГ',
       phase3_3_wait: '🦴 3.3 ЖДЁТ',
       phase3_3: '💀 3.3 ФИНАЛ',
-      phase3_dissolve: '🌈 ФИНИШ!',
+      phase3_dissolve: 'ФИНИШ!',
     };
     bossPhaseBadgeEl.textContent = badgeMap[S.snakeBoss.subState] || 'БОСС';
 

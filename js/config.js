@@ -1067,9 +1067,10 @@
   bestScoreEl.textContent = String(S.bestScore);
 
   function loadSettings() {
+    const defaultMobile = detectTouchPerfMode() ? 'dpad' : 'off';
     const defaults = {
       difficulty: 'normal',
-      mobileControls: 'auto', // 'auto' | 'on' | 'off'
+      mobileControls: defaultMobile, // 'dpad' | 'swipe' | 'off'
       glowEffects: true,
       screenShake: true,
       soundEnabled: true,
@@ -1093,11 +1094,13 @@
       }
       const vol = Number(parsed.sfxVolume);
       const zm = Number(parsed.zoom);
+      let mc = parsed.mobileControls;
+      if (mc === 'on') mc = 'dpad';
+      else if (mc === 'auto') mc = defaultMobile;
+      else if (!['dpad', 'swipe', 'off'].includes(mc)) mc = defaultMobile;
       return {
         difficulty: DIFFICULTIES[parsed.difficulty] ? parsed.difficulty : 'normal',
-        mobileControls: ['auto', 'on', 'off'].includes(parsed.mobileControls)
-          ? parsed.mobileControls
-          : 'auto',
+        mobileControls: mc,
         glowEffects: parsed.glowEffects !== false,
         screenShake: parsed.screenShake !== false,
         soundEnabled: parsed.soundEnabled !== false,

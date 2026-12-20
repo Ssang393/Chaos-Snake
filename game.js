@@ -2212,19 +2212,21 @@
   }
 
   function isMobileControlsActive() {
-    if (S.settings.mobileControls === 'on') return true;
-    if (S.settings.mobileControls === 'off') return false;
-    return (
-      window.matchMedia('(pointer: coarse)').matches ||
-      navigator.maxTouchPoints > 0 ||
-      Math.min(window.innerWidth, window.innerHeight) <= 640
-    );
+    return S.settings.mobileControls === 'dpad';
   }
 
   function updateMobileControlsVisibility() {
-    const active = isMobileControlsActive();
-    mobileControlsEl.classList.toggle('hidden', !active);
-    if (active && mobileContextHintEl) {
+    const mode = S.settings.mobileControls;
+    const showDpad = mode === 'dpad';
+    mobileControlsEl.classList.toggle('hidden', !showDpad);
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle('mobile-swipe-mode', mode === 'swipe');
+      document.body.classList.toggle('mobile-off-mode', mode === 'off');
+    }
+    if (gameWrapper && gameWrapper.classList) {
+      gameWrapper.classList.toggle('mobile-swipe-mode', mode === 'swipe');
+    }
+    if (showDpad && mobileContextHintEl) {
       mobileContextHintEl.textContent = S.paintEvent
         ? '🎨 Води пальцем по чёрным стенам — стирай их!'
         : 'Свайп по полю или крестовина';
@@ -2561,6 +2563,9 @@
         Fn.erasePaintAt(pt.x, pt.y);
         return;
       }
+
+      // В режиме «Нет» свайп-управление отключено (остаётся только ластик MS Paint)
+      if (S.settings.mobileControls === 'off') return;
 
       const dx = t.clientX - S.touchStart.x;
       const dy = t.clientY - S.touchStart.y;
