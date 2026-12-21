@@ -2655,10 +2655,19 @@
     S.mousePos = null;
   });
 
-  canvas.addEventListener(
+  const isSwipeSurfaceTarget = (target) => {
+    if (!target) return false;
+    if (target === canvas) return true;
+    if (S.settings.mobileControls !== 'swipe' || S.state !== 'playing' || S.isPaused) return false;
+    return !target.closest(
+      'button, input, select, a, .overlay, .pause-overlay, .settings-overlay, .craft-overlay, .bestiary-overlay, .profile-overlay, .practice-overlay, .items-overlay, .artifacts-overlay, .artifact-hud-bar, .potion-hud-bar'
+    );
+  };
+
+  document.addEventListener(
     'touchstart',
     (e) => {
-      if (e.touches.length === 0) return;
+      if (e.touches.length === 0 || !isSwipeSurfaceTarget(e.target)) return;
       const t = e.touches[0];
       S.touchStart = { x: t.clientX, y: t.clientY };
       S.touchSwiped = false;
@@ -2672,7 +2681,7 @@
     { passive: true }
   );
 
-  canvas.addEventListener(
+  document.addEventListener(
     'touchmove',
     (e) => {
       if (!S.touchStart || e.touches.length === 0) return;
@@ -2693,6 +2702,9 @@
 
       // В режиме «Нет» свайп-управление отключено (остаётся только ластик MS Paint)
       if (S.settings.mobileControls === 'off') return;
+      if (S.settings.mobileControls === 'swipe' && S.state === 'playing' && !S.isPaused) {
+        e.preventDefault();
+      }
       if (S.touchSwiped) return;
 
       const dx = t.clientX - S.touchStart.x;
@@ -2711,7 +2723,7 @@
     { passive: false }
   );
 
-  canvas.addEventListener(
+  document.addEventListener(
     'touchend',
     () => {
       S.touchStart = null;

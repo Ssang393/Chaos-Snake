@@ -2461,20 +2461,24 @@
         ty = CANVAS_H / 2;
       }
     } else if (Fn.isInBoss(head.x, head.y)) {
-      const minX = 84 * S.cellSize + CANVAS_W / 2;
-      const maxX = 124 * S.cellSize - CANVAS_W / 2;
-      const minY = -3 * S.cellSize + CANVAS_H / 2;
-      const maxY = 33 * S.cellSize - CANVAS_H / 2;
+      const halfW = (CANVAS_W / 2) / Math.max(1, userZoom);
+      const halfH = (CANVAS_H / 2) / Math.max(1, userZoom);
+      const minX = 84 * S.cellSize + halfW;
+      const maxX = 124 * S.cellSize - halfW;
+      const minY = -3 * S.cellSize + halfH;
+      const maxY = 33 * S.cellSize - halfH;
       tx = clamp((head.x + 0.5) * S.cellSize, minX, maxX);
       ty = clamp((head.y + 0.5) * S.cellSize, minY, maxY);
     } else if (Fn.isInEscapeCorridor(head.x, head.y)) {
       tx = clamp((head.x + 4) * S.cellSize, (BOSS_XMAX + 1) * S.cellSize - CANVAS_W / 2, FINAL_XMIN * S.cellSize + CANVAS_W / 2);
       ty = 15 * S.cellSize;
     } else if (Fn.isInFinalArena(head.x, head.y)) {
-      const minX = FINAL_XMIN * S.cellSize + CANVAS_W / 2;
-      const maxX = (FINAL_XMAX + 1) * S.cellSize - CANVAS_W / 2;
-      const minY = FINAL_YMIN * S.cellSize + CANVAS_H / 2;
-      const maxY = (FINAL_YMAX + 1) * S.cellSize - CANVAS_H / 2;
+      const halfW = (CANVAS_W / 2) / Math.max(1, userZoom);
+      const halfH = (CANVAS_H / 2) / Math.max(1, userZoom);
+      const minX = FINAL_XMIN * S.cellSize + halfW;
+      const maxX = (FINAL_XMAX + 1) * S.cellSize - halfW;
+      const minY = FINAL_YMIN * S.cellSize + halfH;
+      const maxY = (FINAL_YMAX + 1) * S.cellSize - halfH;
       tx = clamp((head.x + 0.5) * S.cellSize, minX, maxX);
       ty = clamp((head.y + 0.5) * S.cellSize, minY, maxY);
     } else {

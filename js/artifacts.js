@@ -2874,7 +2874,7 @@
       let pBadge = '';
       if (S.artRun.stand === 'star_platinum') pBadge = `<span class="art-hud-badge">${S.artRun.starPlatCharges}</span>`;
       else if (S.artRun.superpower === 'stone_skin') pBadge = `<span class="art-hud-badge">${S.artRun.stoneArmor}</span>`;
-      artifactHudBarEl.innerHTML += `<button type="button" class="art-hud-btn power-btn" data-art-power="1" title="${lbl}"><span>⚡</span><span class="art-hud-key">G</span>${pBadge}</button>`;
+      artifactHudBarEl.innerHTML += `<button type="button" class="art-hud-btn power-btn" data-art-power="1" title="${lbl}"><span>⚡</span><span class="art-power-label">${lbl}</span><span class="art-hud-key">G</span>${pBadge}</button>`;
     }
   }
 
