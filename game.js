@@ -707,6 +707,7 @@
         if (S.settings.difficulty === 'pain' || S.settings.difficulty === 'hell') {
           Fn.tryDropIngredient('rainbow_scale', CANVAS_W / 2 + 24, CANVAS_H / 2, 1.0);
         }
+        if (Fn.unlockSkin) Fn.unlockSkin('crimson_boss');
         if (Fn.unlockAchievement) {
           if (S.settings.difficulty === 'pain') Fn.unlockAchievement('hell_pain');
           if (S.settings.difficulty === 'hell') Fn.unlockAchievement('hell_hell');
@@ -1240,6 +1241,10 @@
         S.snakeBoss.subState === 'phase3_3') &&
       S.snakeBoss.segments.some((s) => s.x === nextHead.x && s.y === nextHead.y)
     ) {
+      if ((S.portalMomentum >= 4 || S.enteredBossAtMaxPortal) && Fn.unlockAchievement) {
+        Fn.unlockAchievement('terminal_velocity');
+        S.enteredBossAtMaxPortal = false;
+      }
       if (S.snakeBoss.subState === 'phase2' && S.snakeBoss.p2) {
         if (S.snakeBoss.p2.cycleStage === 'clamp_window') {
           Fn.triggerBossPhase2ClampHit(getWorldNow(), S.snakeBoss);
@@ -1419,6 +1424,7 @@
       const ptsMult = isGreedPotionActive(now) ? 2 : 1;
       S.score += getDifficulty().applePoints * ptsMult;
       scoreEl.textContent = String(S.score);
+      if (S.score >= 25 && Fn.unlockSkin) Fn.unlockSkin('cyber');
       if (!S.isPractice && S.score > S.bestScore) {
         S.bestScore = S.score;
         bestScoreEl.textContent = String(S.bestScore);
@@ -1453,6 +1459,7 @@
       S.score += (isFirstApple ? 1 : getDifficulty().applePoints) * ptsMult;
       if (S.timeStop) S.timeStop.ateApple = true;
       scoreEl.textContent = String(S.score);
+      if (S.score >= 25 && Fn.unlockSkin) Fn.unlockSkin('cyber');
       if (!S.isPractice && S.score > S.bestScore) {
         S.bestScore = S.score;
         bestScoreEl.textContent = String(S.bestScore);
@@ -2049,10 +2056,11 @@
     );
     const isChrono = isChronoPotionActive(now);
     const isSandy = Boolean(Fn.isSandevistanActive && Fn.isSandevistanActive(now));
+    const isSandyIntro = Boolean(Fn.isSandevistanIntroActive && Fn.isSandevistanIntroActive(now));
     const isWorldStand = Boolean(Fn.isTheWorldActive && Fn.isTheWorldActive(now));
     const isRisk = Boolean(S.riskPactActive);
     let worldDt = dt;
-    if (S.state === 'playing' && !S.isPaused && (isTimeFrozen || isMinigameLock || isWorldStand)) {
+    if (S.state === 'playing' && !S.isPaused && (isTimeFrozen || isMinigameLock || isWorldStand || isSandyIntro)) {
       S.totalTimeStopFrozenMs += dt * 1000;
     } else if (S.state === 'playing' && !S.isPaused) {
       const pace = (isChrono ? 0.55 : 1) * (isSandy ? 0.4 : 1) * (isRisk ? 1.35 : 1);
@@ -2069,7 +2077,8 @@
       isMinesweeperIntro ||
       isTimeFrozen ||
       isFakeCutscene ||
-      isBossCutscene;
+      isBossCutscene ||
+      isSandyIntro;
 
     if (S.state === 'playing' && !S.isPaused) {
       if (isMinigameLock) {
@@ -2165,7 +2174,7 @@
 
       Fn.updateBossMinigame(now, dt);
       const isMinigameFrozenNow = Boolean(S.bossMinigame) || now < S.minigameResumeFreezeUntil;
-      if ((isMinigameFrozenNow && !isMinigameLock) || isMinesweeperIntro) {
+      if ((isMinigameFrozenNow && !isMinigameLock) || isMinesweeperIntro || isSandyIntro) {
         S.lastTickTime = now;
       }
       if (!isMinesweeperIntro) {
@@ -2184,12 +2193,15 @@
         }
       }
 
-      // Во время остановки времени Дио, катсцены фальшивых яблок, интро Сапёра или карманной арены Рика внешние опасности замирают!
-      if (!isTimeFrozen && !isMinigameFrozenNow && !inPocketLoop) {
+      // Во время остановки времени Дио, катсцены фальшивых яблок, интро Сапёра, интро Сандевистана или карманной арены Рика внешние опасности замирают!
+      if (!isTimeFrozen && !isMinigameFrozenNow && !inPocketLoop && !isSandyIntro) {
         if (isMinesweeperIntro) {
           Fn.updateMinesweeper(worldNow);
         } else {
-          Fn.updateSnakeBoss(worldNow, worldDt);
+          const bossSandy = Boolean(S.snakeBoss && S.snakeBoss.bossSandyUntil && now < S.snakeBoss.bossSandyUntil);
+          const bossWorldMove = Boolean(isWorldStand && S.snakeBoss && S.snakeBoss.subState === 'phase2');
+          const bossDt = bossSandy ? dt : bossWorldMove ? dt * 0.25 : worldDt;
+          Fn.updateSnakeBoss(bossWorldMove ? now : worldNow, bossDt);
           Fn.updateRandomEffect(worldNow, worldDt);
           if (!isFakeCutscene) {
             updateAppleTeleports(worldNow);
@@ -2338,10 +2350,13 @@
     diffBadgeEl.style.borderColor = `${diff.color}55`;
     if (overlayDiffBadgeBtn) overlayDiffBadgeBtn.textContent = diff.label;
 
+    const inRun = S.state === 'playing' || S.state === 'cutscene';
     difficultyGrid.querySelectorAll('.diff-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.diff === S.settings.difficulty);
+      btn.disabled = inRun;
+      btn.classList.toggle('locked', inRun);
     });
-    difficultyDescEl.textContent = diff.desc;
+    difficultyDescEl.textContent = inRun ? `🔒 Во время игры менять нельзя · ${diff.desc}` : diff.desc;
 
     mobileModeGrid.querySelectorAll('.seg-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.mobile === S.settings.mobileControls);
@@ -2823,6 +2838,10 @@
   settingsDoneBtn.addEventListener('click', closeSettings);
 
   difficultyGrid.addEventListener('click', (e) => {
+    if (S.state === 'playing' || S.state === 'cutscene') {
+      showEventToast('🔒 ЗАБЛОКИРОВАНО', 'Сложность нельзя менять во время игры!', '#f59e0b');
+      return;
+    }
     const btn = e.target.closest('.diff-btn');
     if (!btn || !DIFFICULTIES[btn.dataset.diff]) return;
     S.settings.difficulty = btn.dataset.diff;
@@ -2915,6 +2934,7 @@
 
   if (overlayDiffBadgeBtn) {
     overlayDiffBadgeBtn.addEventListener('click', () => {
+      if (S.state === 'playing' || S.state === 'cutscene') return;
       const order = Object.keys(DIFFICULTIES);
       const next = order[(order.indexOf(S.settings.difficulty) + 1) % order.length];
       S.settings.difficulty = next;

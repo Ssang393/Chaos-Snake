@@ -676,6 +676,56 @@
       desc: 'Победить Миноса Прайма на сложности Боль и выше',
       spoilerReq: ['minos'],
     },
+    {
+      id: 'base_implant',
+      tier: 'plain',
+      rarity: 'rare',
+      title: 'Базовый Имплант',
+      desc: 'У тебя тоже Сандевистан?',
+    },
+    {
+      id: 'same_type_stand',
+      tier: 'plain',
+      rarity: 'rare',
+      title: 'Стенды одного типа',
+      desc: 'Можешь меня видеть?',
+    },
+    {
+      id: 'nowhere_to_run',
+      tier: 'plain',
+      rarity: 'uncommon',
+      title: 'Бежать некуда чумба',
+      desc: 'Я слышу как смерть зовет меня',
+    },
+    {
+      id: 'whatsapp',
+      tier: 'plain',
+      rarity: 'rare',
+      greenText: true,
+      title: 'Вацап',
+      desc: 'вацап',
+    },
+    {
+      id: 'casino_mouth',
+      tier: 'plain',
+      rarity: 'epic',
+      title: 'Еб%нный рот этого казино',
+      desc: '99% Игроков уходят перед их большим выйгрышом',
+    },
+    {
+      id: 'i_stink',
+      tier: 'plain',
+      rarity: 'rare',
+      title: 'я воняю',
+      desc: 'я не моюсь',
+    },
+    {
+      id: 'loh_ne_mamont',
+      tier: 'plain',
+      rarity: 'rare',
+      title: 'Лох не мамонт',
+      desc: 'Мамонт не лох тоже',
+    },
   ];
 
   const PRACTICE_TARGETS = [

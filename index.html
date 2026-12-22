@@ -135,6 +135,20 @@
             </div>
           </div>
 
+          <!-- Баннер выдачи ачивок и скинов -->
+          <div id="unlock-banner" class="unlock-banner hidden" aria-live="polite">
+            <div id="unlock-banner-icon" class="unlock-banner-icon">🏆</div>
+            <div class="unlock-banner-body">
+              <div class="unlock-banner-top">
+                <span id="unlock-banner-kicker" class="unlock-banner-kicker">ДОСТИЖЕНИЕ</span>
+                <span id="unlock-banner-rarity" class="unlock-banner-rarity">РЕДКАЯ</span>
+              </div>
+              <strong id="unlock-banner-title" class="unlock-banner-title">Название</strong>
+              <span id="unlock-banner-desc" class="unlock-banner-desc">Описание</span>
+            </div>
+            <div class="unlock-banner-shine"></div>
+          </div>
+
           <!-- Пауза (GBA 9-slice RPG окно) -->
           <div id="pause-overlay" class="pause-overlay hidden">
             <div class="pause-box gba-win">
@@ -391,21 +405,54 @@
             </div>
           </div>
 
-          <!-- Оверлей мини-игры шара «?» -->
+          <!-- Оверлей мини-игры шара «?» (Windows XP Luna) -->
           <div id="minigame-overlay" class="mg-overlay hidden" role="dialog" aria-label="Мини-игра шара вопрос">
-            <div class="mg-card">
-              <div class="mg-header">
+            <div class="mg-card xp-window">
+              <div class="mg-header xp-titlebar">
                 <div class="mg-title-wrap">
                   <span class="mg-orb-icon">?</span>
-                  <div>
-                    <h2 id="mg-title">ИСПЫТАНИЕ</h2>
-                    <div id="mg-subtitle" class="mg-subtitle">Выиграй, чтобы сбить бдительность Змеи</div>
+                  <h2 id="mg-title">ИСПЫТАНИЕ</h2>
+                </div>
+                <div class="mg-xp-right">
+                  <div id="mg-timer" class="mg-timer">15с</div>
+                  <div class="mg-xp-controls">
+                    <button type="button" class="xp-win-btn xp-min" data-xp-troll="1" title="Свернуть">_</button>
+                    <button type="button" class="xp-win-btn xp-max" data-xp-troll="1" title="Развернуть">□</button>
+                    <button type="button" class="xp-win-btn xp-close" data-xp-troll="1" title="Закрыть">×</button>
                   </div>
                 </div>
-                <div id="mg-timer" class="mg-timer">15с</div>
+              </div>
+              <div class="mg-toolbar">
+                <div id="mg-subtitle" class="mg-subtitle">Выиграй, чтобы сбить бдительность Змеи</div>
               </div>
               <div id="mg-body" class="mg-body"></div>
               <div id="mg-status" class="mg-status hidden"></div>
+            </div>
+          </div>
+
+          <!-- Троллинг-окно Windows XP "YOU ARE AN IDIOT" (закрывается через 10 с) -->
+          <div id="idiot-overlay" class="idiot-overlay hidden" role="alertdialog" aria-label="You are an idiot">
+            <div id="idiot-window" class="xp-window idiot-win">
+              <div class="mg-header xp-titlebar">
+                <div class="mg-title-wrap">
+                  <span class="mg-orb-icon">!</span>
+                  <h2>youareanidiot.exe</h2>
+                </div>
+                <div class="mg-xp-controls">
+                  <button type="button" id="idiot-x-btn" class="xp-win-btn xp-close" title="Закрыть">×</button>
+                </div>
+              </div>
+              <div class="idiot-stage">
+                <div class="idiot-text">you are an idiot</div>
+                <div class="idiot-faces" aria-hidden="true">
+                  <span class="idiot-face">☺</span>
+                  <span class="idiot-face">☺</span>
+                  <span class="idiot-face">☺</span>
+                </div>
+              </div>
+              <div class="idiot-footer">
+                <button type="button" id="idiot-close-btn" class="mg-btn primary" disabled>Закрыть (10с)</button>
+              </div>
             </div>
           </div>
 

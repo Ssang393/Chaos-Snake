@@ -1622,7 +1622,10 @@
           const hx = S.snake[0] ? (S.snake[0].x + 0.5) * S.cellSize : CANVAS_W / 2;
           const hy = S.snake[0] ? (S.snake[0].y + 0.5) * S.cellSize : CANVAS_H / 2;
           Fn.tryDropIngredient('ash', hx, hy, 0.22);
-          if (Fn.unlockAchievement) Fn.unlockAchievement('green_event');
+          if (Fn.unlockAchievement) {
+            Fn.unlockAchievement('green_event');
+            if (S.greenEvent.hard3x) Fn.unlockAchievement('whatsapp');
+          }
           if (Fn.grantEddi) Fn.grantEddi(450);
           S.greenEvent = null;
           eventTimerBadge.classList.add('hidden');
@@ -1754,10 +1757,11 @@
       sy = margin + Math.random() * (CANVAS_H - margin * 2);
     }
 
-    const tx = aimAtPlayer
+    const canLock = aimAtPlayer && !(Fn.isInvisActive && Fn.isInvisActive(getGameNow()));
+    const tx = canLock
       ? hx + S.dir.x * S.cellSize * 1.4 + (Math.random() - 0.5) * 24
       : 70 + Math.random() * (CANVAS_W - 140);
-    const ty = aimAtPlayer
+    const ty = canLock
       ? hy + S.dir.y * S.cellSize * 1.4 + (Math.random() - 0.5) * 24
       : 70 + Math.random() * (CANVAS_H - 140);
 

@@ -261,6 +261,7 @@
     mgStatusEl.className = `mg-status ${outcome}`;
 
     if (outcome === 'win') {
+      S.gambleLossStreak = 0;
       window.SnakeAudio.playMinigameWin();
       const maxH = U.getMaxHearts();
       if (opts.fullHeal) {
@@ -277,6 +278,10 @@
       const hy = S.snake[0] ? (S.snake[0].y + 0.5) * S.cellSize : 270;
       Fn.tryDropIngredient('random_chip', hx, hy, 0.35);
     } else if (outcome === 'fail') {
+      S.gambleLossStreak = (S.gambleLossStreak || 0) + 1;
+      if (S.gambleLossStreak >= 5 && Fn.unlockAchievement) {
+        Fn.unlockAchievement('casino_mouth');
+      }
       window.SnakeAudio.playMinigameFail();
       if (opts.damage) {
         Fn.damagePlayer(getWorldNow(), opts.damage);
@@ -1186,6 +1191,74 @@
       }
     }
   }
+
+  // ===== ТРОЛЛИНГ-ОКНО WINDOWS XP: "YOU ARE AN IDIOT" (10 с ожидания) =====
+  let idiotTimer = null;
+  let idiotUnlockAt = 0;
+
+  function openIdiotPopup() {
+    const overlay = document.getElementById('idiot-overlay');
+    const closeBtn = document.getElementById('idiot-close-btn');
+    const winEl = document.getElementById('idiot-window');
+    if (!overlay || !closeBtn) return;
+
+    idiotUnlockAt = Date.now() + 10000;
+    closeBtn.disabled = true;
+    closeBtn.textContent = 'Закрыть (10с)';
+    overlay.classList.remove('hidden');
+    if (window.SnakeAudio.playIdiotLaugh) window.SnakeAudio.playIdiotLaugh();
+
+    if (idiotTimer) clearInterval(idiotTimer);
+    idiotTimer = setInterval(() => {
+      const rem = Math.ceil((idiotUnlockAt - Date.now()) / 1000);
+      if (rem <= 0) {
+        clearInterval(idiotTimer);
+        idiotTimer = null;
+        closeBtn.disabled = false;
+        closeBtn.textContent = 'Закрыть';
+      } else {
+        closeBtn.textContent = `Закрыть (${rem}с)`;
+      }
+    }, 200);
+
+    if (winEl) {
+      winEl.classList.remove('shake');
+      void winEl.offsetWidth;
+      winEl.classList.add('shake');
+    }
+  }
+
+  function tryCloseIdiotPopup() {
+    const overlay = document.getElementById('idiot-overlay');
+    const winEl = document.getElementById('idiot-window');
+    if (!overlay || overlay.classList.contains('hidden')) return;
+    if (Date.now() < idiotUnlockAt) {
+      if (window.SnakeAudio.playMinigameFail) window.SnakeAudio.playMinigameFail();
+      if (winEl) {
+        winEl.classList.remove('shake');
+        void winEl.offsetWidth;
+        winEl.classList.add('shake');
+      }
+      return;
+    }
+    if (idiotTimer) {
+      clearInterval(idiotTimer);
+      idiotTimer = null;
+    }
+    overlay.classList.add('hidden');
+    if (window.SnakeAudio.playMinigameClick) window.SnakeAudio.playMinigameClick();
+    if (Fn.unlockAchievement) Fn.unlockAchievement('loh_ne_mamont');
+  }
+
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-xp-troll="1"]')) {
+      openIdiotPopup();
+      return;
+    }
+    if (e.target.closest('#idiot-close-btn') || e.target.closest('#idiot-x-btn')) {
+      tryCloseIdiotPopup();
+    }
+  });
 
   Object.assign(Fn, { buildChessPieceSvg, chessInBounds, getChessPseudoMoves, isChessKingInCheck, applyChessMove, getChessLegalMoves, isChessCheckmate, closeBossMinigame, resolveBossMinigame, buildMiniChess, buildMiniD20, buildMiniTTT, buildMiniTiming, buildMiniBlackjack, buildMiniCups, buildMiniBomb, buildMiniDilemma, startBossMinigame, updateBossMinigame });
 })(window.SnakeApp);

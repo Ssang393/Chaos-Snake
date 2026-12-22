@@ -635,10 +635,17 @@
 
   function spawnStage2BlasterAt(sx, sy, tx, ty, chargeMs, now) {
     if (!S.redGauntlet2) return;
+    let aimX = tx;
+    let aimY = ty;
+    if (Fn.isInvisActive && Fn.isInvisActive(getGameNow())) {
+      const xMin = 38 * S.cellSize;
+      aimX = xMin + 40 + Math.random() * (CANVAS_W - 80);
+      aimY = 40 + Math.random() * (CANVAS_H - 80);
+    }
     S.redGauntlet2.blasters.push({
       x: sx,
       y: sy,
-      angle: Math.atan2(ty - sy, tx - sx),
+      angle: Math.atan2(aimY - sy, aimX - sx),
       spawnedAt: now,
       chargeDuration: chargeMs,
       beamDuration: 340,

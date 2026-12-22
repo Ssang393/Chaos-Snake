@@ -561,21 +561,33 @@ window.SnakeAudio = (() => {
     },
     // Фаза 2 и мини-игры шара «?»
     playMysteryOrbOpen() {
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
-        playTone(f, 0.11, 'triangle', 0.08, f * 1.08, i * 0.045);
-      });
+      // Windows XP Balloon / Exclamation Pop
+      playTone(698.46, 0.08, 'sine', 0.1, 880, 0);
+      playTone(1046.5, 0.18, 'triangle', 0.09, 1046.5, 0.06);
     },
     playMinigameClick() {
-      playTone(640, 0.045, 'triangle', 0.055, 820, 0);
+      // Классический короткий клик навигации Windows XP
+      playNoise(0.022, 0.09, 2600, 0);
+      playTone(980, 0.025, 'triangle', 0.05, 520, 0);
     },
     playMinigameWin() {
-      [587.33, 739.99, 880, 1174.66].forEach((f, i) => {
-        playTone(f, 0.14, 'triangle', 0.09, f * 1.04, i * 0.055);
-      });
+      // Культовый Windows XP Tada / успешный аккорд
+      playTone(523.25, 0.12, 'triangle', 0.1, 523.25, 0);
+      playTone(659.25, 0.12, 'triangle', 0.1, 659.25, 0.05);
+      playTone(783.99, 0.14, 'triangle', 0.11, 783.99, 0.1);
+      playTone(1046.5, 0.34, 'sine', 0.13, 1046.5, 0.15);
     },
     playMinigameFail() {
-      playTone(210, 0.18, 'sawtooth', 0.1, 105, 0);
-      playTone(155, 0.24, 'square', 0.08, 70, 0.07);
+      // Культовый Windows XP Critical Stop ("БОНК!")
+      playTone(196, 0.16, 'sawtooth', 0.12, 165, 0);
+      playTone(146.83, 0.22, 'triangle', 0.14, 110, 0);
+      playNoise(0.09, 0.1, 900, 0);
+    },
+    playIdiotLaugh() {
+      // Мотив "You are an idiot!" (Ha-ha-ha-ha!)
+      [523.25, 659.25, 587.33, 523.25, 440, 523.25].forEach((f, i) => {
+        playTone(f, 0.14, 'square', 0.08, f * 0.98, i * 0.14);
+      });
     },
     playDiceTick() {
       playTone(760 + Math.random() * 240, 0.03, 'square', 0.04);

@@ -85,6 +85,16 @@
       const achs = Array.isArray(p.achievements) ? p.achievements.filter((id) => ACHIEVEMENTS.some((a) => a.id === id)) : [];
       const seenSet = new Set(Array.isArray(p.seenEvents) ? p.seenEvents.filter((id) => typeof id === 'string') : []);
       const clearSet = new Set(Array.isArray(p.clearedStages) ? p.clearedStages.filter((id) => typeof id === 'string') : []);
+      // Ретроактивно выдаём заслуженные скины, если они не были сохранены раньше
+      const addSkin = (sid) => {
+        if (SNAKE_SKINS.some((s) => s.id === sid) && !skins.includes(sid)) skins.push(sid);
+      };
+      if (clearSet.has('eye') || clearSet.has('twins')) addSkin('emerald_venom');
+      if (clearSet.has('s2_p4')) addSkin('knight');
+      if ((Number(p.wins) || 0) > 0) addSkin('crimson_boss');
+      try {
+        if (Number(localStorage.getItem(C.STORAGE_BEST_KEY) || 0) >= 25) addSkin('cyber');
+      } catch {}
       const wins = Math.max(0, Math.floor(Number(p.wins) || 0));
 
       // Мягкая миграция старых сохранений: если ачивки/победы уже есть — сохраняем доступ
@@ -164,6 +174,8 @@
       newlyCleared = true;
     }
     if (changed) saveProfile();
+    if (id === 'eye' || id === 'twins') unlockSkin('emerald_venom');
+    if (id === 's2_p4') unlockSkin('knight');
     if (newlyCleared && toastLabel) {
       Fn.showEventToast('🔓 ПРАКТИКА ОТКРЫТА', `Теперь доступен режим: ${toastLabel}`, '#eab308');
     }
@@ -183,6 +195,86 @@
     return SNAKE_SKINS.find((s) => s.id === id) || SNAKE_SKINS[0];
   }
 
+  const unlockBannerQueue = [];
+  let unlockBannerTimer = null;
+  let unlockBannerActive = false;
+
+  function processUnlockBannerQueue() {
+    const el = document.getElementById('unlock-banner');
+    if (!el || unlockBannerActive || unlockBannerQueue.length === 0) return;
+    const item = unlockBannerQueue.shift();
+    unlockBannerActive = true;
+
+    const iconEl = document.getElementById('unlock-banner-icon');
+    const kickerEl = document.getElementById('unlock-banner-kicker');
+    const rarityEl = document.getElementById('unlock-banner-rarity');
+    const titleEl = document.getElementById('unlock-banner-title');
+    const descEl = document.getElementById('unlock-banner-desc');
+
+    el.style.setProperty('--unlock-accent', item.accent || '#facc15');
+    if (kickerEl) kickerEl.textContent = item.kicker || 'НАГРАДА';
+    if (rarityEl) {
+      rarityEl.textContent = item.rarityLabel || '';
+      rarityEl.style.display = item.rarityLabel ? '' : 'none';
+    }
+    if (titleEl) titleEl.textContent = item.title || '';
+    if (descEl) descEl.textContent = item.desc || '';
+    if (iconEl) {
+      if (item.skin) {
+        iconEl.textContent = '🐍';
+        iconEl.style.background = `linear-gradient(135deg, ${item.skin.body}, ${item.skin.head})`;
+        iconEl.style.borderColor = item.skin.outline || item.accent || '#facc15';
+      } else {
+        iconEl.textContent = item.icon || '🏆';
+        iconEl.style.background = 'rgba(255, 255, 255, 0.08)';
+        iconEl.style.borderColor = item.accent || '#facc15';
+      }
+    }
+
+    el.classList.remove('hidden', 'is-leaving');
+    // Перезапускаем анимацию блика
+    const shine = el.querySelector('.unlock-banner-shine');
+    if (shine) {
+      shine.style.animation = 'none';
+      void shine.offsetWidth;
+      shine.style.animation = '';
+    }
+
+    if (unlockBannerTimer) clearTimeout(unlockBannerTimer);
+    unlockBannerTimer = setTimeout(() => {
+      el.classList.add('is-leaving');
+      setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('is-leaving');
+        unlockBannerActive = false;
+        processUnlockBannerQueue();
+      }, 340);
+    }, 3400);
+  }
+
+  function showUnlockBanner(opts) {
+    unlockBannerQueue.push(opts);
+    processUnlockBannerQueue();
+  }
+
+  function unlockSkin(id) {
+    if (S.isPractice || !S.profile) return false;
+    const sk = SNAKE_SKINS.find((s) => s.id === id);
+    if (!sk || S.profile.unlockedSkins.includes(id)) return false;
+    S.profile.unlockedSkins.push(id);
+    saveProfile();
+    if (window.SnakeAudio.playAchievement) window.SnakeAudio.playAchievement();
+    showUnlockBanner({
+      kicker: 'НОВЫЙ ОБЛИК ЗМЕЙКИ',
+      rarityLabel: 'СКИН',
+      title: sk.name,
+      desc: `${sk.desc || 'Доступен в профиле'} · Выбрать в Профиле`,
+      accent: sk.head || '#4ade80',
+      skin: sk,
+    });
+    return true;
+  }
+
   function unlockAchievement(id) {
     if (S.isPractice || !S.profile) return false;
     const ach = ACHIEVEMENTS.find((a) => a.id === id);
@@ -193,7 +285,14 @@
     syncHandheldChrome();
     if (window.SnakeAudio.playAchievement) window.SnakeAudio.playAchievement();
     const rar = ACHIEVEMENT_RARITIES[ach.rarity] || ACHIEVEMENT_RARITIES.common;
-    Fn.showEventToast(`🏆 ${ach.title}`, `${rar.label} · ${ach.desc}`, rar.color);
+    showUnlockBanner({
+      kicker: 'ДОСТИЖЕНИЕ ОТКРЫТО',
+      rarityLabel: rar.label,
+      title: ach.title,
+      desc: ach.desc,
+      accent: rar.color,
+      icon: '🏆',
+    });
     return true;
   }
 
@@ -561,7 +660,7 @@
         <div class="ach-progress-bar">Открыто: <b>${doneCount} / ${ACHIEVEMENTS.length}</b></div>
         <div class="ach-section-title">Обычные достижения</div>
         <div class="ach-section-grid">${plain.map(renderAchCard).join('')}</div>
-        <div class="ach-section-title reward">С будущей наградой</div>
+        <div class="ach-section-title reward">С наградой</div>
         <div class="ach-section-grid">${reward.map(renderAchCard).join('')}</div>
       `;
     }
@@ -786,6 +885,7 @@
     markEventSeen,
     recordStageClear,
     getEquippedSkin,
+    unlockSkin,
     unlockAchievement,
     getCurrentDamageSource,
     syncHandheldChrome,

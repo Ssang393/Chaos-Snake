@@ -140,9 +140,12 @@
     S.artRun = {
       // Сандевистан и эскалирующий киберпсихоз
       sandyUntil: 0,
+      sandyIntroUntil: 0,
       sandyFlashAt: 0,
       lastSandyGhostAt: 0,
+      lastSandyWorldGhostAt: 0,
       sandyGhosts: [], // { pts, dirX, dirY, until }
+      sandyWorldGhosts: [], // { kind, ... , until }
       psychLevel: 0,
       psychRecoverAt: 0,
       nextPsychGlitchAt: 0,
@@ -180,15 +183,19 @@
       dashStressDecayAt: 0,
       dashBurstUntil: 0,
       laserUntil: 0,
+      laserCdUntil: 0,
       laserAngle: 0,
       laserHitPt: null,
       laserClashPt: null,
       laserTarget: null,
       invisUntil: 0,
+      invisCdUntil: 0,
       sonicWave: null, // { x, y, angle, startAt, until }
+      sonicCdUntil: 0,
       sonicUsesRecent: [],
       tinnitusUntil: 0,
       empRing: null, // { x, y, startAt, until }
+      empCdUntil: 0,
       empSelfMuteUntil: 0,
       vInjectAt: 0,
       vOverdoseAt: 0,
@@ -216,8 +223,12 @@
     return hasArtifactEquipped('sapper_shovel');
   }
 
+  function isSandevistanIntroActive(now = getGameNow()) {
+    return Boolean(S.artRun && now < (S.artRun.sandyIntroUntil || 0));
+  }
+
   function isSandevistanActive(now = getGameNow()) {
-    return Boolean(S.artRun && now < S.artRun.sandyUntil);
+    return Boolean(S.artRun && now < S.artRun.sandyUntil && !isSandevistanIntroActive(now));
   }
 
   function isTheWorldActive(now = getGameNow()) {
@@ -502,6 +513,9 @@
     } else {
       Fn.showEventToast('⚡ PARRY!', 'Идеальное парирование!', '#38bdf8');
     }
+    if (S.minosEvent && Fn.unlockAchievement) {
+      Fn.unlockAchievement('i_stink');
+    }
     return true;
   }
 
@@ -526,9 +540,16 @@
     }
 
     if (id === 'sandevistan') {
-      S.artRun.sandyUntil = gNow + 5000;
-      S.artRun.sandyFlashAt = gNow;
+      const introMs = 460;
+      S.artRun.sandyIntroUntil = gNow + introMs;
+      S.artRun.sandyUntil = gNow + introMs + 5000;
+      S.artRun.sandyFlashAt = gNow + introMs;
       S.artRun.lastSandyGhostAt = 0;
+      if (S.snakeBoss && S.snakeBoss.subState === 'phase2') {
+        S.snakeBoss.bossSandyUntil = gNow + introMs + 5000;
+        if (Fn.unlockAchievement) Fn.unlockAchievement('base_implant');
+        Fn.showEventToast('⚡ У ТЕБЯ ТОЖЕ САНДЕВИСТАН?!', 'Красная змея ускорилась вслед за тобой!', '#ef4444');
+      }
       window.SnakeAudio.playSandevistan(true);
       Fn.spawnRing(hx, hy, '#22ff66', 110);
       Fn.spawnRing(hx, hy, '#00d9f5', 82);
@@ -543,6 +564,7 @@
       }
       S.artRun.psychLevel++;
       const lvl = S.artRun.psychLevel;
+      if (lvl >= 5 && Fn.unlockAchievement) Fn.unlockAchievement('nowhere_to_run');
       if (lvl === 1) {
         S.artRun.psychRecoverAt = gNow + 14000;
         S.artRun.nextPsychSoundAt = gNow + 2200;
@@ -731,7 +753,12 @@
       S.artRun.theWorldUntil = gNow + 5000;
       S.artRun.theWorldWaveAt = gNow;
       window.SnakeAudio.playZaWarudo();
-      Fn.showEventToast('⏱ THE WORLD!', 'Время остановилось на 5 секунд!', '#c084fc');
+      if (S.snakeBoss && S.snakeBoss.subState === 'phase2') {
+        if (Fn.unlockAchievement) Fn.unlockAchievement('same_type_stand');
+        Fn.showEventToast('⏱ СТЕНДЫ ОДНОГО ТИПА!', 'Красная змея тоже двигается в стоп-времени!', '#fde047');
+      } else {
+        Fn.showEventToast('⏱ THE WORLD!', 'Время остановилось на 5 секунд!', '#c084fc');
+      }
       return true;
     }
     if (S.artRun.stand === 'king_crimson') {
@@ -756,26 +783,43 @@
       return true;
     }
     if (sp === 'laser_eyes') {
+      if (S.artRun.laserCdUntil && gNow < S.artRun.laserCdUntil) {
+        Fn.showEventToast('👁 Лазеры остывают', `Готово через ${Math.ceil((S.artRun.laserCdUntil - gNow) / 1000)}с`, '#ef4444');
+        return false;
+      }
       S.artRun.laserUntil = gNow + 1400;
+      S.artRun.laserCdUntil = gNow + 4500;
       S.artRun.laserAngle = Math.atan2(S.dir.y, S.dir.x);
       window.SnakeAudio.playLaserEyes();
       Fn.showEventToast('👁 ЛАЗЕРЫ ИЗ ГЛАЗ!', 'Прожигают всё на пути!', '#ef4444');
+      renderArtifactsHud();
       return true;
     }
     if (sp === 'invis') {
+      if (S.artRun.invisCdUntil && gNow < S.artRun.invisCdUntil) {
+        Fn.showEventToast('👻 Невидимость на КД', `Готово через ${Math.ceil((S.artRun.invisCdUntil - gNow) / 1000)}с`, '#94a3b8');
+        return false;
+      }
       S.artRun.invisUntil = gNow + 4500;
+      S.artRun.invisCdUntil = gNow + 10000;
       Fn.spawnRing(hx, hy, '#bae6fd', 56);
-      Fn.showEventToast('👻 НЕВИДИМОСТЬ', 'Уклонение от снарядов и рывков (4.5 с)!', '#94a3b8');
+      Fn.showEventToast('👻 НЕВИДИМОСТЬ', 'Уклонение и срыв прицела (4.5 с)!', '#94a3b8');
+      renderArtifactsHud();
       return true;
     }
     if (sp === 'sonic') {
+      if (S.artRun.sonicCdUntil && gNow < S.artRun.sonicCdUntil) {
+        Fn.showEventToast('🔊 Волна на КД', `Готово через ${Math.ceil((S.artRun.sonicCdUntil - gNow) / 1000)}с`, '#e2e8f0');
+        return false;
+      }
       const sAng = Math.atan2(S.dir.y, S.dir.x);
       S.artRun.sonicWave = { x: hx, y: hy, angle: sAng, startAt: gNow, until: gNow + 440 };
+      S.artRun.sonicCdUntil = gNow + 1600;
       S.shakeIntensity = Math.max(S.shakeIntensity, 14);
       window.SnakeAudio.playSonicScream();
       if (!Array.isArray(S.artRun.sonicUsesRecent)) S.artRun.sonicUsesRecent = [];
       S.artRun.sonicUsesRecent.push(gNow);
-      S.artRun.sonicUsesRecent = S.artRun.sonicUsesRecent.filter((t) => gNow - t < 5000);
+      S.artRun.sonicUsesRecent = S.artRun.sonicUsesRecent.filter((t) => gNow - t < 7000);
       if (S.artRun.sonicUsesRecent.length >= 3) {
         S.artRun.tinnitusUntil = gNow + 3200;
         Fn.showEventToast('🔔 ЗВОН В УШАХ!', 'Слишком частый крик!', '#f59e0b');
@@ -839,30 +883,71 @@
       if (S.artRun.sonicUsesRecent.length < 3) {
         Fn.showEventToast('🔊 УДАРНАЯ ВОЛНА!', 'Снаряды отброшены, рывки сбиты!', '#e2e8f0');
       }
+      renderArtifactsHud();
       return true;
     }
     if (sp === 'emp') {
-      S.artRun.empRing = { x: hx, y: hy, startAt: gNow, until: gNow + 480 };
-      S.artRun.empSelfMuteUntil = gNow + 2200;
-      const empR = 230;
-      // Срывает технику, энергетические атаки и на 1.5 с «глючит» Красную змею
+      if (S.artRun.empCdUntil && gNow < S.artRun.empCdUntil) {
+        Fn.showEventToast('⚡ ЭМИ перезарядка', `Готово через ${Math.ceil((S.artRun.empCdUntil - gNow) / 1000)}с`, '#38bdf8');
+        return false;
+      }
+      S.artRun.empRing = { x: hx, y: hy, startAt: gNow, until: gNow + 520 };
+      S.artRun.empSelfMuteUntil = gNow + 1000;
+      S.artRun.empCdUntil = gNow + 4000;
+      const empR = 280;
+      S.shakeIntensity = Math.max(S.shakeIntensity, 10);
+
+      // 1. Красная змея: глючит 2.5 с и сбивает текущую атаку
       if (S.snakeBoss) {
-        S.snakeBoss.empGlitchUntil = gNow + 1500;
+        S.snakeBoss.empGlitchUntil = gNow + 2500;
+        S.snakeBoss.activeAttack = null;
       }
-      if (S.minesweeper && S.minesweeper.bombs) S.minesweeper.bombs.clear();
-      if (S.redGauntlet3 && S.redGauntlet3.activeReactor) S.redGauntlet3.activeReactor = null;
-      if (S.redGauntlet3 && S.redGauntlet3.spinner && !S.redGauntlet3.spinner.destroyed) {
-        S.redGauntlet3.spinner.destroyed = true;
-        Fn.spawnParticles(S.redGauntlet3.spinner.x, S.redGauntlet3.spinner.y, '#38bdf8', 18, 190, 3.5);
+      // 2. Сапёр: обезвреживает бомбы и даёт +2.5 с к таймеру
+      if (S.minesweeper) {
+        if (S.minesweeper.bombs) S.minesweeper.bombs.clear();
+        if (typeof S.minesweeper.startTime === 'number') S.minesweeper.startTime += 2500;
       }
+      // 3. Красная арена 1–4: реакторы, крутилки, молнии, орбиталки, бластеры, рикошеты, разрезы
+      if (S.redGauntlet) {
+        S.redGauntlet.lightnings = [];
+        S.redGauntlet.orbitals = [];
+      }
+      if (S.redGauntlet2) {
+        if (Array.isArray(S.redGauntlet2.blasters)) {
+          S.redGauntlet2.blasters = S.redGauntlet2.blasters.filter((b) => b.fired);
+        }
+        if (Array.isArray(S.redGauntlet2.ricochets)) {
+          S.redGauntlet2.ricochets = S.redGauntlet2.ricochets.filter((r) => Math.hypot(r.x - hx, r.y - hy) > empR);
+        }
+      }
+      if (S.redGauntlet3) {
+        S.redGauntlet3.activeReactor = null;
+        S.redGauntlet3.lightnings = [];
+        if (S.redGauntlet3.spinner && !S.redGauntlet3.spinner.destroyed) {
+          S.redGauntlet3.spinner.destroyed = true;
+          Fn.spawnParticles(S.redGauntlet3.spinner.x, S.redGauntlet3.spinner.y, '#38bdf8', 18, 190, 3.5);
+        }
+      }
+      if (S.redGauntlet4) {
+        if (Array.isArray(S.redGauntlet4.slashes)) {
+          S.redGauntlet4.slashes = S.redGauntlet4.slashes.filter((sl) => sl.slashed);
+        }
+        if (Array.isArray(S.redGauntlet4.stars)) {
+          S.redGauntlet4.stars = S.redGauntlet4.stars.filter((s) => Math.hypot(s.x - hx, s.y - hy) > empR);
+        }
+        if (Array.isArray(S.redGauntlet4.shards)) {
+          S.redGauntlet4.shards = S.redGauntlet4.shards.filter((s) => Math.hypot(s.x - hx, s.y - hy) > empR);
+        }
+      }
+      // 4. Бедствие, Зелёный катаклизм, Санс, Близнецы, Тетрис, Пеинт, Тайм-стоп
+      if (S.disaster && Array.isArray(S.disaster.lasers)) S.disaster.lasers = [];
+      if (S.greenEvent && Array.isArray(S.greenEvent.stormStrikes)) S.greenEvent.stormStrikes = [];
       if (S.sansEvent && Array.isArray(S.sansEvent.blasters)) {
         S.sansEvent.blasters = S.sansEvent.blasters.filter((b) => b.fired);
       }
-      if (S.redGauntlet2 && Array.isArray(S.redGauntlet2.blasters)) {
-        S.redGauntlet2.blasters = S.redGauntlet2.blasters.filter((b) => b.fired);
-      }
-      if (S.disaster && Array.isArray(S.disaster.lasers)) {
-        S.disaster.lasers = [];
+      if (S.twinsEvent) {
+        S.twinsEvent.bolts = [];
+        if (S.twinsEvent.ret) S.twinsEvent.ret.hitThisDash = true;
       }
       if (S.tetrisEvent && S.tetrisEvent.settled) {
         S.tetrisEvent.settled.forEach((key) => {
@@ -872,11 +957,21 @@
           }
         });
       }
+      if (S.paintEvent && S.paintEvent.wallCells) {
+        S.paintEvent.wallCells.forEach((key) => {
+          const [px, py] = key.split(',').map(Number);
+          if (Math.hypot((px + 0.5) * S.cellSize - hx, (py + 0.5) * S.cellSize - hy) <= empR) {
+            S.paintEvent.wallCells.delete(key);
+          }
+        });
+      }
       if (S.timeStop && Array.isArray(S.timeStop.knives)) {
         S.timeStop.knives = S.timeStop.knives.filter((k) => Math.hypot(k.x - hx, k.y - hy) > empR);
       }
+
       window.SnakeAudio.playEmpBlast();
-      Fn.showEventToast('⚡ ЭМИ-ИМПУЛЬС!', 'Техника сорвана, босс глючит 1.5 с!', '#38bdf8');
+      Fn.showEventToast('⚡ ЭМИ-ПЕРЕГРУЗКА!', 'Атаки, молнии, лазеры и босс (2.5 с) сорваны!', '#38bdf8');
+      renderArtifactsHud();
       return true;
     }
     if (sp === 'dashes') {
@@ -917,6 +1012,9 @@
     }
     S.artRun.sandyWasActive = isSandy;
     S.artRun.sandyGhosts = S.artRun.sandyGhosts.filter((g) => g.until > gNow);
+    if (Array.isArray(S.artRun.sandyWorldGhosts)) {
+      S.artRun.sandyWorldGhosts = S.artRun.sandyWorldGhosts.filter((g) => g.until > gNow);
+    }
 
     // 1b. Лазерные глаза Хоумлендера — плавно поворачиваются по курсу; жгут всё разрушаемое на пути;
     // крутилки/бластеры/метеоры неуязвимы; Красная змея отвечает лазером только при попадании по ней!
@@ -926,7 +1024,7 @@
       const targetAng = Math.atan2(S.dir.y, S.dir.x);
       const curAng = typeof S.artRun.laserAngle === 'number' ? S.artRun.laserAngle : targetAng;
       const diff = Math.atan2(Math.sin(targetAng - curAng), Math.cos(targetAng - curAng));
-      const rotSpeed = 3.4; // рад/с (~195°/с): плавный поворот 90° -> 45° -> 0°
+      const rotSpeed = 9.5; // рад/с (~544°/с): быстрый и плавный поворот без отставания!
       S.artRun.laserAngle = curAng + Math.sign(diff) * Math.min(Math.abs(diff), rotSpeed * dt);
 
       const beamLen = 560;
@@ -1354,6 +1452,12 @@
     if (S.artRun.dashStress > 0 && gNow >= S.artRun.dashStressDecayAt) {
       S.artRun.dashStress = Math.max(0, S.artRun.dashStress - dt * 28);
     }
+
+    // 10. Периодическое обновление таймеров КД/активности на кнопках HUD
+    if (gNow - (S.artRun._lastHudSyncAt || 0) >= 250) {
+      S.artRun._lastHudSyncAt = gNow;
+      renderArtifactsHud();
+    }
   }
 
   // ===== ОТРИСОВКА VFX АРТЕФАКТОВ (максимально близко к оригиналам) =====
@@ -1424,6 +1528,97 @@
       ctx.fillStyle = 'rgba(3, 34, 24, 0.38)';
       ctx.fillRect(lx, ly, CANVAS_W, CANVAS_H);
       ctx.restore();
+
+      // Запись медленных прозрачных послеобразов боссов и движущихся объектов
+      if (S.state === 'playing' && !S.isPaused && gNow - (S.artRun.lastSandyWorldGhostAt || 0) >= 65) {
+        S.artRun.lastSandyWorldGhostAt = gNow;
+        if (!Array.isArray(S.artRun.sandyWorldGhosts)) S.artRun.sandyWorldGhosts = [];
+        const wg = S.artRun.sandyWorldGhosts;
+        const lifeUntil = gNow + 780;
+        const pushCircle = (x, y, r, color) => {
+          if (typeof x === 'number' && typeof y === 'number') wg.push({ kind: 'circle', x, y, r, color, until: lifeUntil });
+        };
+
+        if (S.snakeBoss && Array.isArray(S.snakeBoss.segments) && S.snakeBoss.segments.length > 0) {
+          wg.push({
+            kind: 'boss_snake',
+            pts: S.snakeBoss.segments.map((s) => ({ x: (s.x + 0.5) * cs, y: (s.y + 0.5) * cs })),
+            color: S.snakeBoss.form === 'crimson' ? '#fb7185' : '#ef4444',
+            until: lifeUntil,
+          });
+        }
+        if (S.eyeEvent) pushCircle(S.eyeEvent.x, S.eyeEvent.y, cs * 0.85, '#fb7185');
+        if (S.twinsEvent) {
+          if (S.twinsEvent.spaz) pushCircle(S.twinsEvent.spaz.x, S.twinsEvent.spaz.y, cs * 0.82, '#4ade80');
+          if (S.twinsEvent.ret) pushCircle(S.twinsEvent.ret.x, S.twinsEvent.ret.y, cs * 0.82, '#f87171');
+          if (Array.isArray(S.twinsEvent.fireballs)) S.twinsEvent.fireballs.forEach((f) => pushCircle(f.x, f.y, 7, '#4ade80'));
+          if (Array.isArray(S.twinsEvent.bolts)) S.twinsEvent.bolts.forEach((b) => pushCircle(b.x, b.y, 6, '#fb7185'));
+        }
+        if (S.minosEvent) {
+          pushCircle(S.minosEvent.x, S.minosEvent.y, cs * 0.78, '#38bdf8');
+          if (S.minosEvent.orb) pushCircle(S.minosEvent.orb.x, S.minosEvent.orb.y, 10, '#38bdf8');
+        }
+        if (S.redGauntlet2) {
+          if (Array.isArray(S.redGauntlet2.rollers)) {
+            S.redGauntlet2.rollers.forEach((r) => {
+              if (r.active) wg.push({ kind: 'rect', x: r.x, y: r.y, w: cs * 1.5, h: cs * 0.95, angle: r.angle || 0, color: '#facc15', until: lifeUntil });
+            });
+          }
+          if (Array.isArray(S.redGauntlet2.ricochets)) S.redGauntlet2.ricochets.forEach((r) => pushCircle(r.x, r.y, 8, '#c084fc'));
+        }
+        if (S.redGauntlet3 && Array.isArray(S.redGauntlet3.ricochets)) {
+          S.redGauntlet3.ricochets.forEach((r) => pushCircle(r.x, r.y, 8, '#f87171'));
+        }
+        if (S.redGauntlet4) {
+          if (S.redGauntlet4.knight) pushCircle(S.redGauntlet4.knight.x, S.redGauntlet4.knight.y, cs * 0.92, '#e2e8f0');
+          if (Array.isArray(S.redGauntlet4.stars)) S.redGauntlet4.stars.forEach((s) => pushCircle(s.x, s.y, 8, '#facc15'));
+          if (Array.isArray(S.redGauntlet4.shards)) S.redGauntlet4.shards.forEach((s) => pushCircle(s.x, s.y, 5, '#e2e8f0'));
+        }
+        if (S.timeStop && Array.isArray(S.timeStop.knives)) {
+          S.timeStop.knives.forEach((k) => { if (k.active) pushCircle(k.x, k.y, 5.5, '#f87171'); });
+        }
+        if (S.randomEffect && S.randomEffect.kind === 'pinball' && Array.isArray(S.randomEffect.balls)) {
+          S.randomEffect.balls.forEach((b) => pushCircle(b.x, b.y, 8, '#38bdf8'));
+        }
+        if (S.artRun.snail && S.artifacts.snailActive) {
+          pushCircle(S.artRun.snail.x, S.artRun.snail.y, 10, '#facc15');
+        }
+        if (wg.length > 90) S.artRun.sandyWorldGhosts = wg.slice(wg.length - 90);
+      }
+    }
+
+    // Отрисовка медленных прозрачных послеобразов боссов и объектов мира
+    if (Array.isArray(S.artRun.sandyWorldGhosts) && S.artRun.sandyWorldGhosts.length > 0) {
+      S.artRun.sandyWorldGhosts.forEach((g) => {
+        const life = clamp((g.until - gNow) / 780, 0, 1);
+        if (life <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = life * 0.28;
+        if (g.kind === 'boss_snake' && Array.isArray(g.pts) && g.pts.length > 0) {
+          ctx.strokeStyle = g.color;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = cs * 0.85;
+          ctx.beginPath();
+          g.pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+          ctx.stroke();
+          ctx.fillStyle = g.color;
+          ctx.beginPath();
+          ctx.arc(g.pts[0].x, g.pts[0].y, cs * 0.52, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (g.kind === 'rect') {
+          ctx.translate(g.x, g.y);
+          ctx.rotate(g.angle || 0);
+          ctx.fillStyle = g.color;
+          ctx.fillRect(-g.w / 2, -g.h / 2, g.w, g.h);
+        } else {
+          ctx.fillStyle = g.color;
+          ctx.beginPath();
+          ctx.arc(g.x, g.y, g.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
     }
 
     const ghosts = S.artRun.sandyGhosts;
@@ -1514,8 +1709,203 @@
     const hy = headPt ? headPt.y : head ? (head.y + 0.5) * S.cellSize : CANVAS_H / 2;
     const cs = S.cellSize;
 
-    // 1. Сандевистан (Cyberpunk: Edgerunners) — вспышка активации, хроматические края и скоростные линии
-    if (isSandevistanActive(gNow)) {
+    // 1. Сандевистан (Cyberpunk: Edgerunners) — интро активации позвоночника + вспышка + скоростные линии
+    if (isSandevistanIntroActive(gNow) && interpPts.length > 0) {
+      const lx = S.camX - CANVAS_W / 2;
+      const ly = S.camY - CANVAS_H / 2;
+      const t = clamp(1 - (S.artRun.sandyIntroUntil - gNow) / 460, 0, 1);
+      ctx.save();
+      if (t >= 0.86) {
+        // Культовый резкий blackout-кадр перед рывком
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.92)';
+        ctx.fillRect(lx, ly, CANVAS_W, CANVAS_H);
+      } else {
+        // Мир уходит в глубокую темноту, изолируя змейку
+        ctx.fillStyle = `rgba(2, 5, 10, ${clamp(0.45 + t * 0.55, 0, 0.9)})`;
+        ctx.fillRect(lx, ly, CANVAS_W, CANVAS_H);
+
+        const baseW = cs * (S.chaosMode ? 0.78 : 0.72);
+        const total = interpPts.length;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Багрово-красная X-Ray подсветка контура/нервов змейки (как в аниме)
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.72)';
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+        for (let i = total - 1; i > 0; i--) {
+          const p1 = interpPts[i];
+          const p2 = interpPts[i - 1];
+          if (Math.hypot(p1.x - p2.x, p1.y - p2.y) > cs * 2.5) continue;
+          const ratio = 1 - i / (total + 2);
+          ctx.lineWidth = baseW * (0.62 + 0.38 * ratio) + 4;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(interpPts[0].x, interpPts[0].y, baseW * 0.58 + 2, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Тёмный рентген-силуэт тела змейки
+        ctx.strokeStyle = 'rgba(8, 12, 22, 0.96)';
+        for (let i = total - 1; i > 0; i--) {
+          const p1 = interpPts[i];
+          const p2 = interpPts[i - 1];
+          if (Math.hypot(p1.x - p2.x, p1.y - p2.y) > cs * 2.5) continue;
+          const ratio = 1 - i / (total + 2);
+          ctx.lineWidth = baseW * (0.62 + 0.38 * ratio);
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(8, 12, 22, 0.96)';
+        ctx.beginPath();
+        ctx.arc(interpPts[0].x, interpPts[0].y, baseW * 0.55, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Позвоночник Сандевистана: анатомический X-Ray череп, изогнутые рёбра и кибер-позвонки от хвоста к голове!
+        const waveFront = (1 - clamp(t / 0.78, 0, 1)) * total;
+        ctx.strokeStyle = 'rgba(6, 182, 212, 0.45)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        interpPts.forEach((p, idx) => {
+          if (idx === 0) ctx.moveTo(p.x, p.y);
+          else {
+            const prev = interpPts[idx - 1];
+            if (Math.hypot(p.x - prev.x, p.y - prev.y) <= cs * 2.5) ctx.lineTo(p.x, p.y);
+            else ctx.moveTo(p.x, p.y);
+          }
+        });
+        ctx.stroke();
+
+        for (let i = total - 1; i >= 1; i--) {
+          const p = interpPts[i];
+          const pPrev = interpPts[i - 1];
+          if (Math.hypot(pPrev.x - p.x, pPrev.y - p.y) > cs * 2.5) continue;
+          const ang = Math.atan2(pPrev.y - p.y, pPrev.x - p.x);
+          const lit = i >= waveFront;
+          const ratio = 1 - i / (total + 2);
+          const segW = baseW * (0.62 + 0.38 * ratio);
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+
+          // Изогнутые анатомические пары рёбер (изгибаются назад вдоль тела)
+          const ribSpan = segW * 0.44;
+          ctx.strokeStyle = lit ? 'rgba(103, 232, 249, 0.92)' : 'rgba(239, 68, 68, 0.48)';
+          ctx.lineWidth = lit ? 2.1 : 1.4;
+          [-1, 1].forEach((side) => {
+            ctx.beginPath();
+            ctx.moveTo(2, 0);
+            ctx.quadraticCurveTo(-ribSpan * 0.25, side * ribSpan * 0.95, -ribSpan * 0.85, side * ribSpan * 0.72);
+            ctx.stroke();
+          });
+
+          // Угловатый металлический модуль-позвонок Сандевистана
+          const vw = cs * 0.22;
+          const vh = cs * 0.17;
+          ctx.fillStyle = lit ? '#0f172a' : '#1e293b';
+          ctx.strokeStyle = lit ? '#22d3ee' : '#475569';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(-vw, -vh * 0.65);
+          ctx.lineTo(0, -vh);
+          ctx.lineTo(vw, -vh * 0.65);
+          ctx.lineTo(vw, vh * 0.65);
+          ctx.lineTo(0, vh);
+          ctx.lineTo(-vw, vh * 0.65);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          if (lit) {
+            // Неоновое ядро импланта + горизонтальный anamorphic lens-flare
+            ctx.fillStyle = '#00f5a0';
+            ctx.fillRect(-vw * 0.48, -vh * 0.42, vw * 0.96, vh * 0.84);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(-vw * 0.24, -vh * 0.22, vw * 0.48, vh * 0.44);
+
+            ctx.rotate(-ang);
+            const flareW = cs * 0.95;
+            const grad = ctx.createLinearGradient(-flareW, 0, flareW, 0);
+            grad.addColorStop(0, 'rgba(0, 245, 160, 0)');
+            grad.addColorStop(0.5, 'rgba(34, 255, 102, 0.78)');
+            grad.addColorStop(1, 'rgba(0, 245, 160, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(-flareW, -1.5, flareW * 2, 3);
+          }
+          ctx.restore();
+        }
+
+        // X-Ray череп змейки с клыками и светящимися глазницами на голове
+        {
+          const hd = interpPts[0];
+          const hAng = Math.atan2(S.dir.y, S.dir.x);
+          const headLit = waveFront <= 1.5;
+          const sr = baseW * 0.52;
+          ctx.save();
+          ctx.translate(hd.x, hd.y);
+          ctx.rotate(hAng);
+
+          // Черепная коробка и челюсть
+          ctx.fillStyle = headLit ? '#e2e8f0' : '#475569';
+          ctx.strokeStyle = headLit ? '#22d3ee' : '#ef4444';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(sr * 1.05, -sr * 0.28);
+          ctx.lineTo(sr * 0.25, -sr * 0.72);
+          ctx.lineTo(-sr * 0.75, -sr * 0.56);
+          ctx.lineTo(-sr * 0.85, 0);
+          ctx.lineTo(-sr * 0.75, sr * 0.56);
+          ctx.lineTo(sr * 0.25, sr * 0.72);
+          ctx.lineTo(sr * 1.05, sr * 0.28);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Острые клыки спереди
+          ctx.fillStyle = '#ffffff';
+          [-1, 1].forEach((side) => {
+            ctx.beginPath();
+            ctx.moveTo(sr * 0.92, side * sr * 0.14);
+            ctx.lineTo(sr * 1.32, side * sr * 0.22);
+            ctx.lineTo(sr * 0.88, side * sr * 0.3);
+            ctx.closePath();
+            ctx.fill();
+          });
+
+          // Глазницы и кибер-оптика
+          [-1, 1].forEach((side) => {
+            ctx.fillStyle = '#020617';
+            ctx.beginPath();
+            ctx.ellipse(sr * 0.18, side * sr * 0.34, sr * 0.22, sr * 0.16, side * 0.25, 0, Math.PI * 2);
+            ctx.fill();
+            if (headLit) {
+              ctx.fillStyle = '#00f5a0';
+              ctx.beginPath();
+              ctx.arc(sr * 0.2, side * sr * 0.34, sr * 0.11, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          });
+
+          if (headLit) {
+            ctx.rotate(-hAng);
+            const flareW = cs * 1.5;
+            const grad = ctx.createLinearGradient(-flareW, 0, flareW, 0);
+            grad.addColorStop(0, 'rgba(0, 245, 160, 0)');
+            grad.addColorStop(0.5, 'rgba(34, 255, 102, 0.9)');
+            grad.addColorStop(1, 'rgba(0, 245, 160, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(-flareW, -2, flareW * 2, 4);
+          }
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    } else if (isSandevistanActive(gNow)) {
       const lx = S.camX - CANVAS_W / 2;
       const ly = S.camY - CANVAS_H / 2;
       ctx.save();
@@ -1711,9 +2101,9 @@
       ctx.restore();
     }
 
-    if (S.artRun.parryFlashAt && now - S.artRun.parryFlashAt < 420 && S.artRun.parryFlashPt) {
+    if (S.artRun.parryFlashAt && now >= S.artRun.parryFlashAt && now - S.artRun.parryFlashAt < 420 && S.artRun.parryFlashPt) {
       const pt = S.artRun.parryFlashPt;
-      const t = (now - S.artRun.parryFlashAt) / 420;
+      const t = clamp((now - S.artRun.parryFlashAt) / 420, 0, 1);
       const r = 24 + t * 105;
       ctx.save();
       ctx.translate(pt.x, pt.y);
@@ -1723,13 +2113,13 @@
       ctx.strokeStyle = '#fbbf24';
       ctx.lineWidth = Math.max(1.5, 6 * (1 - t));
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(1, r * 0.95), 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = Math.max(1, 3.5 * (1 - t));
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2);
+      ctx.arc(0, 0, Math.max(1, r * 0.68), 0, Math.PI * 2);
       ctx.stroke();
 
       // Резкие радиальные лучи удара ULTRAKILL
@@ -2872,9 +3262,40 @@
     if (S.artRun && (S.artRun.superpower || S.artRun.stand)) {
       const lbl = S.artRun.stand ? 'СТЕНД' : 'V-СИЛА';
       let pBadge = '';
-      if (S.artRun.stand === 'star_platinum') pBadge = `<span class="art-hud-badge">${S.artRun.starPlatCharges}</span>`;
-      else if (S.artRun.superpower === 'stone_skin') pBadge = `<span class="art-hud-badge">${S.artRun.stoneArmor}</span>`;
-      artifactHudBarEl.innerHTML += `<button type="button" class="art-hud-btn power-btn" data-art-power="1" title="${lbl}"><span>⚡</span><span class="art-power-label">${lbl}</span><span class="art-hud-key">G</span>${pBadge}</button>`;
+      let pCls = '';
+      if (S.artRun.stand === 'star_platinum') {
+        pBadge = `<span class="art-hud-badge">${S.artRun.starPlatCharges}</span>`;
+        if (S.artRun.starPlatCharges <= 0 && gNow < S.artRun.starPlatCdUntil) {
+          pCls = ' is-cooldown';
+          pBadge = `<span class="art-hud-badge hot">${Math.ceil((S.artRun.starPlatCdUntil - gNow) / 1000)}с</span>`;
+        }
+      } else if (S.artRun.superpower === 'stone_skin') {
+        pBadge = `<span class="art-hud-badge">${S.artRun.stoneArmor}</span>`;
+        if (S.artRun.stoneArmorActive) pCls = ' is-active';
+      } else if (S.artRun.superpower === 'laser_eyes') {
+        if (gNow < S.artRun.laserUntil) {
+          pCls = ' is-active';
+          pBadge = `<span class="art-hud-badge">${Math.ceil((S.artRun.laserUntil - gNow) / 1000)}с</span>`;
+        } else if (S.artRun.laserCdUntil && gNow < S.artRun.laserCdUntil) {
+          pCls = ' is-cooldown';
+          pBadge = `<span class="art-hud-badge hot">${Math.ceil((S.artRun.laserCdUntil - gNow) / 1000)}с</span>`;
+        }
+      } else if (S.artRun.superpower === 'invis') {
+        if (isInvisActive(gNow)) {
+          pCls = ' is-active';
+          pBadge = `<span class="art-hud-badge">${Math.ceil((S.artRun.invisUntil - gNow) / 1000)}с</span>`;
+        } else if (S.artRun.invisCdUntil && gNow < S.artRun.invisCdUntil) {
+          pCls = ' is-cooldown';
+          pBadge = `<span class="art-hud-badge hot">${Math.ceil((S.artRun.invisCdUntil - gNow) / 1000)}с</span>`;
+        }
+      } else if (S.artRun.superpower === 'sonic' && S.artRun.sonicCdUntil && gNow < S.artRun.sonicCdUntil) {
+        pCls = ' is-cooldown';
+        pBadge = `<span class="art-hud-badge hot">${Math.ceil((S.artRun.sonicCdUntil - gNow) / 1000)}с</span>`;
+      } else if (S.artRun.superpower === 'emp' && S.artRun.empCdUntil && gNow < S.artRun.empCdUntil) {
+        pCls = ' is-cooldown';
+        pBadge = `<span class="art-hud-badge hot">${Math.ceil((S.artRun.empCdUntil - gNow) / 1000)}с</span>`;
+      }
+      artifactHudBarEl.innerHTML += `<button type="button" class="art-hud-btn power-btn${pCls}" data-art-power="1" title="${lbl}"><span>⚡</span><span class="art-power-label">${lbl}</span><span class="art-hud-key">G</span>${pBadge}</button>`;
     }
   }
 
@@ -3020,6 +3441,7 @@
     hasArtifactEquipped,
     isSapperShovelBlockingOthers,
     isSandevistanActive,
+    isSandevistanIntroActive,
     isTheWorldActive,
     isInvisActive,
     isRickPortalGunActive,
