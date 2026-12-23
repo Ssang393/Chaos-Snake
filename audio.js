@@ -589,6 +589,19 @@ window.SnakeAudio = (() => {
         playTone(f, 0.14, 'square', 0.08, f * 0.98, i * 0.14);
       });
     },
+    playPizzaTowerSil(isBoss = false) {
+      playNoise(0.09, 0.08, isBoss ? 1100 : 1600, 0);
+      playTone(isBoss ? 92 : 138, 0.14, 'sine', 0.09, isBoss ? 54 : 78, 0);
+    },
+    playPizzaTowerTitle() {
+      // Реальный звук босс-интро из Pizza Tower (свист + удар заставки)
+      playSfxFile('pizza_tower_intro.mp3', 0.92, () => {
+        playNoise(0.24, 0.22, 2400, 0);
+        [110, 164.81, 220, 277.18, 329.63, 440].forEach((f, i) => {
+          playTone(f, 0.72, i < 2 ? 'sawtooth' : 'square', 0.09, f * 0.995, 0.015);
+        });
+      });
+    },
     playDiceTick() {
       playTone(760 + Math.random() * 240, 0.03, 'square', 0.04);
     },

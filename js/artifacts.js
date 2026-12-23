@@ -227,6 +227,10 @@
     return Boolean(S.artRun && now < (S.artRun.sandyIntroUntil || 0));
   }
 
+  function isBossSandevistanIntroActive(now = getGameNow()) {
+    return Boolean(S.snakeBoss && now < (S.snakeBoss.bossSandyIntroUntil || 0));
+  }
+
   function isSandevistanActive(now = getGameNow()) {
     return Boolean(S.artRun && now < S.artRun.sandyUntil && !isSandevistanIntroActive(now));
   }
@@ -545,10 +549,8 @@
       S.artRun.sandyUntil = gNow + introMs + 5000;
       S.artRun.sandyFlashAt = gNow + introMs;
       S.artRun.lastSandyGhostAt = 0;
-      if (S.snakeBoss && S.snakeBoss.subState === 'phase2') {
-        S.snakeBoss.bossSandyUntil = gNow + introMs + 5000;
-        if (Fn.unlockAchievement) Fn.unlockAchievement('base_implant');
-        Fn.showEventToast('⚡ У ТЕБЯ ТОЖЕ САНДЕВИСТАН?!', 'Красная змея ускорилась вслед за тобой!', '#ef4444');
+      if (S.snakeBoss && (S.snakeBoss.subState === 'phase1' || S.snakeBoss.subState === 'phase2')) {
+        S.snakeBoss.bossSandyTriggerAt = gNow + introMs + 1000;
       }
       window.SnakeAudio.playSandevistan(true);
       Fn.spawnRing(hx, hy, '#22ff66', 110);
@@ -1004,7 +1006,35 @@
     const hx = (head.x + 0.5) * S.cellSize;
     const hy = (head.y + 0.5) * S.cellSize;
 
-    // 1. Хроматические силуэты Сандевистана (Cyberpunk: Edgerunners)
+    // 1. Хроматические силуэты Сандевистана (Cyberpunk: Edgerunners) + ответный Сандевистан босса через 1 с
+    if (
+      S.snakeBoss &&
+      S.snakeBoss.bossSandyTriggerAt &&
+      gNow >= S.snakeBoss.bossSandyTriggerAt &&
+      (S.snakeBoss.subState === 'phase1' || S.snakeBoss.subState === 'phase2')
+    ) {
+      S.snakeBoss.bossSandyTriggerAt = 0;
+      S.snakeBoss.bossSandyIntroUntil = gNow + 460;
+      S.snakeBoss.bossSandyUntil = gNow + 460 + 4500;
+      S.snakeBoss.bossSandyFlashAt = gNow + 460;
+      S.snakeBoss.bossSandyGhosts = [];
+      if (S.snakeBoss.subState === 'phase2' && Fn.unlockAchievement) {
+        Fn.unlockAchievement('base_implant');
+      }
+      const bHead = S.snakeBoss.segments && S.snakeBoss.segments[0];
+      const bx = bHead ? (bHead.x + 0.5) * S.cellSize : hx;
+      const by = bHead ? (bHead.y + 0.5) * S.cellSize : hy;
+      if (window.SnakeAudio.playSandevistan) window.SnakeAudio.playSandevistan(true);
+      Fn.spawnRing(bx, by, '#ff2a55', 115);
+      Fn.spawnRing(bx, by, '#facc15', 84);
+      Fn.spawnRing(bx, by, '#c084fc', 56);
+      Fn.spawnParticles(bx, by, '#ff2a55', 16, 190, 3.4);
+      Fn.showEventToast('⚡ У ТЕБЯ ТОЖЕ САНДЕВИСТАН?!', 'Красная змея активировала свой имплант!', '#ef4444');
+    }
+    if (S.snakeBoss && Array.isArray(S.snakeBoss.bossSandyGhosts)) {
+      S.snakeBoss.bossSandyGhosts = S.snakeBoss.bossSandyGhosts.filter((g) => g.until > gNow);
+    }
+
     const wasSandy = S.artRun.sandyWasActive;
     const isSandy = isSandevistanActive(gNow);
     if (wasSandy && !isSandy && window.SnakeAudio.playSandevistan) {
@@ -1621,6 +1651,117 @@
       });
     }
 
+    // Ответные чёткие аниме-послеобразы Сандевистана Красной змеи (красный -> оранжевый -> пурпурный -> синий)
+    if (
+      S.snakeBoss &&
+      gNow < (S.snakeBoss.bossSandyUntil || 0) &&
+      !isBossSandevistanIntroActive(gNow) &&
+      Array.isArray(S.snakeBoss.segments) &&
+      S.snakeBoss.segments.length > 0
+    ) {
+      if (S.state === 'playing' && !S.isPaused && gNow - (S.snakeBoss.lastBossSandyGhostAt || 0) >= 30) {
+        const bNow = U.getBossNow ? U.getBossNow() : now;
+        const bTick = S.snakeBoss.moveTickMs || 115;
+        const bProg = clamp((bNow - (S.snakeBoss.lastMoveAt || 0)) / bTick, 0, 1);
+        const bPts = S.snakeBoss.segments.map((s, idx) => {
+          const prev =
+            (S.snakeBoss.prevSegments &&
+              (S.snakeBoss.prevSegments[idx] || S.snakeBoss.prevSegments[S.snakeBoss.prevSegments.length - 1])) ||
+            s;
+          const wrapped = Math.abs(s.x - prev.x) > 1 || Math.abs(s.y - prev.y) > 1;
+          const ps = wrapped ? s : prev;
+          return { x: (lerp(ps.x, s.x, bProg) + 0.5) * cs, y: (lerp(ps.y, s.y, bProg) + 0.5) * cs };
+        });
+        if (!Array.isArray(S.snakeBoss.bossSandyGhosts)) S.snakeBoss.bossSandyGhosts = [];
+        const bGhosts = S.snakeBoss.bossSandyGhosts;
+        const lastBg = bGhosts[bGhosts.length - 1];
+        const bMoved = !lastBg || Math.hypot(bPts[0].x - lastBg.pts[0].x, bPts[0].y - lastBg.pts[0].y) >= 2.5;
+        if (bMoved) {
+          bGhosts.push({
+            pts: bPts,
+            dirX: S.snakeBoss.dir ? S.snakeBoss.dir.x : 1,
+            dirY: S.snakeBoss.dir ? S.snakeBoss.dir.y : 0,
+            until: gNow + 640,
+          });
+          S.snakeBoss.lastBossSandyGhostAt = gNow;
+          if (bGhosts.length > 18) bGhosts.shift();
+        }
+      }
+    }
+
+    if (S.snakeBoss && Array.isArray(S.snakeBoss.bossSandyGhosts) && S.snakeBoss.bossSandyGhosts.length > 0) {
+      const bGhosts = S.snakeBoss.bossSandyGhosts;
+      const bTotal = bGhosts.length;
+      const bBaseW = cs * 0.85;
+      const getBossSandyColors = (t) => {
+        const stops = [
+          { r: 255, g: 42, b: 85, or: 69, og: 10, ob: 22 },
+          { r: 251, g: 146, b: 60, or: 67, og: 20, ob: 7 },
+          { r: 217, g: 70, b: 239, or: 59, og: 7, ob: 100 },
+          { r: 99, g: 102, b: 241, or: 30, og: 27, ob: 75 },
+        ];
+        const scaled = clamp(t, 0, 1) * (stops.length - 1);
+        const idx = Math.min(stops.length - 2, Math.floor(scaled));
+        const localT = scaled - idx;
+        const a = stops[idx];
+        const b = stops[idx + 1];
+        return {
+          fill: `rgb(${Math.round(lerp(a.r, b.r, localT))}, ${Math.round(lerp(a.g, b.g, localT))}, ${Math.round(lerp(a.b, b.b, localT))})`,
+          outline: `rgb(${Math.round(lerp(a.or, b.or, localT))}, ${Math.round(lerp(a.og, b.og, localT))}, ${Math.round(lerp(a.ob, b.ob, localT))})`,
+        };
+      };
+      for (let gi = 0; gi < bTotal; gi++) {
+        const g = bGhosts[gi];
+        const pts = g.pts;
+        if (!pts || pts.length === 0) continue;
+        const life = clamp((g.until - gNow) / 640, 0, 1);
+        if (life <= 0) continue;
+        const ageRatio = bTotal > 1 ? 1 - gi / (bTotal - 1) : 0;
+        const { fill, outline } = getBossSandyColors(ageRatio);
+        const alpha = life < 0.28 ? (life / 0.28) * 0.85 : 0.85;
+        const headR = bBaseW * 0.56;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = outline;
+        ctx.fillStyle = outline;
+        for (let i = pts.length - 1; i > 0; i--) {
+          const p1 = pts[i];
+          const p2 = pts[i - 1];
+          if (Math.hypot(p1.x - p2.x, p1.y - p2.y) > cs * 2.5) continue;
+          const ratio = 1 - i / (pts.length + 2);
+          ctx.lineWidth = bBaseW * (0.62 + 0.38 * ratio) + 3;
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(pts[0].x, pts[0].y, headR + 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = fill;
+        ctx.fillStyle = fill;
+        for (let i = pts.length - 1; i > 0; i--) {
+          const p1 = pts[i];
+          const p2 = pts[i - 1];
+          if (Math.hypot(p1.x - p2.x, p1.y - p2.y) > cs * 2.5) continue;
+          const ratio = 1 - i / (pts.length + 2);
+          ctx.lineWidth = bBaseW * (0.62 + 0.38 * ratio);
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(pts[0].x, pts[0].y, headR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
     const ghosts = S.artRun.sandyGhosts;
     if (!ghosts || ghosts.length === 0) return;
 
@@ -1699,6 +1840,194 @@
     }
   }
 
+  function drawSandevistanXRayCutscene(pts, dirObj, t, baseW, cs, isBoss) {
+    const lx = S.camX - CANVAS_W / 2;
+    const ly = S.camY - CANVAS_H / 2;
+    const total = pts.length;
+    ctx.save();
+    if (t >= 0.86) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.92)';
+      ctx.fillRect(lx, ly, CANVAS_W, CANVAS_H);
+      ctx.restore();
+      return;
+    }
+
+    ctx.fillStyle = `rgba(2, 5, 10, ${clamp(0.45 + t * 0.55, 0, 0.9)})`;
+    ctx.fillRect(lx, ly, CANVAS_W, CANVAS_H);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const nerveCol = isBoss ? 'rgba(251, 146, 60, 0.8)' : 'rgba(239, 68, 68, 0.72)';
+    const ribLitCol = isBoss ? 'rgba(253, 224, 71, 0.92)' : 'rgba(103, 232, 249, 0.92)';
+    const ribDimCol = isBoss ? 'rgba(255, 42, 85, 0.5)' : 'rgba(239, 68, 68, 0.48)';
+    const spineCoreCol = isBoss ? '#ff2a55' : '#00f5a0';
+    const spineEdgeCol = isBoss ? '#facc15' : '#22d3ee';
+    const flareCol = isBoss ? 'rgba(255, 42, 85, 0.85)' : 'rgba(34, 255, 102, 0.85)';
+
+    ctx.strokeStyle = nerveCol;
+    for (let i = total - 1; i > 0; i--) {
+      const p1 = pts[i];
+      const p2 = pts[i - 1];
+      if (Math.hypot(p1.x - p2.x, p1.y - p2.y) > cs * 2.5) continue;
+      const ratio = 1 - i / (total + 2);
+      ctx.lineWidth = baseW * (0.62 + 0.38 * ratio) + 4;
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(pts[0].x, pts[0].y, baseW * 0.58 + 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(8, 12, 22, 0.96)';
+    for (let i = total - 1; i > 0; i--) {
+      const p1 = pts[i];
+      const p2 = pts[i - 1];
+      if (Math.hypot(p1.x - p2.x, p1.y - p2.y) > cs * 2.5) continue;
+      const ratio = 1 - i / (total + 2);
+      ctx.lineWidth = baseW * (0.62 + 0.38 * ratio);
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(8, 12, 22, 0.96)';
+    ctx.beginPath();
+    ctx.arc(pts[0].x, pts[0].y, baseW * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+
+    const waveFront = (1 - clamp(t / 0.78, 0, 1)) * total;
+    ctx.strokeStyle = isBoss ? 'rgba(255, 42, 85, 0.45)' : 'rgba(6, 182, 212, 0.45)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    pts.forEach((p, idx) => {
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else {
+        const prev = pts[idx - 1];
+        if (Math.hypot(p.x - prev.x, p.y - prev.y) <= cs * 2.5) ctx.lineTo(p.x, p.y);
+        else ctx.moveTo(p.x, p.y);
+      }
+    });
+    ctx.stroke();
+
+    for (let i = total - 1; i >= 1; i--) {
+      const p = pts[i];
+      const pPrev = pts[i - 1];
+      if (Math.hypot(pPrev.x - p.x, pPrev.y - p.y) > cs * 2.5) continue;
+      const ang = Math.atan2(pPrev.y - p.y, pPrev.x - p.x);
+      const lit = i >= waveFront;
+      const ratio = 1 - i / (total + 2);
+      const segW = baseW * (0.62 + 0.38 * ratio);
+
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(ang);
+
+      const ribSpan = segW * 0.44;
+      ctx.strokeStyle = lit ? ribLitCol : ribDimCol;
+      ctx.lineWidth = lit ? 2.1 : 1.4;
+      [-1, 1].forEach((side) => {
+        ctx.beginPath();
+        ctx.moveTo(2, 0);
+        ctx.quadraticCurveTo(-ribSpan * 0.25, side * ribSpan * 0.95, -ribSpan * 0.85, side * ribSpan * 0.72);
+        ctx.stroke();
+      });
+
+      const vw = cs * 0.22;
+      const vh = cs * 0.17;
+      ctx.fillStyle = lit ? '#0f172a' : '#1e293b';
+      ctx.strokeStyle = lit ? spineEdgeCol : '#475569';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-vw, -vh * 0.65);
+      ctx.lineTo(0, -vh);
+      ctx.lineTo(vw, -vh * 0.65);
+      ctx.lineTo(vw, vh * 0.65);
+      ctx.lineTo(0, vh);
+      ctx.lineTo(-vw, vh * 0.65);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      if (lit) {
+        ctx.fillStyle = spineCoreCol;
+        ctx.fillRect(-vw * 0.48, -vh * 0.42, vw * 0.96, vh * 0.84);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(-vw * 0.24, -vh * 0.22, vw * 0.48, vh * 0.44);
+
+        ctx.rotate(-ang);
+        const flareW = cs * 0.95;
+        const grad = ctx.createLinearGradient(-flareW, 0, flareW, 0);
+        grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        grad.addColorStop(0.5, flareCol);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(-flareW, -1.5, flareW * 2, 3);
+      }
+      ctx.restore();
+    }
+
+    const hd = pts[0];
+    const hAng = Math.atan2(dirObj.y, dirObj.x);
+    const headLit = waveFront <= 1.5;
+    const sr = baseW * 0.52;
+    ctx.save();
+    ctx.translate(hd.x, hd.y);
+    ctx.rotate(hAng);
+
+    ctx.fillStyle = headLit ? (isBoss ? '#fecdd3' : '#e2e8f0') : '#475569';
+    ctx.strokeStyle = headLit ? spineEdgeCol : '#ef4444';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(sr * 1.05, -sr * 0.28);
+    ctx.lineTo(sr * 0.25, -sr * 0.72);
+    ctx.lineTo(-sr * 0.75, -sr * 0.56);
+    ctx.lineTo(-sr * 0.85, 0);
+    ctx.lineTo(-sr * 0.75, sr * 0.56);
+    ctx.lineTo(sr * 0.25, sr * 0.72);
+    ctx.lineTo(sr * 1.05, sr * 0.28);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    [-1, 1].forEach((side) => {
+      ctx.beginPath();
+      ctx.moveTo(sr * 0.92, side * sr * 0.14);
+      ctx.lineTo(sr * 1.32, side * sr * 0.22);
+      ctx.lineTo(sr * 0.88, side * sr * 0.3);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    [-1, 1].forEach((side) => {
+      ctx.fillStyle = '#020617';
+      ctx.beginPath();
+      ctx.ellipse(sr * 0.18, side * sr * 0.34, sr * 0.22, sr * 0.16, side * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      if (headLit) {
+        ctx.fillStyle = spineCoreCol;
+        ctx.beginPath();
+        ctx.arc(sr * 0.2, side * sr * 0.34, sr * 0.11, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+
+    if (headLit) {
+      ctx.rotate(-hAng);
+      const flareW = cs * 1.5;
+      const grad = ctx.createLinearGradient(-flareW, 0, flareW, 0);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      grad.addColorStop(0.5, flareCol);
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(-flareW, -2, flareW * 2, 4);
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+
   function drawArtifactsEffects(now, progress = 1) {
     if (!S.artRun) return;
     const gNow = getGameNow();
@@ -1709,230 +2038,48 @@
     const hy = headPt ? headPt.y : head ? (head.y + 0.5) * S.cellSize : CANVAS_H / 2;
     const cs = S.cellSize;
 
-    // 1. Сандевистан (Cyberpunk: Edgerunners) — интро активации позвоночника + вспышка + скоростные линии
+    // 1. Сандевистан (игрока и ответный Красной змеи) — X-Ray мини-катсцена + вспышка + скоростные линии
     if (isSandevistanIntroActive(gNow) && interpPts.length > 0) {
-      const lx = S.camX - CANVAS_W / 2;
-      const ly = S.camY - CANVAS_H / 2;
       const t = clamp(1 - (S.artRun.sandyIntroUntil - gNow) / 460, 0, 1);
-      ctx.save();
-      if (t >= 0.86) {
-        // Культовый резкий blackout-кадр перед рывком
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.92)';
-        ctx.fillRect(lx, ly, CANVAS_W, CANVAS_H);
-      } else {
-        // Мир уходит в глубокую темноту, изолируя змейку
-        ctx.fillStyle = `rgba(2, 5, 10, ${clamp(0.45 + t * 0.55, 0, 0.9)})`;
-        ctx.fillRect(lx, ly, CANVAS_W, CANVAS_H);
-
-        const baseW = cs * (S.chaosMode ? 0.78 : 0.72);
-        const total = interpPts.length;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-
-        // Багрово-красная X-Ray подсветка контура/нервов змейки (как в аниме)
-        ctx.strokeStyle = 'rgba(239, 68, 68, 0.72)';
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-        for (let i = total - 1; i > 0; i--) {
-          const p1 = interpPts[i];
-          const p2 = interpPts[i - 1];
-          if (Math.hypot(p1.x - p2.x, p1.y - p2.y) > cs * 2.5) continue;
-          const ratio = 1 - i / (total + 2);
-          ctx.lineWidth = baseW * (0.62 + 0.38 * ratio) + 4;
-          ctx.beginPath();
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
-          ctx.stroke();
-        }
-        ctx.beginPath();
-        ctx.arc(interpPts[0].x, interpPts[0].y, baseW * 0.58 + 2, 0, Math.PI * 2);
-        ctx.stroke();
-
-        // Тёмный рентген-силуэт тела змейки
-        ctx.strokeStyle = 'rgba(8, 12, 22, 0.96)';
-        for (let i = total - 1; i > 0; i--) {
-          const p1 = interpPts[i];
-          const p2 = interpPts[i - 1];
-          if (Math.hypot(p1.x - p2.x, p1.y - p2.y) > cs * 2.5) continue;
-          const ratio = 1 - i / (total + 2);
-          ctx.lineWidth = baseW * (0.62 + 0.38 * ratio);
-          ctx.beginPath();
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
-          ctx.stroke();
-        }
-        ctx.fillStyle = 'rgba(8, 12, 22, 0.96)';
-        ctx.beginPath();
-        ctx.arc(interpPts[0].x, interpPts[0].y, baseW * 0.55, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Позвоночник Сандевистана: анатомический X-Ray череп, изогнутые рёбра и кибер-позвонки от хвоста к голове!
-        const waveFront = (1 - clamp(t / 0.78, 0, 1)) * total;
-        ctx.strokeStyle = 'rgba(6, 182, 212, 0.45)';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        interpPts.forEach((p, idx) => {
-          if (idx === 0) ctx.moveTo(p.x, p.y);
-          else {
-            const prev = interpPts[idx - 1];
-            if (Math.hypot(p.x - prev.x, p.y - prev.y) <= cs * 2.5) ctx.lineTo(p.x, p.y);
-            else ctx.moveTo(p.x, p.y);
-          }
-        });
-        ctx.stroke();
-
-        for (let i = total - 1; i >= 1; i--) {
-          const p = interpPts[i];
-          const pPrev = interpPts[i - 1];
-          if (Math.hypot(pPrev.x - p.x, pPrev.y - p.y) > cs * 2.5) continue;
-          const ang = Math.atan2(pPrev.y - p.y, pPrev.x - p.x);
-          const lit = i >= waveFront;
-          const ratio = 1 - i / (total + 2);
-          const segW = baseW * (0.62 + 0.38 * ratio);
-
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate(ang);
-
-          // Изогнутые анатомические пары рёбер (изгибаются назад вдоль тела)
-          const ribSpan = segW * 0.44;
-          ctx.strokeStyle = lit ? 'rgba(103, 232, 249, 0.92)' : 'rgba(239, 68, 68, 0.48)';
-          ctx.lineWidth = lit ? 2.1 : 1.4;
-          [-1, 1].forEach((side) => {
-            ctx.beginPath();
-            ctx.moveTo(2, 0);
-            ctx.quadraticCurveTo(-ribSpan * 0.25, side * ribSpan * 0.95, -ribSpan * 0.85, side * ribSpan * 0.72);
-            ctx.stroke();
-          });
-
-          // Угловатый металлический модуль-позвонок Сандевистана
-          const vw = cs * 0.22;
-          const vh = cs * 0.17;
-          ctx.fillStyle = lit ? '#0f172a' : '#1e293b';
-          ctx.strokeStyle = lit ? '#22d3ee' : '#475569';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.moveTo(-vw, -vh * 0.65);
-          ctx.lineTo(0, -vh);
-          ctx.lineTo(vw, -vh * 0.65);
-          ctx.lineTo(vw, vh * 0.65);
-          ctx.lineTo(0, vh);
-          ctx.lineTo(-vw, vh * 0.65);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          if (lit) {
-            // Неоновое ядро импланта + горизонтальный anamorphic lens-flare
-            ctx.fillStyle = '#00f5a0';
-            ctx.fillRect(-vw * 0.48, -vh * 0.42, vw * 0.96, vh * 0.84);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(-vw * 0.24, -vh * 0.22, vw * 0.48, vh * 0.44);
-
-            ctx.rotate(-ang);
-            const flareW = cs * 0.95;
-            const grad = ctx.createLinearGradient(-flareW, 0, flareW, 0);
-            grad.addColorStop(0, 'rgba(0, 245, 160, 0)');
-            grad.addColorStop(0.5, 'rgba(34, 255, 102, 0.78)');
-            grad.addColorStop(1, 'rgba(0, 245, 160, 0)');
-            ctx.fillStyle = grad;
-            ctx.fillRect(-flareW, -1.5, flareW * 2, 3);
-          }
-          ctx.restore();
-        }
-
-        // X-Ray череп змейки с клыками и светящимися глазницами на голове
-        {
-          const hd = interpPts[0];
-          const hAng = Math.atan2(S.dir.y, S.dir.x);
-          const headLit = waveFront <= 1.5;
-          const sr = baseW * 0.52;
-          ctx.save();
-          ctx.translate(hd.x, hd.y);
-          ctx.rotate(hAng);
-
-          // Черепная коробка и челюсть
-          ctx.fillStyle = headLit ? '#e2e8f0' : '#475569';
-          ctx.strokeStyle = headLit ? '#22d3ee' : '#ef4444';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(sr * 1.05, -sr * 0.28);
-          ctx.lineTo(sr * 0.25, -sr * 0.72);
-          ctx.lineTo(-sr * 0.75, -sr * 0.56);
-          ctx.lineTo(-sr * 0.85, 0);
-          ctx.lineTo(-sr * 0.75, sr * 0.56);
-          ctx.lineTo(sr * 0.25, sr * 0.72);
-          ctx.lineTo(sr * 1.05, sr * 0.28);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          // Острые клыки спереди
-          ctx.fillStyle = '#ffffff';
-          [-1, 1].forEach((side) => {
-            ctx.beginPath();
-            ctx.moveTo(sr * 0.92, side * sr * 0.14);
-            ctx.lineTo(sr * 1.32, side * sr * 0.22);
-            ctx.lineTo(sr * 0.88, side * sr * 0.3);
-            ctx.closePath();
-            ctx.fill();
-          });
-
-          // Глазницы и кибер-оптика
-          [-1, 1].forEach((side) => {
-            ctx.fillStyle = '#020617';
-            ctx.beginPath();
-            ctx.ellipse(sr * 0.18, side * sr * 0.34, sr * 0.22, sr * 0.16, side * 0.25, 0, Math.PI * 2);
-            ctx.fill();
-            if (headLit) {
-              ctx.fillStyle = '#00f5a0';
-              ctx.beginPath();
-              ctx.arc(sr * 0.2, side * sr * 0.34, sr * 0.11, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          });
-
-          if (headLit) {
-            ctx.rotate(-hAng);
-            const flareW = cs * 1.5;
-            const grad = ctx.createLinearGradient(-flareW, 0, flareW, 0);
-            grad.addColorStop(0, 'rgba(0, 245, 160, 0)');
-            grad.addColorStop(0.5, 'rgba(34, 255, 102, 0.9)');
-            grad.addColorStop(1, 'rgba(0, 245, 160, 0)');
-            ctx.fillStyle = grad;
-            ctx.fillRect(-flareW, -2, flareW * 2, 4);
-          }
-          ctx.restore();
-        }
-      }
-      ctx.restore();
-    } else if (isSandevistanActive(gNow)) {
+      drawSandevistanXRayCutscene(interpPts, S.dir, t, cs * (S.chaosMode ? 0.78 : 0.72), cs, false);
+    } else if (isBossSandevistanIntroActive(gNow) && S.snakeBoss && Array.isArray(S.snakeBoss.segments) && S.snakeBoss.segments.length > 0) {
+      const t = clamp(1 - (S.snakeBoss.bossSandyIntroUntil - gNow) / 460, 0, 1);
+      const bPts = S.snakeBoss.segments.map((s) => ({ x: (s.x + 0.5) * cs, y: (s.y + 0.5) * cs }));
+      drawSandevistanXRayCutscene(bPts, S.snakeBoss.dir || { x: 1, y: 0 }, t, cs * 0.85, cs, true);
+    } else if (isSandevistanActive(gNow) || (S.snakeBoss && gNow < (S.snakeBoss.bossSandyUntil || 0))) {
       const lx = S.camX - CANVAS_W / 2;
       const ly = S.camY - CANVAS_H / 2;
       ctx.save();
-      // Короткая вспышка при активации
       if (S.artRun.sandyFlashAt && gNow - S.artRun.sandyFlashAt < 200) {
         const ft = 1 - (gNow - S.artRun.sandyFlashAt) / 200;
         ctx.fillStyle = `rgba(34, 255, 102, ${ft * 0.24})`;
         ctx.fillRect(lx, ly, CANVAS_W, CANVAS_H);
       }
-      // Хроматическая аберрация по бокам кадра (неоново-зелёный и электрический синий)
+      if (S.snakeBoss && S.snakeBoss.bossSandyFlashAt && gNow - S.snakeBoss.bossSandyFlashAt < 220) {
+        const bt = 1 - (gNow - S.snakeBoss.bossSandyFlashAt) / 220;
+        ctx.fillStyle = `rgba(255, 42, 85, ${bt * 0.26})`;
+        ctx.fillRect(lx, ly, CANVAS_W, CANVAS_H);
+      }
       const wobble = Math.sin(gNow * 0.025) * 3;
-      ctx.fillStyle = 'rgba(34, 255, 102, 0.16)';
+      ctx.fillStyle = isSandevistanActive(gNow) ? 'rgba(34, 255, 102, 0.16)' : 'rgba(255, 42, 85, 0.16)';
       ctx.fillRect(lx, ly, 6 + Math.abs(wobble), CANVAS_H);
-      ctx.fillStyle = 'rgba(37, 99, 235, 0.18)';
+      ctx.fillStyle = isSandevistanActive(gNow) ? 'rgba(37, 99, 235, 0.18)' : 'rgba(217, 70, 239, 0.18)';
       ctx.fillRect(lx + CANVAS_W - 6 - Math.abs(wobble), ly, 6 + Math.abs(wobble), CANVAS_H);
-      // Скоростные линии-блики в палитре Сандевистана
       for (let i = 0; i < 8; i++) {
         const sy = ly + ((gNow * 0.42 + i * 97) % CANVAS_H);
         const sx = lx + ((gNow * 1.25 + i * 173) % CANVAS_W);
-        ctx.strokeStyle = i % 2 === 0 ? 'rgba(34, 255, 102, 0.28)' : 'rgba(0, 217, 245, 0.26)';
+        ctx.strokeStyle =
+          S.snakeBoss && gNow < (S.snakeBoss.bossSandyUntil || 0) && i % 2 === 1
+            ? 'rgba(255, 42, 85, 0.28)'
+            : i % 2 === 0
+              ? 'rgba(34, 255, 102, 0.28)'
+              : 'rgba(0, 217, 245, 0.26)';
         ctx.lineWidth = i % 3 === 0 ? 2.4 : 1.5;
         ctx.beginPath();
         ctx.moveTo(sx, sy);
         ctx.lineTo(sx - (S.dir.x || 1) * 44, sy - (S.dir.y || 0) * 44);
         ctx.stroke();
       }
-      // Тёмно-изумрудная рамка-виньетка
       ctx.strokeStyle = 'rgba(3, 22, 18, 0.46)';
       ctx.lineWidth = 24;
       ctx.strokeRect(lx, ly, CANVAS_W, CANVAS_H);
@@ -3442,6 +3589,7 @@
     isSapperShovelBlockingOthers,
     isSandevistanActive,
     isSandevistanIntroActive,
+    isBossSandevistanIntroActive,
     isTheWorldActive,
     isInvisActive,
     isRickPortalGunActive,

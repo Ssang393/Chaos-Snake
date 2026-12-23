@@ -485,6 +485,7 @@
       (S.snakeBoss &&
         (S.snakeBoss.subState === 'intro' ||
           S.snakeBoss.subState === 'rainbow_cutscene' ||
+          S.snakeBoss.subState === 'pizza_intro' ||
           S.snakeBoss.subState === 'powerup' ||
           S.snakeBoss.subState === 'shell_crack' ||
           S.snakeBoss.subState === 'phase3_2_intro'))

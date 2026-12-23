@@ -24,6 +24,8 @@
     'a',
   ];
 
+  const PORTAL_MOMENTUM_MULTS = [1, 1.28, 1.85, 2.6, 3.5];
+
   function getEffectiveTickMs() {
     const base = S.chaosMode ? CHAOS_TICK_MS : CLASSIC_TICK_MS;
     const potMult = isSpeedPotionActive() ? 1.42 : 1;
@@ -31,7 +33,8 @@
       S.artRun && S.artRun.superpower === 'stone_skin' && S.artRun.stoneArmor > 0 && S.artRun.stoneArmorActive
         ? 0.22
         : 1;
-    return base / (S.adminSpeedMult * getDifficulty().speedMult * potMult * stoneMult);
+    const portalMult = PORTAL_MOMENTUM_MULTS[clamp(S.portalMomentum || 0, 0, 4)];
+    return base / (S.adminSpeedMult * getDifficulty().speedMult * potMult * stoneMult * portalMult);
   }
 
   function showEventToast(title, desc, color) {
@@ -219,6 +222,7 @@
   }
 
   function triggerHealAction(kind, now) {
+    now = getWorldNow();
     const maxH = getMaxHearts();
     if (S.hearts >= maxH || S.state !== 'playing') return;
     if (kind === 'dodge' && now - S.lastDodgeBoostAt < 650) return;
@@ -238,6 +242,7 @@
   }
 
   function applyPlayerBurn(now, durationMs = 10000) {
+    now = getWorldNow();
     if (S.godMode || isFireResistActive(getGameNow())) return;
     S.burnDebuffUntil = Math.max(S.burnDebuffUntil, now + durationMs);
     updateHeartsUI();
@@ -370,6 +375,7 @@
   }
 
   function damagePlayer(now, amount = 1, opts = null) {
+    now = getWorldNow();
     if (S.godMode || now < S.invulnUntil || S.state !== 'playing') return;
     if (isPhantomPotionActive(getGameNow())) return;
     if (Fn.isInRickPocketArena && Fn.isInRickPocketArena()) return;
@@ -802,6 +808,7 @@
       S.snakeBoss &&
       (S.snakeBoss.subState === 'intro' ||
         S.snakeBoss.subState === 'rainbow_cutscene' ||
+        S.snakeBoss.subState === 'pizza_intro' ||
         S.snakeBoss.subState === 'powerup' ||
         S.snakeBoss.subState === 'shell_crack')
     ) {
@@ -1187,10 +1194,15 @@
           S.portalMomentum = 1;
         }
         S.lastPortalPairKey = pairKey;
-        S.portalBoostUntil = now + 2200;
+        S.tickMs = getEffectiveTickMs();
 
-        const multipliers = [1, 1.28, 1.85, 2.6, 3.5];
-        S.tickMs = getEffectiveTickMs() / multipliers[S.portalMomentum];
+        // Таймер инерции подстраивается под размер текущей арены и скорость змейки
+        const axisSpan =
+          S.dir.x !== 0
+            ? portalBounds.xMax - portalBounds.xMin + 1
+            : portalBounds.yMax - portalBounds.yMin + 1;
+        const crossMs = axisSpan * S.tickMs;
+        S.portalBoostUntil = now + Math.max(2400, Math.round(crossMs + 1100));
 
         window.SnakeAudio.playPortalWarp(1 + S.portalMomentum * 0.16);
         if (S.portalMomentum >= 2) {
@@ -1247,11 +1259,11 @@
       }
       if (S.snakeBoss.subState === 'phase2' && S.snakeBoss.p2) {
         if (S.snakeBoss.p2.cycleStage === 'clamp_window') {
-          Fn.triggerBossPhase2ClampHit(getWorldNow(), S.snakeBoss);
+          Fn.triggerBossPhase2ClampHit(U.getBossNow(), S.snakeBoss);
           return;
         }
         if (!S.snakeBoss.p2.miniWon) {
-          Fn.triggerBossPunishLaser(getWorldNow(), S.snakeBoss, 'Попытка зажать без победы в шаре «?»!');
+          Fn.triggerBossPunishLaser(U.getBossNow(), S.snakeBoss, 'Попытка зажать без победы в шаре «?»!');
         } else {
           damagePlayer(getWorldNow(), 1);
         }
@@ -2049,6 +2061,7 @@
       (S.snakeBoss &&
         (S.snakeBoss.subState === 'intro' ||
           S.snakeBoss.subState === 'rainbow_cutscene' ||
+          S.snakeBoss.subState === 'pizza_intro' ||
           S.snakeBoss.subState === 'powerup' ||
           S.snakeBoss.subState === 'shell_crack' ||
           S.snakeBoss.subState === 'phase3_2_intro' ||
@@ -2056,10 +2069,14 @@
     );
     const isChrono = isChronoPotionActive(now);
     const isSandy = Boolean(Fn.isSandevistanActive && Fn.isSandevistanActive(now));
-    const isSandyIntro = Boolean(Fn.isSandevistanIntroActive && Fn.isSandevistanIntroActive(now));
+    const isSandyIntro = Boolean(
+      (Fn.isSandevistanIntroActive && Fn.isSandevistanIntroActive(now)) ||
+      (Fn.isBossSandevistanIntroActive && Fn.isBossSandevistanIntroActive(now))
+    );
     const isWorldStand = Boolean(Fn.isTheWorldActive && Fn.isTheWorldActive(now));
     const isRisk = Boolean(S.riskPactActive);
     let worldDt = dt;
+    let actualWorldAdvanceDt = 0;
     if (S.state === 'playing' && !S.isPaused && (isTimeFrozen || isMinigameLock || isWorldStand || isSandyIntro)) {
       S.totalTimeStopFrozenMs += dt * 1000;
     } else if (S.state === 'playing' && !S.isPaused) {
@@ -2068,6 +2085,7 @@
         S.totalTimeStopFrozenMs += dt * 1000 * (1 - pace);
         worldDt = dt * pace;
       }
+      actualWorldAdvanceDt = worldDt;
     }
     const worldNow = now - S.totalTimeStopFrozenMs;
 
@@ -2081,13 +2099,13 @@
       isSandyIntro;
 
     if (S.state === 'playing' && !S.isPaused) {
+      if ((isMinigameLock || isFrozen) && S.portalBoostUntil > now) {
+        S.portalBoostUntil += dt * 1000;
+      }
       if (isMinigameLock) {
         S.lastTickTime = now;
-        if (S.portalBoostUntil > now) {
-          S.portalBoostUntil += dt * 1000;
-        }
       }
-      if (!isMinigameLock && S.portalMomentum > 0 && now >= S.portalBoostUntil) {
+      if (!isMinigameLock && !isFrozen && S.portalMomentum > 0 && now >= S.portalBoostUntil) {
         S.portalMomentum = 0;
         S.tickMs = getEffectiveTickMs();
       }
@@ -2162,6 +2180,7 @@
             (S.snakeBoss &&
               (S.snakeBoss.subState === 'intro' ||
                 S.snakeBoss.subState === 'rainbow_cutscene' ||
+                S.snakeBoss.subState === 'pizza_intro' ||
                 S.snakeBoss.subState === 'powerup' ||
                 S.snakeBoss.subState === 'shell_crack' ||
                 S.snakeBoss.subState === 'phase3_2_intro' ||
@@ -2200,8 +2219,15 @@
         } else {
           const bossSandy = Boolean(S.snakeBoss && S.snakeBoss.bossSandyUntil && now < S.snakeBoss.bossSandyUntil);
           const bossWorldMove = Boolean(isWorldStand && S.snakeBoss && S.snakeBoss.subState === 'phase2');
-          const bossDt = bossSandy ? dt : bossWorldMove ? dt * 0.25 : worldDt;
-          Fn.updateSnakeBoss(bossWorldMove ? now : worldNow, bossDt);
+          const bossDt = bossSandy
+            ? (isWorldStand ? dt * 0.25 : Math.max(dt, worldDt))
+            : bossWorldMove
+              ? dt * 0.25
+              : worldDt;
+          if (S.snakeBoss && (bossSandy || bossWorldMove)) {
+            S.snakeBoss.bossTimeBonusMs = (S.snakeBoss.bossTimeBonusMs || 0) + (bossDt - actualWorldAdvanceDt) * 1000;
+          }
+          Fn.updateSnakeBoss(U.getBossNow(), bossDt);
           Fn.updateRandomEffect(worldNow, worldDt);
           if (!isFakeCutscene) {
             updateAppleTeleports(worldNow);
@@ -2240,6 +2266,7 @@
     ctx.scale(cam.zoom, cam.zoom);
     ctx.translate(-cam.cx, -cam.cy);
 
+    const bossNow = S.snakeBoss ? U.getBossNow() : worldNow;
     if (Fn.isInRickPocketArena && Fn.isInRickPocketArena()) {
       // Настоящая изолированная зелёная карманная арена Рика!
       Fn.drawRickPocketArena(now);
@@ -2253,7 +2280,7 @@
       Fn.drawRedArenaGround(worldNow);
       Fn.drawRedArenaStage3Ground(worldNow);
       Fn.drawRedArenaStage4Ground(worldNow);
-      Fn.drawSnakeBossGround(worldNow);
+      Fn.drawSnakeBossGround(bossNow);
       Fn.drawTetrisAndPaint(worldNow);
       Fn.drawDisasterGround(worldNow);
       Fn.drawGreenCataclysmGround(worldNow);
@@ -2262,7 +2289,7 @@
       Fn.drawPortalsAndOrbs(worldNow);
       if (Fn.drawArtifactsBehindSnake) Fn.drawArtifactsBehindSnake(progress, worldNow);
       Fn.drawSnake(progress, worldNow);
-      Fn.drawSnakeBossAir(worldNow);
+      Fn.drawSnakeBossAir(bossNow);
       Fn.drawDisasterAir(worldNow);
       Fn.drawGreenCataclysmAir(worldNow);
       Fn.drawSansEvent(worldNow);
@@ -2284,6 +2311,9 @@
 
     // Пост-обработка киберпсихоза (разрывы кадра, двоение, виньетка, сбои)
     if (Fn.drawCyberpsychosisPostProcess) Fn.drawCyberpsychosisPostProcess(now);
+
+    // Pizza Tower заставка перед 1 фазой Красной змеи
+    if (Fn.drawBossPizzaIntro) Fn.drawBossPizzaIntro(worldNow);
 
     // Импакт-фрейм (инверсия цветов на 125 мс)
     if (now < S.impactFrameUntil) {

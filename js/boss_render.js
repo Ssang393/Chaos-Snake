@@ -1,7 +1,7 @@
 ((App) => {
   'use strict';
   const { C, DOM, S, U, Fn, Bake } = App;
-  const { ctx, BOSS_XMAX, BOSS_XMIN, BOSS_YMIN, BOSS_YMAX, GRAY_APPLE_TYPE, BOSS_CENTER_XMIN, BOSS_CENTER_YMIN, BOSS_CENTER_XMAX, BOSS_CENTER_YMAX, SPRITES, FINAL_XMIN, FINAL_YMIN, FINAL_XMAX, FINAL_YMAX } = C;
+  const { ctx, CANVAS_W, CANVAS_H, BOSS_XMAX, BOSS_XMIN, BOSS_YMIN, BOSS_YMAX, GRAY_APPLE_TYPE, BOSS_CENTER_XMIN, BOSS_CENTER_YMIN, BOSS_CENTER_XMAX, BOSS_CENTER_YMAX, SPRITES, FINAL_XMIN, FINAL_YMIN, FINAL_XMAX, FINAL_YMAX } = C;
   const { lerp, setShadow, clamp } = U;
 
   function drawBossSnakeEntity(segs, prevSegs, entDir, moveProgress, opts, now) {
@@ -1761,5 +1761,85 @@
     }
   }
 
-  Object.assign(Fn, { drawBossSnakeEntity, drawSnakeBossGround, drawSnakeBossAir, drawMysteryOrbEntity, drawBossPhase3Air });
+  function drawBossPizzaIntro(now) {
+    if (!S.snakeBoss || S.snakeBoss.subState !== 'pizza_intro') return;
+    const b = S.snakeBoss;
+    const el = Math.max(0, now - b.subStartAt);
+
+    ctx.save();
+    if (el < 2250) {
+      // Белый фон Pizza Tower + выдвигающиеся чёрные силуэты (постепенно растворяются в серый/белый)
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+      const silFade = el < 1150 ? 1 : clamp(1 - (el - 1150) / 1000, 0, 1);
+
+      // Силуэт игрока слева (0..500 мс)
+      if (SPRITES.ptPlayerSil && SPRITES.ptPlayerSil.complete && SPRITES.ptPlayerSil.naturalWidth > 0) {
+        const t1 = clamp(el / 480, 0, 1);
+        const slideX = lerp(-CANVAS_W * 0.42, 0, U.easeOutCubic(t1));
+        const ih = SPRITES.ptPlayerSil.naturalHeight;
+        const iw = SPRITES.ptPlayerSil.naturalWidth;
+        const dh = (ih / iw) * CANVAS_W;
+        const dy = (CANVAS_H - dh) / 2;
+        ctx.save();
+        ctx.globalAlpha = silFade;
+        ctx.drawImage(SPRITES.ptPlayerSil, slideX, dy, CANVAS_W, dh);
+        ctx.restore();
+      }
+
+      // Силуэт Красной змеи справа (550..1050 мс)
+      if (el >= 550 && SPRITES.ptBossSil && SPRITES.ptBossSil.complete && SPRITES.ptBossSil.naturalWidth > 0) {
+        const t2 = clamp((el - 550) / 480, 0, 1);
+        const slideX = lerp(CANVAS_W * 0.46, 0, U.easeOutCubic(t2));
+        const ih = SPRITES.ptBossSil.naturalHeight;
+        const iw = SPRITES.ptBossSil.naturalWidth;
+        const dh = (ih / iw) * CANVAS_W;
+        const dy = (CANVAS_H - dh) / 2;
+        ctx.save();
+        ctx.globalAlpha = silFade;
+        ctx.drawImage(SPRITES.ptBossSil, slideX, dy, CANVAS_W, dh);
+        ctx.restore();
+      }
+    } else {
+      // 2250..5300 мс: яркая заставка Pizza Tower VS Red Snake с ударом масштаба и лёгким дрожанием
+      const cardEl = el - 2250;
+      const slamT = clamp(cardEl / 190, 0, 1);
+      const scale = lerp(1.16, 1.0, U.easeOutCubic(slamT));
+      const jitX = Math.sin(now * 0.055) * 2.2;
+      const jitY = Math.cos(now * 0.073) * 1.8;
+
+      ctx.fillStyle = '#d9381e';
+      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+
+      if (SPRITES.ptTitleCard && SPRITES.ptTitleCard.complete && SPRITES.ptTitleCard.naturalWidth > 0) {
+        const iw = SPRITES.ptTitleCard.naturalWidth;
+        const ih = SPRITES.ptTitleCard.naturalHeight;
+        // Подгоняем по ширине, чтобы весь арт и текст были видны полностью без обрезки
+        const dw = CANVAS_W * scale;
+        const dh = (ih / iw) * dw;
+        ctx.drawImage(
+          SPRITES.ptTitleCard,
+          (CANVAS_W - dw) / 2 + jitX,
+          (CANVAS_H - dh) / 2 + jitY,
+          dw,
+          dh
+        );
+      }
+
+      // Белая вспышка в момент появления карточки (первые 280 мс)
+      if (cardEl < 280) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${1 - cardEl / 280})`;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      }
+      // Короткий fade-out перед началом боя (последние 250 мс)
+      if (el > 5050) {
+        ctx.fillStyle = `rgba(255, 255, 255, ${clamp((el - 5050) / 250, 0, 1)})`;
+        ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+      }
+    }
+    ctx.restore();
+  }
+
+  Object.assign(Fn, { drawBossSnakeEntity, drawSnakeBossGround, drawSnakeBossAir, drawMysteryOrbEntity, drawBossPhase3Air, drawBossPizzaIntro });
 })(window.SnakeApp);

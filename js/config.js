@@ -1092,6 +1092,9 @@
     knightRoar: new Image(),
     knightSlash: new Image(),
     snail: new Image(),
+    ptTitleCard: new Image(),
+    ptPlayerSil: new Image(),
+    ptBossSil: new Image(),
   };
   SPRITES.sans.src = 'assets/sans.png';
   SPRITES.gasterBlaster.src = 'assets/gaster_blaster.png';
@@ -1109,6 +1112,9 @@
   SPRITES.knightRoar.src = 'assets/knight_roaring_sheet.png';
   SPRITES.knightSlash.src = 'assets/knight_slash_sheet.png';
   SPRITES.snail.src = 'assets/snail.png';
+  SPRITES.ptTitleCard.src = 'assets/pt_titlecard.jpg';
+  SPRITES.ptPlayerSil.src = 'assets/pt_player_sil.png';
+  SPRITES.ptBossSil.src = 'assets/pt_boss_sil.png';
 
   const S = {
     settings: null,
@@ -1326,6 +1332,10 @@
     return getGameNow() - S.totalTimeStopFrozenMs;
   }
 
+  function getBossNow() {
+    return getWorldNow() + (S.snakeBoss ? S.snakeBoss.bossTimeBonusMs || 0 : 0);
+  }
+
   function isSpeedPotionActive(now = getGameNow()) {
     return now < S.speedPotionUntil || now < S.randomSpeedBoostUntil;
   }
@@ -1414,7 +1424,7 @@
     gameWrapper, boardFrame, phaseBadge, potionHudBarEl, eventTimerBadge, heartsDisplay, scoreEl, bestScoreEl, overlayEl, overlayTitleEl, overlayStatsEl, overlayHintEl, finalScoreEl, finalBestEl, playBtn, soundBtn, pauseBtn, pauseOverlay, resumeBtn, adminPanel, adminCloseBtn, admGodBtn, diffBadgeEl, settingsBtn, settingsOverlay, settingsCloseBtn, settingsDoneBtn, overlaySettingsBtn, overlayCraftBtn, craftReadyPillEl, craftOverlayEl, craftCloseBtn, craftIngredientsListEl, craftRecipesListEl, craftLoadoutSlotsEl, craftCauldronStatusEl, craftSlotsCounterEl, craftTabRecipesBtn, craftTabBagBtn, craftLeftRecipesView, craftLeftBagView, craftBagFullEl, craftFilterAvailBtn, craftPrevPageBtn, craftNextPageBtn, craftPageNumEl, craftIngHintEl, craftDetailNumEl, craftRecipeDetailEl, pauseSettingsBtn, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, mobileControlsEl, mobileContextHintEl, mobilePauseBtn, bossBarEl, bossAppleIconEl, bossScoreEl, bossBestScoreEl, bossHeartsDisplayEl, bossNameBadgeEl, bossPhaseBadgeEl, bossGoalPillEl, bossGoalLabelEl, bossGoalValEl, bossMeterWrapEl, bossMeterLabelEl, bossMeterFillEl, burnBadgeEl, mgOverlayEl, mgTitleEl, mgSubtitleEl, mgTimerEl, mgBodyEl, mgStatusEl, eventToastEl, eventToastDotEl, eventToastTitleEl, eventToastDescEl, healComboBadge, activeBuffsBarEl, stageBadgeEl, powerLedEl, handheldStatusEl, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, bestiaryCloseBtn, bestiaryListEl, bestiaryDetailEl, profileOverlayEl, profileCloseBtn, skinsListEl, achievementsListEl, profileStatsEl, practiceOverlayEl, practiceCloseBtn, practiceGridEl, practiceProgressEl, itemsOverlayEl, itemsCloseBtn, itemsOpenCraftBtn, itemsOpenArtifactsBtn, artifactsOverlayEl, artifactsCloseBtn, artifactsEddiValEl, artifactsRipperBoxEl, artifactsSlotsEl, artifactsGridEl, artifactHudBarEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, volumeSliderEl, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, keybindsGridEl, keybindsResetBtn, themeGridEl, eventHudBarEl, eventHudCatEl, eventHudNameEl, eventHudStatEl, tipStickerEl, tipStickerTitleEl, tipStickerBodyEl, tipStickerMetaEl, tipStickerCloseEl, overlayBestLineEl, overlayWinsLineEl, goldenShieldBadgeEl, riskPactBadgeEl, menuSnackBannerEl,
   };
   const U = {
-    loadSettings, saveSettings, getDifficulty, setShadow, areApplesMuted, getGameNow, getWorldNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, getMaxHearts, getDifficultyDropMult, lerp, clamp, easeOutCubic, easeInOutCubic, mixRgb, distToSegment, pointToSegmentDist,
+    loadSettings, saveSettings, getDifficulty, setShadow, areApplesMuted, getGameNow, getWorldNow, getBossNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, getMaxHearts, getDifficultyDropMult, lerp, clamp, easeOutCubic, easeInOutCubic, mixRgb, distToSegment, pointToSegmentDist,
   };
   const Bake = (() => {
     const cache = new Map();

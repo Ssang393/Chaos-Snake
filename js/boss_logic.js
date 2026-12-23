@@ -3,7 +3,7 @@
   const { C, DOM, S, U, Fn, Bake } = App;
   const { BOSS_CENTER_XMIN, BOSS_CENTER_XMAX, BOSS_CENTER_YMIN, BOSS_CENTER_YMAX, BOSS_XMIN, BOSS_XMAX, BOSS_YMIN, BOSS_YMAX, CANVAS_W, CANVAS_H, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, ESCAPE_YMIN, ESCAPE_YMAX, ESCAPE_XMIN, ESCAPE_XMAX } = C;
   const { bossBarEl, bossAppleIconEl, bossScoreEl, bossBestScoreEl, bossHeartsDisplayEl, bossPhaseBadgeEl, bossGoalPillEl, bossGoalLabelEl, bossGoalValEl, bossMeterWrapEl, bossMeterLabelEl, bossMeterFillEl, boardFrame, phaseBadge, eventTimerBadge } = DOM;
-  const { clamp, getWorldNow, getGameNow, getDifficulty, lerp, distToSegment, easeInOutCubic, easeOutCubic } = U;
+  const { clamp, getWorldNow, getBossNow, getGameNow, getDifficulty, lerp, distToSegment, easeInOutCubic, easeOutCubic } = U;
 
   function syncBossHUD() {
     if (!bossBarEl) return;
@@ -35,6 +35,7 @@
       intro: 'ПОЯВЛЕНИЕ',
       prologue: 'ПРОЛОГ',
       rainbow_cutscene: 'ЯБЛОКО!',
+      pizza_intro: 'VS!',
       powerup: 'УСИЛЕНИЕ',
       phase1: `ФАЗА 1 · ${S.snakeBoss.cycle}`,
       transition1to2: '💢 ТАРАН!',
@@ -158,7 +159,7 @@
 
   function spawnBossGrayApple(b) {
     const pos = findFreeBossCell(b, 4, 2);
-    b.grayApples.push({ x: pos.x, y: pos.y, spawnedAt: getWorldNow() });
+    b.grayApples.push({ x: pos.x, y: pos.y, spawnedAt: getBossNow() });
   }
 
   function createSnakeBossState(now) {
@@ -189,6 +190,7 @@
       lastMoveAt: now,
       moveTickMs: 115,
       hurtCooldownUntil: 0,
+      bossTimeBonusMs: 0,
 
       // Интро-анимация с режиссурой
       introStage: 'approach',
@@ -372,7 +374,7 @@
       for (let i = 0; i < b.segments.length - 1; i++) blocked.add(`${b.segments[i].x},${b.segments[i].y}`);
     }
 
-    const now = getWorldNow();
+    const now = getBossNow();
     const bombDanger = new Set();
     if (b && b.bombs) {
       b.bombs.forEach((bm) => {
@@ -426,7 +428,7 @@
       }
 
       if (!isClone && b && b.subState === 'phase2' && b.p2) {
-        const nowAI = getWorldNow();
+        const nowAI = getBossNow();
         const centerDangerous =
           nowAI < b.p2.scorchedUntil || (b.p2.centerBurn && b.p2.centerBurn.phase === 'charge');
         if (centerDangerous) {
@@ -945,7 +947,7 @@
 
   function spawnBossPhase2Apple(b) {
     const avoidCenter =
-      b && b.p2 && (getWorldNow() < b.p2.scorchedUntil || (b.p2.centerBurn && b.p2.centerBurn.phase === 'charge'));
+      b && b.p2 && (getBossNow() < b.p2.scorchedUntil || (b.p2.centerBurn && b.p2.centerBurn.phase === 'charge'));
     let pos = findFreeBossCell(b, 4, 2);
     if (avoidCenter) {
       for (let attempt = 0; attempt < 12 && isBossCenterCell(pos.x, pos.y); attempt++) {
@@ -954,7 +956,7 @@
     }
     const hasDecoy = b.grayApples.some((a) => a.isDecoy);
     const isDecoy = !hasDecoy && Math.random() < 0.24;
-    b.grayApples.push({ x: pos.x, y: pos.y, spawnedAt: getWorldNow(), isDecoy, burning: false });
+    b.grayApples.push({ x: pos.x, y: pos.y, spawnedAt: getBossNow(), isDecoy, burning: false });
   }
 
   function spawnPhase2MysteryOrb(now, b) {
@@ -3545,9 +3547,12 @@
         b.camZoom = lerp(b.camZoom, 1.28, dt * 3);
 
         if (wEl >= 820) {
-          // Под чистым белым экраном переходим в усиленную Фазу 1!
-          b.subState = 'phase1';
+          // Под чистым белым экраном запускаем вступительную заставку Pizza Tower!
+          b.subState = 'pizza_intro';
           b.subStartAt = now;
+          b.ptSil1Played = false;
+          b.ptSil2Played = false;
+          b.ptTitlePlayed = false;
           b.form = 'powered';
           b.powered = true;
           b.bossScore += 1;
@@ -3581,17 +3586,47 @@
 
           b.playerGoalScore = 0;
           b.grayApples = [];
-          spawnBossGrayApple(b);
-          spawnBossGrayApple(b);
-          b.nextAttackAt = now + 950;
-          b.lastMoveAt = now;
           b.clashBolt = [];
-          S.lastTickTime = getGameNow();
-          S.flashColor = '#ffffff';
-          S.flashAlpha = 1; // Плавно рассеивается через updateEffects!
           syncBossHUD();
-          Fn.showEventToast('🔥 ФАЗА 1: СИЛА УКРАДЕНА!', 'Набери 10 серых яблок (0/10) и выживи!', '#ff3b30');
         }
+      }
+      return;
+    }
+
+    // --------------------------------------------------------
+    // 2A-2. ИНТРО В СТИЛЕ PIZZA TOWER (силуэты на белом фоне + VS-карточка)
+    // --------------------------------------------------------
+    if (b.subState === 'pizza_intro') {
+      const elapsed = now - b.subStartAt;
+      if (!b.ptSil1Played) {
+        b.ptSil1Played = true;
+        if (window.SnakeAudio.playPizzaTowerSil) window.SnakeAudio.playPizzaTowerSil(false);
+      }
+      if (!b.ptSil2Played && elapsed >= 550) {
+        b.ptSil2Played = true;
+        if (window.SnakeAudio.playPizzaTowerSil) window.SnakeAudio.playPizzaTowerSil(true);
+      }
+      if (!b.ptTitlePlayed && elapsed >= 1500) {
+        b.ptTitlePlayed = true;
+        if (window.SnakeAudio.playPizzaTowerTitle) window.SnakeAudio.playPizzaTowerTitle();
+      }
+      if (!b.ptSlamShook && elapsed >= 2250) {
+        b.ptSlamShook = true;
+        S.shakeIntensity = Math.max(S.shakeIntensity, 14);
+      }
+      if (elapsed >= 5300) {
+        b.subState = 'phase1';
+        b.subStartAt = now;
+        b.grayApples = [];
+        spawnBossGrayApple(b);
+        spawnBossGrayApple(b);
+        b.nextAttackAt = now + 950;
+        b.lastMoveAt = now;
+        S.lastTickTime = getGameNow();
+        S.flashColor = '#ffffff';
+        S.flashAlpha = 0.85;
+        syncBossHUD();
+        Fn.showEventToast('🔥 ФАЗА 1: СИЛА УКРАДЕНА!', 'Набери 10 серых яблок (0/10) и выживи!', '#ff3b30');
       }
       return;
     }
