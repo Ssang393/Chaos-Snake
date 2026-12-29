@@ -6441,8 +6441,14 @@
         Fn.spawnParticles(h.x, h.y, '#facc15', 22, 190, 4);
         Fn.tryDropIngredient('dark_crystal', h.x, h.y, 0.55);
         if (Fn.grantEddi) Fn.grantEddi(h.isHell ? 950 : h.isPain ? 800 : 650);
-        if (['normal', 'hard', 'pain', 'hell'].includes(S.settings.difficulty) && Fn.unlockAchievement) {
-          Fn.unlockAchievement('excuse_me_sir');
+        if (['normal', 'hard', 'pain', 'hell'].includes(S.settings.difficulty)) {
+          if (Fn.unlockAchievement) Fn.unlockAchievement('excuse_me_sir');
+          if (!S.isPractice && !S.sandboxAdminUsed && S.artifacts && S.artifacts.consumables && Math.random() < 0.5) {
+            S.artifacts.consumables.compound_v = (S.artifacts.consumables.compound_v || 0) + 1;
+            if (Fn.saveArtifacts) Fn.saveArtifacts();
+            if (window.SnakeAudio.playSerumInject) window.SnakeAudio.playSerumInject();
+            Fn.showEventToast('🧪 +1 СЫВОРОТКА V!', 'Выпала с Хоумлендера!', '#38bdf8');
+          }
         }
         Fn.showEventToast('🏆 ХОУМЛЕНДЕР ПОВЕРЖЕН!', 'Ты пережил ярость Семёрки!', '#22c55e');
         S.homelanderEvent = null;

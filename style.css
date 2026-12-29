@@ -361,11 +361,11 @@ body.chaos-mode .ambient-bg {
   transform: scale(0.98);
 }
 
-.heart.lost.healing svg.heart-ring-svg {
+.heart.healing svg.heart-ring-svg {
   opacity: 1;
 }
 
-.heart.lost.healing svg.heart-green-fill {
+.heart.healing svg.heart-green-fill {
   opacity: 1;
 }
 
@@ -6719,7 +6719,7 @@ body.mobile-swipe-mode #mobile-controls {
     right: max(12px, env(safe-area-inset-right));
   }
 
-  body.mobile-swipe-mode .potion-hud-bar {
+  body.mobile-swipe-mode .potion-hud-bar:not(.hidden) {
     position: fixed;
     bottom: max(14px, env(safe-area-inset-bottom));
     left: max(12px, env(safe-area-inset-left));
@@ -6733,6 +6733,11 @@ body.mobile-swipe-mode #mobile-controls {
     border: 2px solid var(--win-border);
     border-radius: 10px;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+
+  body.mobile-swipe-mode .potion-hud-bar.hidden,
+  body.mobile-swipe-mode .potion-hud-bar:empty {
+    display: none;
   }
 
   body.mobile-swipe-mode .potion-hud-bar .potion-slot-btn {
