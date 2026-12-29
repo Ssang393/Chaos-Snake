@@ -299,10 +299,21 @@ body.chaos-mode .ambient-bg {
 }
 
 .heart svg.heart-base,
+.heart svg.heart-red-fill,
 .heart svg.heart-green-fill {
   position: absolute;
   width: 15px;
   height: 15px;
+}
+
+.heart svg.heart-base {
+  color: rgba(140, 140, 152, 0.38);
+}
+
+.heart svg.heart-red-fill {
+  color: #ff3b30;
+  filter: drop-shadow(0 0 4px rgba(255, 59, 48, 0.5));
+  transition: clip-path 0.14s linear;
 }
 
 .heart svg.heart-green-fill {
@@ -436,6 +447,7 @@ body.chaos-mode .ambient-bg {
     opacity: 0;
     transform: scale(0.93);
   }
+
   100% {
     opacity: 1;
     transform: scale(1);
@@ -1058,6 +1070,321 @@ body.chaos-mode .ambient-bg {
   color: #003c74;
 }
 
+/* Новые 10 мини-игр шара «?» */
+.mg-stage-box {
+  width: 100%;
+  background: #0f172a;
+  border: 2px solid #003c74;
+  border-radius: 4px;
+  padding: 10px;
+  color: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.mg-row-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.mg-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 3px;
+  background: #1e293b;
+  border: 1px solid #475569;
+  color: #e2e8f0;
+}
+
+/* 1. Русская рулетка */
+.rl-chambers {
+  display: flex;
+  gap: 6px;
+}
+
+.rl-shell {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #64748b;
+  background: #1e293b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.rl-shell.live {
+  background: #dc2626;
+  border-color: #fecaca;
+  color: #fff;
+}
+
+.rl-shell.blank {
+  background: #2563eb;
+  border-color: #bfdbfe;
+  color: #fff;
+}
+
+.rl-shell.spent {
+  opacity: 0.28;
+  background: #334155;
+}
+
+/* 2. Дуэль Дикого Запада */
+.duel-arena {
+  width: 100%;
+  height: 110px;
+  background: linear-gradient(180deg, #7c2d12 0%, #c2410c 52%, #92400e 100%);
+  border: 2px solid #451a03;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 22px;
+  position: relative;
+}
+
+.duel-fighter {
+  font-size: 36px;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.5));
+}
+
+.duel-banner {
+  padding: 6px 14px;
+  border-radius: 4px;
+  font-weight: 900;
+  font-size: 16px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 2px solid #94a3b8;
+  color: #fde047;
+}
+
+.duel-banner.fire {
+  background: #dc2626;
+  border-color: #fef08a;
+  color: #ffffff;
+  transform: scale(1.1);
+}
+
+/* 3. Ритм-ноты */
+.rhythm-canvas,
+.runner-canvas {
+  display: block;
+  background: #0b1120;
+  border: 2px solid #334155;
+  border-radius: 4px;
+}
+
+.rhythm-keys {
+  display: grid;
+  grid-template-columns: repeat(4, 64px);
+  gap: 8px;
+}
+
+.rhythm-key {
+  height: 34px;
+  font-size: 16px;
+  font-weight: 900;
+  border-radius: 4px;
+  border: 2px solid #475569;
+  background: #1e293b;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.rhythm-key.hit {
+  background: #22c55e;
+  border-color: #ffffff;
+}
+
+.rhythm-key.miss {
+  background: #ef4444;
+  border-color: #ffffff;
+}
+
+/* 4. Мини-аим */
+.aim-field {
+  width: 340px;
+  max-width: 100%;
+  height: 175px;
+  background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%);
+  border: 2px solid #334155;
+  border-radius: 4px;
+  position: relative;
+  overflow: hidden;
+  cursor: crosshair;
+}
+
+.aim-target {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 900;
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  user-select: none;
+}
+
+.aim-target.good {
+  background: radial-gradient(circle, #ef4444 45%, #991b1b 100%);
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.7);
+}
+
+.aim-target.trap {
+  background: #1e293b;
+  border-color: #94a3b8;
+}
+
+/* 5. Сейф */
+.safe-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.safe-row {
+  display: flex;
+  gap: 5px;
+}
+
+.safe-cell {
+  width: 32px;
+  height: 30px;
+  border-radius: 3px;
+  border: 1.5px solid #475569;
+  background: #1e293b;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.safe-cell.exact {
+  background: #16a34a;
+  border-color: #bbf7d0;
+}
+
+.safe-cell.near {
+  background: #ca8a04;
+  border-color: #fef08a;
+}
+
+.safe-cell.miss {
+  background: #334155;
+  color: #94a3b8;
+}
+
+.safe-pad {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.safe-key {
+  min-width: 34px;
+  height: 30px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* 6 & 7. Лишний и Мемори */
+.mg-tile-grid {
+  display: grid;
+  gap: 5px;
+}
+
+.mg-tile-btn {
+  width: 44px;
+  height: 40px;
+  border-radius: 4px;
+  border: 1.5px solid #003c74;
+  background: linear-gradient(180deg, #ffffff 0%, #dcd8c8 100%);
+  font-size: 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mg-tile-btn.hidden-card {
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 15px;
+}
+
+.mg-tile-btn.good-card {
+  background: #dcfce7;
+  border-color: #16a34a;
+}
+
+.mg-tile-btn.bad-card {
+  background: #fee2e2;
+  border-color: #dc2626;
+}
+
+/* 8. Перетягивание каната */
+.tug-bar {
+  width: 100%;
+  height: 28px;
+  background: linear-gradient(90deg, #dc2626 0%, #334155 50%, #16a34a 100%);
+  border: 2px solid #003c74;
+  border-radius: 4px;
+  position: relative;
+}
+
+.tug-knot {
+  position: absolute;
+  top: -3px;
+  width: 14px;
+  height: 30px;
+  background: #fde047;
+  border: 2px solid #0f172a;
+  border-radius: 3px;
+  transform: translateX(-50%);
+}
+
+/* 9. Слот-машина 777 */
+.slots-row {
+  display: flex;
+  gap: 10px;
+}
+
+.slot-reel {
+  width: 68px;
+  height: 68px;
+  background: #ffffff;
+  border: 3px solid #f59e0b;
+  border-radius: 6px;
+  font-size: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.28);
+}
+
+.slot-reel.locked {
+  border-color: #22c55e;
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.55);
+}
+
 /* === Окно YOU ARE AN IDIOT (Windows XP тролль) === */
 .idiot-overlay {
   position: fixed;
@@ -1089,9 +1416,19 @@ body.chaos-mode .ambient-bg {
 }
 
 @keyframes idiotShake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-8px); }
-  75% { transform: translateX(8px); }
+
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  25% {
+    transform: translateX(-8px);
+  }
+
+  75% {
+    transform: translateX(8px);
+  }
 }
 
 .idiot-stage {
@@ -1106,11 +1443,15 @@ body.chaos-mode .ambient-bg {
 }
 
 @keyframes idiotStrobe {
-  0%, 49% {
+
+  0%,
+  49% {
     background: #ffffff;
     color: #000000;
   }
-  50%, 100% {
+
+  50%,
+  100% {
     background: #000000;
     color: #ffffff;
   }
@@ -2150,6 +2491,28 @@ body.chaos-mode .ambient-bg {
   touch-action: manipulation;
 }
 
+.mobile-dash-btn {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(14, 116, 144, 0.38);
+  color: #e0f2fe;
+}
+
+.mobile-dash-btn.cooldown {
+  border-color: rgba(148, 163, 184, 0.35);
+  background: rgba(15, 23, 42, 0.55);
+  color: #94a3b8;
+}
+
+.mobile-controls.dash-only-mode {
+  justify-content: flex-end;
+}
+
+.mobile-controls.dash-only-mode .dpad,
+.mobile-controls.dash-only-mode .mobile-context-hint,
+.mobile-controls.dash-only-mode #mobile-pause-btn {
+  display: none !important;
+}
+
 /* === Алхимия: слоты зелий в ХУДе и меню создания === */
 .potion-hud-bar {
   display: flex;
@@ -3079,6 +3442,12 @@ body {
   box-shadow: 0 0 9px #facc15;
 }
 
+.led-off {
+  background: #27231e;
+  border: 1px solid #161411;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
 .bezel-right-meta {
   display: flex;
   align-items: center;
@@ -3424,6 +3793,42 @@ body {
 
 .gba-btn.go .ptr {
   color: #fde047;
+}
+
+.gba-btn.save-btn {
+  background: linear-gradient(180deg, #18181b, #09090b);
+  color: #fef08a;
+  border-color: #facc15;
+  box-shadow: 0 3px 0 #713f12, inset 0 0 10px rgba(250, 204, 21, 0.16);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  padding: 8px 12px;
+}
+
+.gba-btn.save-btn:hover {
+  background: linear-gradient(180deg, #27272a, #09090b);
+  border-color: #fde047;
+  color: #ffffff;
+}
+
+.save-btn-icon {
+  width: 17px;
+  height: 17px;
+  image-rendering: pixelated;
+  object-fit: contain;
+  filter: drop-shadow(0 0 4px rgba(250, 204, 21, 0.85));
+}
+
+.save-btn-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fde68a;
+  opacity: 0.9;
 }
 
 .gba-btn.subtle {
@@ -4076,6 +4481,7 @@ body {
    ===================================================================== */
 
 .menu-meta-strip.hidden,
+.victory-crown-badge.hidden,
 .run-loot-line.hidden,
 .summary-killer.hidden,
 .overlay-stats.hidden,
@@ -4084,6 +4490,56 @@ body {
 .menu-card.mode-summary .idle-only,
 .menu-card.mode-summary .menu-meta-strip {
   display: none !important;
+}
+
+.victory-crown-badge {
+  font-family: 'Chakra Petch', monospace;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #1c1008;
+  border: 2px solid #92400e;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.45);
+  animation: victoryPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes victoryPulse {
+
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+.menu-card.mode-victory {
+  border-color: #d97706 !important;
+  box-shadow:
+    inset 0 0 0 2px #fde047,
+    inset 0 0 0 4px #b45309,
+    0 8px 28px rgba(245, 158, 11, 0.35),
+    0 5px 0 rgba(0, 0, 0, 0.45) !important;
+}
+
+.menu-card.mode-victory .menu-title-wrap {
+  border-bottom-color: rgba(217, 119, 6, 0.55) !important;
+}
+
+.menu-card.mode-victory .summary-killer {
+  background: linear-gradient(135deg, #fef3c7, #fde68a) !important;
+  color: #78350f !important;
+  border-color: #d97706 !important;
+}
+
+.menu-card.mode-victory .overlay-stats {
+  border-color: #d97706 !important;
+  box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.45);
 }
 
 .menu-card {
@@ -5024,6 +5480,7 @@ body[data-theme="onyx"] .menu-title-wrap {
     opacity: 0;
     transform: translateX(-50%) translateY(-22px) scale(0.92);
   }
+
   100% {
     opacity: 1;
     transform: translateX(-50%) translateY(0) scale(1);
@@ -5035,6 +5492,7 @@ body[data-theme="onyx"] .menu-title-wrap {
     opacity: 1;
     transform: translateX(-50%) translateY(0) scale(1);
   }
+
   100% {
     opacity: 0;
     transform: translateX(-50%) translateY(-18px) scale(0.95);
@@ -5994,6 +6452,12 @@ body {
 }
 
 /* ===== МЕНЮ «ПРЕДМЕТЫ» (Гримуар + закрытые Артефакты) ===== */
+body.low-perf-mode .settings-overlay,
+body.low-perf-mode .mg-overlay {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
 .items-card {
   max-width: 420px;
 }
@@ -6216,7 +6680,12 @@ body.mobile-swipe-mode #mobile-controls {
   display: none !important;
 }
 
-.art-power-label {
+.art-power-label,
+.art-weapon-label {
+  display: none;
+}
+
+.art-hud-btn.weapon-atk-btn {
   display: none;
 }
 
@@ -6250,6 +6719,28 @@ body.mobile-swipe-mode #mobile-controls {
     right: max(12px, env(safe-area-inset-right));
   }
 
+  body.mobile-swipe-mode .potion-hud-bar {
+    position: fixed;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
+    right: auto;
+    z-index: 60;
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+    padding: 5px;
+    background: var(--win-bg);
+    border: 2px solid var(--win-border);
+    border-radius: 10px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  }
+
+  body.mobile-swipe-mode .potion-hud-bar .potion-slot-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+  }
+
   .art-hud-btn {
     width: 40px;
     height: 40px;
@@ -6267,7 +6758,9 @@ body.mobile-swipe-mode #mobile-controls {
     inset: -6px;
   }
 
-  .art-hud-btn.power-btn {
+  .art-hud-btn.power-btn,
+  .art-hud-btn.weapon-atk-btn {
+    display: inline-flex;
     grid-column: 1 / -1;
     width: 100%;
     height: 42px;
@@ -6276,13 +6769,17 @@ body.mobile-swipe-mode #mobile-controls {
     font-weight: 800;
   }
 
-  .art-hud-btn.power-btn .art-power-label {
+  .art-hud-btn.power-btn .art-power-label,
+  .art-hud-btn.weapon-atk-btn .art-weapon-label {
     display: inline;
   }
 
-  body.mobile-swipe-mode .art-hud-btn.power-btn {
+  body.mobile-swipe-mode .art-hud-btn.power-btn,
+  body.mobile-swipe-mode .art-hud-btn.weapon-atk-btn {
     grid-column: auto;
-    width: 44px;
+    width: auto;
+    min-width: 46px;
+    padding: 0 8px;
     height: 40px;
   }
 
@@ -6349,9 +6846,31 @@ body.mobile-swipe-mode #mobile-controls {
   border-color: #78350f;
 }
 
+.art-hud-btn.weapon-atk-btn {
+  background: linear-gradient(180deg, #e0f2fe, #38bdf8);
+  border-color: #0369a1;
+  color: #082f49;
+}
+
+.art-hud-btn.is-weapon-selected {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55), 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
 .art-hud-btn .art-svg {
   width: 26px;
   height: 26px;
+}
+
+.art-sprite-icon {
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+.art-sprite-icon.is-pixel {
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 1px #0f172a) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
 }
 
 .art-hud-btn.is-active {
@@ -6527,9 +7046,14 @@ body.mobile-swipe-mode #mobile-controls {
   gap: 8px;
 }
 
+.art-sprite-icon.is-save-star {
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 1px #713f12) drop-shadow(0 0 2px #0f172a) drop-shadow(0 0 4px rgba(250, 204, 21, 0.75));
+}
+
 .art-card-head .art-svg {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
 }
 
@@ -6555,4 +7079,147 @@ body.mobile-swipe-mode #mobile-controls {
   margin-top: auto;
   display: flex;
   justify-content: flex-end;
+}
+
+/* ===== ПРАЗДНИЧНОЕ ОКНО ПОБЕДЫ (ПОВЕРХ ВСЕХ ТЕМ) ===== */
+.menu-card.mode-won {
+  border-color: #d97706 !important;
+  box-shadow:
+    inset 0 0 0 2px #fde047,
+    0 12px 32px rgba(217, 119, 6, 0.38) !important;
+}
+
+.menu-card.mode-won .menu-title-wrap {
+  border-bottom-color: #f59e0b !important;
+}
+
+.menu-card.mode-won .gba-pixel-title {
+  color: #b45309 !important;
+  text-shadow: 0 1px 0 #fef08a;
+}
+
+body[data-theme="onyx"] .menu-card.mode-won .gba-pixel-title {
+  color: #fde047 !important;
+  text-shadow: 0 2px 10px rgba(250, 204, 21, 0.45);
+}
+
+.menu-card.mode-won .summary-killer,
+body[data-theme="onyx"] .menu-card.mode-won .summary-killer {
+  background: linear-gradient(90deg, #fef3c7, #fde68a) !important;
+  color: #92400e !important;
+  border-color: #d97706 !important;
+}
+
+.menu-card.mode-won .run-loot-line,
+body[data-theme="onyx"] .menu-card.mode-won .run-loot-line {
+  background: #fef9c3 !important;
+  color: #854d0e !important;
+  border-color: #eab308 !important;
+}
+
+/* Кнопка Admin Access на корпусе, урезанная песочница и PIN-окно Konami */
+.hw-admin-btn {
+  background: linear-gradient(180deg, #5b21b6, #3b0764) !important;
+  color: #f3e8ff !important;
+  border-color: #1e1b4b !important;
+}
+
+.hw-admin-btn.active {
+  background: linear-gradient(180deg, #d97706, #92400e) !important;
+  color: #fef3c7 !important;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.55) !important;
+}
+
+.hw-admin-btn.hidden {
+  display: none !important;
+}
+
+.admin-panel.admin-restricted .adm-dev-only {
+  display: none !important;
+}
+
+.admin-panel.admin-restricted .admin-header {
+  background: #23160d;
+  color: #fde68a;
+  border-bottom-color: rgba(245, 158, 11, 0.35);
+}
+
+.admin-pin-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 9, 16, 0.78);
+  padding: 16px;
+}
+
+.admin-pin-overlay.hidden {
+  display: none;
+}
+
+.admin-pin-card {
+  width: min(290px, 100%);
+  padding: 14px 16px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-pin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+}
+
+.admin-pin-head .admin-close {
+  color: #6b5344;
+}
+
+.admin-pin-hint {
+  margin: 0;
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.admin-pin-display {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 6px;
+  text-align: center;
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: #141621;
+  color: #e0aaff;
+  border: 2px solid #2c2029;
+}
+
+.admin-pin-display.shake {
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+
+.admin-pin-err {
+  min-height: 14px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #dc2626;
+  text-align: center;
+}
+
+.admin-pin-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.admin-pin-pad .gba-btn {
+  min-height: 36px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  font-weight: 700;
 }

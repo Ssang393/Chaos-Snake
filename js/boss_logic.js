@@ -659,8 +659,10 @@
 
   function spawnBossPhase1Swords(b, now) {
     const diff = getDifficulty();
-    const totalWaves = clamp(2 + Math.floor(b.cycle * 0.7) + (S.settings.difficulty === 'hell' ? 2 : S.settings.difficulty === 'pain' ? 1 : 0), 2, 6);
-    const warnMs = Math.max(460, Math.round(860 / Math.sqrt(diff.attackSpeedMult)));
+    const isUltraEasy = S.settings.difficulty === 'ultra_easy';
+    const minWaves = isUltraEasy ? 1 : 2;
+    const totalWaves = clamp((isUltraEasy ? 1 : 2) + Math.floor(b.cycle * 0.65) + (S.settings.difficulty === 'hell' ? 2 : S.settings.difficulty === 'pain' ? 1 : 0), minWaves, 6);
+    const warnMs = Math.max(460, Math.round(860 / (isUltraEasy ? diff.attackSpeedMult : Math.sqrt(diff.attackSpeedMult))));
     const sides = ['top', 'left', 'bottom', 'right'];
     const pHead = S.snake[0];
 
@@ -687,7 +689,7 @@
         gap2 = gap1 > (minCoord + maxCoord) / 2 ? minCoord + 3 : maxCoord - 6;
       }
 
-      const laneStep = S.settings.difficulty === 'hell' || b.cycle >= 3 ? 2 : 3;
+      const laneStep = S.settings.difficulty === 'hell' || b.cycle >= 3 ? 2 : S.settings.difficulty === 'ultra_easy' ? 4 : 3;
       const startOffset = waveIdx % 2;
       for (let c = minCoord + startOffset; c <= maxCoord; c += laneStep) {
         if ((c >= gap1 && c <= gap1 + 3) || (c >= gap2 && c <= gap2 + 3)) continue;
@@ -720,11 +722,15 @@
     const bx = (bh.x + 0.5) * S.cellSize;
     const by = (bh.y + 0.5) * S.cellSize;
     const pHead = S.snake[0];
-    const px = (pHead.x + 0.5) * S.cellSize;
-    const py = (pHead.y + 0.5) * S.cellSize;
+    const realPx = (pHead.x + 0.5) * S.cellSize;
+    const realPy = (pHead.y + 0.5) * S.cellSize;
+    const pAim = Fn.getAimTargetPx ? Fn.getAimTargetPx(realPx, realPy, 'random') : { x: realPx, y: realPy };
+    const px = pAim.x;
+    const py = pAim.y;
 
-    const ricCount = clamp(Math.round((2 + Math.min(2, b.cycle - 1)) * diff.countMult), 2, 7);
-    const orbSpeed = 235 * Math.sqrt(diff.attackSpeedMult) + b.cycle * 18;
+    const isUltraEasy = S.settings.difficulty === 'ultra_easy';
+    const ricCount = clamp(Math.round((2 + Math.min(2, b.cycle - 1)) * diff.countMult), isUltraEasy ? 1 : 2, 7);
+    const orbSpeed = 235 * (isUltraEasy ? diff.attackSpeedMult : Math.sqrt(diff.attackSpeedMult)) + b.cycle * 18;
     const baseAng = Math.atan2(py - by, px - bx);
 
     for (let i = 0; i < ricCount; i++) {
@@ -744,7 +750,7 @@
     }
     window.SnakeAudio.playMinosOrbLaunch();
 
-    const laserBursts = b.cycle >= 2 || S.settings.difficulty === 'hell' || S.settings.difficulty === 'pain' ? 3 : 2;
+    const laserBursts = S.settings.difficulty === 'ultra_easy' ? 1 : b.cycle >= 2 || S.settings.difficulty === 'hell' || S.settings.difficulty === 'pain' ? 3 : 2;
     b.activeAttack = {
       kind: 'ricochet_laser',
       startAt: now,
@@ -761,11 +767,14 @@
     const bx = (bh.x + 0.5) * S.cellSize;
     const by = (bh.y + 0.5) * S.cellSize;
     const pHead = S.snake[0];
-    const px = (pHead.x + 0.5) * S.cellSize + S.dir.x * S.cellSize * 2.5;
-    const py = (pHead.y + 0.5) * S.cellSize + S.dir.y * S.cellSize * 2.5;
+    const realPx = (pHead.x + 0.5) * S.cellSize;
+    const realPy = (pHead.y + 0.5) * S.cellSize;
+    const pAim = Fn.getAimTargetPx ? Fn.getAimTargetPx(realPx, realPy, 'random') : { x: realPx, y: realPy, hidden: false };
+    const px = pAim.hidden ? pAim.x : pAim.x + S.dir.x * S.cellSize * 2.5;
+    const py = pAim.hidden ? pAim.y : pAim.y + S.dir.y * S.cellSize * 2.5;
     const aim = Math.atan2(py - by, px - bx);
 
-    const beamCount = S.settings.difficulty === 'hell' || b.cycle >= 3 ? 5 : S.settings.difficulty === 'pain' || b.cycle === 2 ? 4 : 3;
+    const beamCount = S.settings.difficulty === 'hell' || b.cycle >= 3 ? 5 : S.settings.difficulty === 'pain' || b.cycle === 2 ? 4 : S.settings.difficulty === 'ultra_easy' ? 2 : 3;
     const warnMs = Math.max(440, Math.round(760 / Math.sqrt(diff.attackSpeedMult)));
     const fireMs = 280;
 
@@ -799,7 +808,7 @@
       blastUntil: 0,
     };
 
-    const bombCount = clamp(Math.round((4 + b.cycle) * diff.countMult), 3, 11);
+    const bombCount = clamp(Math.round((4 + b.cycle) * diff.countMult), S.settings.difficulty === 'ultra_easy' ? 2 : 3, 11);
     const fuseMs = Math.max(1500, Math.round(2300 / Math.sqrt(diff.attackSpeedMult)));
     for (let i = 0; i < bombCount; i++) {
       const pos = findFreeBossCell(b, 3, 2);
@@ -955,7 +964,8 @@
       }
     }
     const hasDecoy = b.grayApples.some((a) => a.isDecoy);
-    const isDecoy = !hasDecoy && Math.random() < 0.24;
+    const decoyChance = S.settings.difficulty === 'hell' ? 0.36 : S.settings.difficulty === 'ultra_easy' ? 0.1 : S.settings.difficulty === 'easy' ? 0.16 : 0.24;
+    const isDecoy = !hasDecoy && Math.random() < decoyChance;
     b.grayApples.push({ x: pos.x, y: pos.y, spawnedAt: getBossNow(), isDecoy, burning: false });
   }
 
@@ -1196,10 +1206,150 @@
     return orbitals.filter((o) => !o.fired || now < o.fireUntil);
   }
 
+  function clearPhase3Hazards(b, p3) {
+    if (b) {
+      b.swords = [];
+      b.lasers = [];
+      b.ricochets = [];
+    }
+    if (!p3) return;
+    p3.boneFence = [];
+    p3.blasters = [];
+    p3.bones = [];
+    p3.knives = [];
+    p3.meteors = [];
+    p3.hotZones = [];
+    p3.orbitals = [];
+    p3.lightningWaves = [];
+    p3.fireStrips = [];
+    p3.hailDrops = [];
+    p3.mines = [];
+    p3.judgements = [];
+    p3.knightSlashes = [];
+    p3.knightStars = [];
+    p3.flameCones = [];
+    p3.voidZones = [];
+    p3.eyeSweeps = [];
+    p3.snipers = [];
+    p3.midasCells = [];
+    p3.tetrisBlocks = [];
+    p3.glitchStrips = [];
+    p3.virusWorms = [];
+    p3.blackHoles = [];
+    p3.rifts = [];
+    p3.floweyRings = [];
+    p3.pvzZombies = [];
+    p3.jcCuts = [];
+    p3.jcShards = [];
+    p3.shockwaves = [];
+    p3.shadowClones = [];
+  }
+
+  function updateBossCommonProjectiles(b, now, dt, hx, hy) {
+    // Обновление мечей
+    b.swords.forEach((s) => {
+      const el = now - s.spawnAt;
+      if (el >= s.warnMs && !s.slashed) {
+        s.slashed = true;
+        window.SnakeAudio.playBossSwordSlash();
+      }
+      if (s.slashed && el < s.warnMs + s.travelMs) {
+        const st = clamp((el - s.warnMs) / s.travelMs, 0, 1);
+        const sx = lerp(s.x1, s.x2, st);
+        const sy = lerp(s.y1, s.y2, st);
+        if (!s.hitPlayer && Math.hypot(hx - sx, hy - sy) <= S.cellSize * 0.72) {
+          s.hitPlayer = true;
+          Fn.damagePlayer(now, 1, { parryable: true });
+        }
+      }
+    });
+    if (!S.snakeBoss || S.state !== 'playing') return;
+    b.swords = b.swords.filter((s) => now - s.spawnAt < s.warnMs + s.travelMs);
+
+    // Обновление лазеров (с поддержкой обманного доворота на сложности АД)
+    b.lasers.forEach((l) => {
+      const el = now - l.spawnAt;
+      if (el < 0) return;
+      if (l.feintSwitchAt && !l.feinted && now >= l.feintSwitchAt && el < l.warnMs) {
+        l.feinted = true;
+        const lead = l.feintLeadCells !== undefined ? l.feintLeadCells : 2.5;
+        const fAim = Fn.getAimTargetPx ? Fn.getAimTargetPx(hx, hy, 'random') : { x: hx, y: hy, hidden: false };
+        const tx = fAim.hidden ? fAim.x : fAim.x + S.dir.x * S.cellSize * lead;
+        const ty = fAim.hidden ? fAim.y : fAim.y + S.dir.y * S.cellSize * lead;
+        const ang = Math.atan2(ty - l.y1, tx - l.x1) + (l.feintOffset || 0);
+        l.x2 = l.x1 + Math.cos(ang) * 1250;
+        l.y2 = l.y1 + Math.sin(ang) * 1250;
+        Fn.spawnRing(l.x1, l.y1, '#ffd60a', S.cellSize * 1.1);
+        if (window.SnakeAudio.playSniperLock) window.SnakeAudio.playSniperLock();
+      }
+      if (el >= l.warnMs && !l.playedFire) {
+        l.playedFire = true;
+        window.SnakeAudio.playLaserBeam();
+        S.shakeIntensity = Math.max(S.shakeIntensity, 5);
+      }
+      if (el >= l.warnMs && el < l.warnMs + l.fireMs) {
+        if (distToSegment(hx, hy, l.x1, l.y1, l.x2, l.y2) <= S.cellSize * 0.56) {
+          Fn.damagePlayer(now, 1, { parryable: true });
+        }
+      }
+    });
+    if (!S.snakeBoss || S.state !== 'playing') return;
+    b.lasers = b.lasers.filter((l) => now - l.spawnAt < l.warnMs + l.fireMs);
+
+    // Обновление красных рикошетов (на текущей активной арене — BOSS или игровая зона Финала)
+    const ab =
+      b.subState === 'phase3_3' && b.p3
+        ? (() => {
+            const pb = getPhase3PlayableBounds(b.p3);
+            return { xMin: pb.xL, xMax: pb.xR, yMin: pb.yT, yMax: pb.yB };
+          })()
+        : getBossArenaBounds(b);
+    const xMinPx = ab.xMin * S.cellSize + S.cellSize * 0.45;
+    const xMaxPx = (ab.xMax + 1) * S.cellSize - S.cellSize * 0.45;
+    const yMinPx = ab.yMin * S.cellSize + S.cellSize * 0.45;
+    const yMaxPx = (ab.yMax + 1) * S.cellSize - S.cellSize * 0.45;
+    b.ricochets.forEach((r) => {
+      r.trail.push({ x: r.x, y: r.y });
+      if (r.trail.length > 8) r.trail.shift();
+      r.x += r.vx * dt;
+      r.y += r.vy * dt;
+      let bounced = false;
+      if (r.x <= xMinPx) {
+        r.x = xMinPx;
+        r.vx = Math.abs(r.vx);
+        bounced = true;
+      } else if (r.x >= xMaxPx) {
+        r.x = xMaxPx;
+        r.vx = -Math.abs(r.vx);
+        bounced = true;
+      }
+      if (r.y <= yMinPx) {
+        r.y = yMinPx;
+        r.vy = Math.abs(r.vy);
+        bounced = true;
+      } else if (r.y >= yMaxPx) {
+        r.y = yMaxPx;
+        r.vy = -Math.abs(r.vy);
+        bounced = true;
+      }
+      if (bounced) {
+        r.bounces++;
+        window.SnakeAudio.playPinballBounce();
+        Fn.spawnParticles(r.x, r.y, '#ff3b30', 5, 95, 2.5);
+      }
+      if (Math.hypot(hx - r.x, hy - r.y) <= r.radius + S.cellSize * 0.4) {
+        Fn.damagePlayer(now, 1);
+      }
+    });
+    if (!S.snakeBoss || S.state !== 'playing') return;
+    b.ricochets = b.ricochets.filter((r) => r.bounces < r.maxBounces);
+  }
+
   function spawnPhase3BulletHellWave(now, b, p3, pHead) {
     const diff = getDifficulty();
+    const diffId = S.settings.difficulty;
     if (!p3.patternDeck || p3.patternDeck.length === 0) {
-      const fresh = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+      const fresh = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
       for (let i = fresh.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
@@ -1223,120 +1373,229 @@
     const by = b.segments[0] ? (b.segments[0].y + 0.5) * S.cellSize : 15 * S.cellSize;
     const pt = getPhase3DiffTuning();
     const tier = p3.escalationTier || 0;
-    const speedScale = Math.min(pt.speedCap, Math.sqrt(diff.attackSpeedMult) * (1 + tier * 0.03));
-    const cntScale = Math.min(pt.waveCountCap, diff.countMult * (1 + tier * 0.05));
+    const speedScale = Math.min(pt.speedCap, pt.speedBase + tier * pt.speedStep);
+    const cntScale = Math.min(pt.waveCountCap, pt.countScaleBase + tier * pt.countScaleStep);
+    const warnMult = pt.warnMult || 1.0;
+    const isUltraEasy = pt.comboLevel === 0;
+    const isEasyPlus = pt.comboLevel >= 1;
+    const isNormalPlus = pt.comboLevel >= 2;
+    const isHardPlus = pt.comboLevel >= 3;
+    const isPainPlus = pt.comboLevel >= 4;
+    const isHell = pt.comboLevel >= 5;
+    const calcWarn = (baseMs, floorMs = 360) =>
+      Math.max(floorMs, Math.round((baseMs * warnMult) / Math.max(0.85, 1 + (speedScale - 1) * 0.45)));
+    const leadStep = isHell ? 3 : isHardPlus ? 2 : isNormalPlus ? 1 : 0;
+    const perpX = -S.dir.y;
+    const perpY = S.dir.x;
+    const ricCap = isHell ? 6 : 5;
 
     if (kind === 0) {
-      // 1) Минос Прайм: "JUDGEMENT!" взрывной круг + крестообразные лучи
-      const offX = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 3));
-      const offY = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 3));
-      const tx = clamp(pHead.x + offX, xL + 3, xR - 3);
-      const ty = clamp(pHead.y + offY, yT + 3, yB - 3);
-      p3.judgements.push({
-        cx: (tx + 0.5) * S.cellSize,
-        cy: (ty + 0.5) * S.cellSize,
-        startTime: now,
-        warnMs: Math.max(540, Math.round(820 / speedScale)),
-        radius: S.cellSize * 2.5,
-        boomed: false,
-      });
-      for (let k = -1; k <= 1; k += 2) {
-        const ang = Math.atan2(py - by, px - bx) + k * 0.28;
-        b.lasers.push({
-          x1: bx,
-          y1: by,
-          x2: bx + Math.cos(ang) * 1100,
-          y2: by + Math.sin(ang) * 1100,
-          spawnAt: now + 120,
-          warnMs: Math.max(520, Math.round(780 / speedScale)),
-          fireMs: 260,
-          playedFire: false,
+      // 1) Минос Прайм: "JUDGEMENT!" + лазеры (на Аду: ловит оба поворота + доворот лазеров!)
+      const jCount = isUltraEasy ? 1 : isHell ? 4 : isHardPlus ? 3 : isNormalPlus ? 2 : 1;
+      const jWarnMs = calcWarn(760, 420);
+      for (let i = 0; i < jCount; i++) {
+        let tx;
+        let ty;
+        if (i === 0) {
+          tx = clamp(pHead.x + S.dir.x * leadStep, xL + 2, xR - 2);
+          ty = clamp(pHead.y + S.dir.y * leadStep, yT + 2, yB - 2);
+        } else if (isHell && (i === 1 || i === 2)) {
+          // Закрывает боковые отвороты вокруг точки упреждения
+          const sideSign = i === 1 ? 1 : -1;
+          tx = clamp(pHead.x + S.dir.x * 2 + perpX * 3 * sideSign, xL + 2, xR - 2);
+          ty = clamp(pHead.y + S.dir.y * 2 + perpY * 3 * sideSign, yT + 2, yB - 2);
+        } else {
+          tx = clamp(xL + 2 + Math.floor(Math.random() * Math.max(4, xR - xL - 4)), xL + 2, xR - 2);
+          ty = clamp(yT + 2 + Math.floor(Math.random() * Math.max(4, yB - yT - 4)), yT + 2, yB - 2);
+        }
+        p3.judgements.push({
+          cx: (tx + 0.5) * S.cellSize,
+          cy: (ty + 0.5) * S.cellSize,
+          startTime: now + i * (isHell ? 110 : 160),
+          warnMs: jWarnMs,
+          radius: S.cellSize * (isUltraEasy ? 2.15 : 2.55),
+          boomed: false,
         });
+      }
+      const laserHalfSpan = isUltraEasy ? -1 : isNormalPlus ? 1 : 0; // на ЛЕГКО 1 луч, на УЛЬТРА 0, на НОРМ+ веер
+      if (laserHalfSpan >= 0) {
+        const lWarnMs = isHell ? 740 : calcWarn(720, 420);
+        for (let k = -laserHalfSpan; k <= laserHalfSpan; k++) {
+          const initAng = Math.atan2(py - by, px - bx) + (isHell ? k * 0.42 : k * 0.25);
+          b.lasers.push({
+            x1: bx,
+            y1: by,
+            x2: bx + Math.cos(initAng) * 1250,
+            y2: by + Math.sin(initAng) * 1250,
+            spawnAt: now + 80,
+            warnMs: lWarnMs,
+            fireMs: isUltraEasy ? 200 : 260,
+            playedFire: false,
+            feintSwitchAt: isHell ? now + 330 : 0,
+            feintLeadCells: 2.5,
+            feintOffset: k * 0.22,
+          });
+        }
+        if (isHell) {
+          // Дополнительный 4-й луч прямо в спину/зазор
+          const extraAng = Math.atan2(py - by, px - bx) - 0.14;
+          b.lasers.push({
+            x1: bx,
+            y1: by,
+            x2: bx + Math.cos(extraAng) * 1250,
+            y2: by + Math.sin(extraAng) * 1250,
+            spawnAt: now + 80,
+            warnMs: lWarnMs,
+            fireMs: 260,
+            playedFire: false,
+            feintSwitchAt: now + 350,
+            feintLeadCells: 3.5,
+            feintOffset: 0.12,
+          });
+        }
       }
       window.SnakeAudio.playMinosJudgementCharge();
     } else if (kind === 1) {
-      // 2) Рокочущий Рыцарь: диагональные разрезы экрана + мечи-звёзды
-      const sCount = clamp(Math.round(3 * cntScale), 2, 5);
-      const warnMs = Math.max(460, Math.round(700 / speedScale));
+      // 2) Рокочущий Рыцарь: разрезы + мечи-звёзды (на Аду: узкий коридор + самонаводящаяся звезда!)
+      const sCount = isUltraEasy ? 2 : clamp(Math.round(3.5 * cntScale), 2, 6);
+      const warnMs = calcWarn(680, 390);
       for (let i = 0; i < sCount; i++) {
-        const cx = clamp(px + (Math.random() - 0.5) * S.cellSize * 12, (xL + 2) * S.cellSize, (xR - 2) * S.cellSize);
-        const cy = clamp(py + (Math.random() - 0.5) * S.cellSize * 12, (yT + 2) * S.cellSize, (yB - 2) * S.cellSize);
-        const ang = (Math.PI * i) / sCount + (Math.random() - 0.5) * 0.35;
+        let cx = i === 0
+          ? clamp(px + (Math.random() - 0.5) * S.cellSize * 3, (xL + 2) * S.cellSize, (xR - 2) * S.cellSize)
+          : (xL + 2 + Math.random() * Math.max(4, xR - xL - 4)) * S.cellSize;
+        let cy = i === 0
+          ? clamp(py + (Math.random() - 0.5) * S.cellSize * 3, (yT + 2) * S.cellSize, (yB - 2) * S.cellSize)
+          : (yT + 2 + Math.random() * Math.max(4, yB - yT - 4)) * S.cellSize;
+        const ang = (Math.PI * i) / sCount + (Math.random() - 0.5) * 0.28;
+        if (isUltraEasy && Math.hypot(px - cx, py - cy) < S.cellSize * 1.4) {
+          cx += -Math.sin(ang) * S.cellSize * 1.6;
+          cy += Math.cos(ang) * S.cellSize * 1.6;
+        }
         p3.knightSlashes.push({
-          x1: cx - Math.cos(ang) * 420,
-          y1: cy - Math.sin(ang) * 420,
-          x2: cx + Math.cos(ang) * 420,
-          y2: cy + Math.sin(ang) * 420,
-          startTime: now + i * 90,
+          x1: cx - Math.cos(ang) * 650,
+          y1: cy - Math.sin(ang) * 650,
+          x2: cx + Math.cos(ang) * 650,
+          y2: cy + Math.sin(ang) * 650,
+          startTime: now + i * (isUltraEasy ? 140 : 75),
           warnMs,
           cutMs: 220,
           slashed: false,
         });
       }
-      const starCnt = clamp(Math.round(5 * cntScale), 4, 8);
+      const starCnt = isUltraEasy ? 2 : isHell ? 8 : clamp(Math.round(5.5 * cntScale), 3, 9);
       for (let i = 0; i < starCnt; i++) {
-        const sx = (xR - 1) * S.cellSize;
-        const sy = (yT + 2 + Math.random() * (yB - yT - 4)) * S.cellSize;
-        const ang = Math.PI + (Math.random() - 0.5) * 0.85;
-        const spd = (175 + Math.random() * 65) * speedScale;
+        const fromTopBottom = i % 3 !== 0;
+        const sx = fromTopBottom
+          ? (xL + 1 + Math.random() * Math.max(4, xR - xL - 2)) * S.cellSize
+          : (xR - 0.5) * S.cellSize;
+        const sy = fromTopBottom
+          ? (i % 2 === 0 ? yT - 0.5 : yB + 0.5) * S.cellSize
+          : (yT + 1 + Math.random() * Math.max(4, yB - yT - 2)) * S.cellSize;
+        const aimSpread = isUltraEasy ? 0.85 : isHell ? 0.38 : 0.55;
+        const aimAng = Math.atan2(py - sy, px - sx) + (Math.random() - 0.5) * aimSpread;
+        const spd = (185 + Math.random() * 65) * speedScale;
         p3.knightStars.push({
           x: sx,
           y: sy,
-          vx: Math.cos(ang) * spd,
-          vy: Math.sin(ang) * spd,
+          vx: Math.cos(aimAng) * spd,
+          vy: Math.sin(aimAng) * spd,
           size: S.cellSize * 0.72,
           rot: Math.random() * Math.PI * 2,
-          vrot: (Math.random() < 0.5 ? 1 : -1) * 4.5,
+          vrot: (Math.random() < 0.5 ? 1 : -1) * 5,
           crimson: i % 2 === 1,
           bornAt: now,
+          homingTurnAt: isHell && i < 2 ? now + 520 : 0,
         });
       }
       window.SnakeAudio.playBossSwordWarn();
     } else if (kind === 2) {
-      // 3) Санс: перекрёстные Гастер-Бластеры + движущаяся стена костей
-      const bCount = clamp(Math.round(2.5 * cntScale), 2, 4);
-      const chargeDur = Math.max(480, Math.round(740 / speedScale));
+      // 3) Санс: Гастер-Бластеры + стена костей (на Аду: бластеры с финтом + ножницы из 2 стен костей!)
+      const bCount = isUltraEasy ? 1 : clamp(Math.round(3 * cntScale), 2, 5);
+      const chargeDur = isHell ? 760 : calcWarn(700, 420);
       for (let i = 0; i < bCount; i++) {
-        const edge = i % 3;
-        const gbx = edge === 1 ? (xL - 1) * S.cellSize : (xL + 4 + Math.random() * (xR - xL - 8)) * S.cellSize;
-        const gby = edge === 0 ? (yT - 1) * S.cellSize : edge === 2 ? (yB + 2) * S.cellSize : (yT + 3 + Math.random() * (yB - yT - 6)) * S.cellSize;
+        const edge = i % 4;
+        const gbx =
+          edge === 0 ? (xL - 1) * S.cellSize :
+          edge === 1 ? (xR + 1) * S.cellSize :
+          (xL + 2 + Math.random() * Math.max(4, xR - xL - 4)) * S.cellSize;
+        const gby =
+          edge === 2 ? (yT - 1) * S.cellSize :
+          edge === 3 ? (yB + 2) * S.cellSize :
+          (yT + 2 + Math.random() * Math.max(4, yB - yT - 4)) * S.cellSize;
+        const useLead = isHardPlus && i % 2 === 1;
+        const fakeOffset = isHell && i < 2 ? (i % 2 === 0 ? 0.36 : -0.36) : 0;
+        const gbAim = Fn.getAimTargetPx ? Fn.getAimTargetPx(px, py, 'random') : { x: px, y: py, hidden: false };
+        const leadX = gbAim.hidden ? gbAim.x : gbAim.x + S.dir.x * S.cellSize * (useLead ? 2.5 : 0);
+        const leadY = gbAim.hidden ? gbAim.y : gbAim.y + S.dir.y * S.cellSize * (useLead ? 2.5 : 0);
         p3.blasters.push({
           x: gbx,
           y: gby,
-          angle: Math.atan2(py - gby, px - gbx),
-          spawnedAt: now + i * 150,
+          angle: Math.atan2(leadY - gby, leadX - gbx) + fakeOffset,
+          spawnedAt: now + i * 130,
           chargeDuration: chargeDur,
-          beamDuration: 320,
+          beamDuration: isUltraEasy ? 240 : 320,
           fired: false,
+          feintSwitchAt: isHell && i < 2 ? now + i * 130 + Math.round(chargeDur * 0.5) : 0,
+          feintLeadCells: 2.8,
+          feintOffset: 0,
         });
       }
       const horiz = Math.random() < 0.5;
-      const bSpeed = 205 * speedScale;
-      const gapCenter = horiz ? yT + 5 + Math.random() * (yB - yT - 10) : xL + 5 + Math.random() * (xR - xL - 10);
+      const bSpeed = (isUltraEasy ? 175 : 220) * speedScale;
+      const gapHalf = isUltraEasy ? 3.5 : isEasyPlus && !isNormalPlus ? 3.0 : isPainPlus ? 2.0 : 2.3;
+      const gapCenter = horiz ? yT + 4 + Math.random() * Math.max(2, yB - yT - 8) : xL + 4 + Math.random() * Math.max(2, xR - xL - 8);
       p3.bones.push({
         horizontal: horiz,
         x: horiz ? xL * S.cellSize - 14 : xL * S.cellSize,
         y: horiz ? yT * S.cellSize : yT * S.cellSize - 14,
         vx: horiz ? bSpeed : 0,
         vy: horiz ? 0 : bSpeed,
-        gapMin: (gapCenter - 2.4) * S.cellSize,
-        gapMax: (gapCenter + 2.4) * S.cellSize,
+        gapMin: (gapCenter - gapHalf) * S.cellSize,
+        gapMax: (gapCenter + gapHalf) * S.cellSize,
         xMinPx: xL * S.cellSize,
         xMaxPx: (xR + 1) * S.cellSize,
         yMinPx: yT * S.cellSize,
         yMaxPx: (yB + 1) * S.cellSize,
+        startAt: now,
       });
+      if (isPainPlus) {
+        // Вторая перпендикулярная стена костей ("ножницы")
+        const horiz2 = !horiz;
+        const gapCenter2 = horiz2 ? yT + 4 + Math.random() * Math.max(2, yB - yT - 8) : xL + 4 + Math.random() * Math.max(2, xR - xL - 8);
+        p3.bones.push({
+          horizontal: horiz2,
+          x: horiz2 ? xL * S.cellSize - 14 : xL * S.cellSize,
+          y: horiz2 ? yT * S.cellSize : yT * S.cellSize - 14,
+          vx: horiz2 ? bSpeed * 0.92 : 0,
+          vy: horiz2 ? 0 : bSpeed * 0.92,
+          gapMin: (gapCenter2 - gapHalf) * S.cellSize,
+          gapMax: (gapCenter2 + gapHalf) * S.cellSize,
+          xMinPx: xL * S.cellSize,
+          xMaxPx: (xR + 1) * S.cellSize,
+          yMinPx: yT * S.cellSize,
+          yMaxPx: (yB + 1) * S.cellSize,
+          startAt: now + (isHell ? 480 : 620),
+        });
+      }
       window.SnakeAudio.playGasterCharge();
     } else if (kind === 3) {
-      // 4) Дио ZA WARUDO: кольцо ножей + рикошетящий Бетоноукладчик
-      const kCount = clamp(Math.round(6 * cntScale), 4, 9);
+      // 4) Дио ZA WARUDO: кольцо ножей (на Аду: Бетоноукладчик + ножи перехватывают выход из кольца!)
+      const kCount = isUltraEasy ? 4 : clamp(Math.round(7 * cntScale), 5, 11);
+      const centerX = clamp(px, (xL + 2) * S.cellSize, (xR - 2) * S.cellSize);
+      const centerY = clamp(py, (yT + 2) * S.cellSize, (yB - 2) * S.cellSize);
+      const gapAng = Math.atan2(((yT + yB) * 0.5 + 0.5) * S.cellSize - centerY, ((xL + xR) * 0.5 + 0.5) * S.cellSize - centerX);
+      const gapWidth = isUltraEasy ? 0.95 : !isNormalPlus ? 0.78 : isPainPlus ? 0.44 : 0.52;
+      const ringDist = isUltraEasy ? 205 : 185;
+      const kWarnMs = calcWarn(540, 340);
       for (let i = 0; i < kCount; i++) {
-        const angFromPlayer = (Math.PI * 2 * i) / kCount + Math.random() * 0.25;
-        const kx = clamp(px + Math.cos(angFromPlayer) * 195, (xL + 1) * S.cellSize, (xR - 1) * S.cellSize);
-        const ky = clamp(py + Math.sin(angFromPlayer) * 195, (yT + 1) * S.cellSize, (yB - 1) * S.cellSize);
-        const isRoller = i === 0 && (S.settings.difficulty === 'hell' || S.settings.difficulty === 'pain' || Math.random() < 0.45);
-        const spd = (isRoller ? 255 : 490) * speedScale;
-        const aim = Math.atan2(py - ky, px - kx);
+        const angFromPlayer = (Math.PI * 2 * i) / kCount;
+        const diffGap = Math.abs(Math.atan2(Math.sin(angFromPlayer - gapAng), Math.cos(angFromPlayer - gapAng)));
+        if (diffGap < gapWidth) continue;
+        const kx = clamp(centerX + Math.cos(angFromPlayer) * ringDist, (xL + 0.5) * S.cellSize, (xR + 0.5) * S.cellSize);
+        const ky = clamp(centerY + Math.sin(angFromPlayer) * ringDist, (yT + 0.5) * S.cellSize, (yB + 0.5) * S.cellSize);
+        const isRoller = !isHell && isNormalPlus && i === 0 && (isPainPlus || (isHardPlus ? Math.random() < 0.75 : Math.random() < 0.4));
+        const spd = (isRoller ? 270 : 480) * speedScale;
+        const aim = Math.atan2(centerY - ky, centerX - kx);
         p3.knives.push({
           x: kx,
           y: ky,
@@ -1344,22 +1603,62 @@
           vy: Math.sin(aim) * spd,
           angle: aim,
           spawnedAt: now,
-          warnMs: 460,
+          warnMs: kWarnMs,
           isRoller,
-          bouncesLeft: isRoller ? 2 : 0,
+          bouncesLeft: isRoller ? 3 : 0,
         });
+      }
+      if (isHell) {
+        // Каверзный Роллер-перехватчик прямо по вектору побега из кольца + 2 ножа вдогонку!
+        const trapX = clamp(centerX + Math.cos(gapAng) * 210, (xL + 1) * S.cellSize, (xR - 1) * S.cellSize);
+        const trapY = clamp(centerY + Math.sin(gapAng) * 210, (yT + 1) * S.cellSize, (yB - 1) * S.cellSize);
+        const trapAim = Math.atan2(centerY - trapY, centerX - trapX);
+        const rollerSpd = 295 * speedScale;
+        p3.knives.push({
+          x: trapX,
+          y: trapY,
+          vx: Math.cos(trapAim) * rollerSpd,
+          vy: Math.sin(trapAim) * rollerSpd,
+          angle: trapAim,
+          spawnedAt: now,
+          warnMs: kWarnMs + 220,
+          isRoller: true,
+          bouncesLeft: 3,
+        });
+        for (const sideAng of [-0.28, 0.28]) {
+          const a2 = gapAng + sideAng;
+          const kx2 = clamp(centerX + Math.cos(a2) * 195, (xL + 0.5) * S.cellSize, (xR + 0.5) * S.cellSize);
+          const ky2 = clamp(centerY + Math.sin(a2) * 195, (yT + 0.5) * S.cellSize, (yB + 0.5) * S.cellSize);
+          const aim2 = Math.atan2(centerY - ky2, centerX - kx2);
+          p3.knives.push({
+            x: kx2,
+            y: ky2,
+            vx: Math.cos(aim2) * 510 * speedScale,
+            vy: Math.sin(aim2) * 510 * speedScale,
+            angle: aim2,
+            spawnedAt: now,
+            warnMs: kWarnMs + 260,
+            isRoller: false,
+            bouncesLeft: 0,
+          });
+        }
       }
       window.SnakeAudio.playKnifeSpawn();
     } else if (kind === 4) {
-      // 5) Огненные линии (зелёное яблоко) + Небесные орбиталки
-      const fCount = clamp(Math.round(2.5 * cntScale), 2, 4);
+      // 5) Огненные линии + Орбиталки (на Аду: 2-я волна поперёк на свободные зоны!)
+      const fCount = isUltraEasy ? 1 : clamp(Math.round(3 * cntScale), 2, 5);
       const horiz = Math.random() < 0.5;
       const used = new Set();
+      const playerLine = horiz ? clamp(pHead.y, yT, yB) : clamp(pHead.x, xL, xR);
+      const fWarnMs = calcWarn(720, 420);
       for (let i = 0; i < fCount; i++) {
-        let cellCoord = horiz
-          ? yT + 2 + Math.floor(Math.random() * (yB - yT - 3))
-          : xL + 2 + Math.floor(Math.random() * Math.max(4, xR - xL - 4));
-        if (used.has(cellCoord)) cellCoord += 2;
+        let cellCoord =
+          i === 0
+            ? playerLine
+            : horiz
+            ? yT + 1 + Math.floor(Math.random() * Math.max(3, yB - yT - 1))
+            : xL + 1 + Math.floor(Math.random() * Math.max(3, xR - xL - 1));
+        while (used.has(cellCoord)) cellCoord = horiz ? clamp(cellCoord + 2, yT, yB) : clamp(cellCoord + 2, xL, xR);
         used.add(cellCoord);
         p3.fireStrips.push({
           horizontal: horiz,
@@ -1368,78 +1667,131 @@
           xMax: xR,
           yMin: yT,
           yMax: yB,
-          startAt: now + i * 110,
-          warnMs: Math.max(520, Math.round(760 / speedScale)),
-          activeMs: 1100,
+          startAt: now + i * 95,
+          warnMs: fWarnMs,
+          activeMs: isUltraEasy ? 850 : 1100,
           played: false,
         });
       }
-      p3.orbitals.push({
-        tx: clamp(pHead.x + Math.floor((Math.random() - 0.5) * 8), xL + 2, xR - 2),
-        ty: clamp(pHead.y + Math.floor((Math.random() - 0.5) * 8), yT + 2, yB - 2),
-        skyY: FINAL_YMIN * S.cellSize - 90,
-        startTime: now + 180,
-        warnMs: Math.max(660, Math.round(920 / speedScale)),
-        fired: false,
-        fireUntil: 0,
-        radiusScale: 1.1,
-        beamScale: 1.25,
-        blastDur: 400,
-      });
+      if (isHell) {
+        // Ложная передышка: вторая волна перпендикулярно с задержкой
+        for (let s = 0; s < 2; s++) {
+          const crossCoord = s === 0
+            ? clamp(horiz ? pHead.x + perpX * 2 : pHead.y + perpY * 2, horiz ? xL : yT, horiz ? xR : yB)
+            : clamp(horiz ? pHead.x - perpX * 3 : pHead.y - perpY * 3, horiz ? xL : yT, horiz ? xR : yB);
+          p3.fireStrips.push({
+            horizontal: !horiz,
+            posCell: crossCoord,
+            xMin: xL,
+            xMax: xR,
+            yMin: yT,
+            yMax: yB,
+            startAt: now + 420 + s * 90,
+            warnMs: fWarnMs,
+            activeMs: 1050,
+            played: false,
+          });
+        }
+      }
+      if (isNormalPlus) {
+        const orbCnt = isHell ? 3 : isHardPlus ? 2 : 1;
+        for (let oi = 0; oi < orbCnt; oi++) {
+          p3.orbitals.push({
+            tx: oi === 0 ? clamp(pHead.x + S.dir.x * leadStep, xL + 1, xR - 1) : clamp(xL + 2 + Math.floor(Math.random() * Math.max(4, xR - xL - 4)), xL + 1, xR - 1),
+            ty: oi === 0 ? clamp(pHead.y + S.dir.y * leadStep, yT + 1, yB - 1) : clamp(yT + 2 + Math.floor(Math.random() * Math.max(4, yB - yT - 4)), yT + 1, yB - 1),
+            skyY: FINAL_YMIN * S.cellSize - 90,
+            startTime: now + 150 + oi * 180,
+            warnMs: calcWarn(860, 480),
+            fired: false,
+            fireUntil: 0,
+            radiusScale: isHardPlus ? 1.12 : 0.96,
+            beamScale: 1.25,
+            blastDur: 400,
+          });
+        }
+      }
       window.SnakeAudio.playSpikeWarn();
       window.SnakeAudio.playLaserCharge();
     } else if (kind === 5) {
-      // 6) Молниевый шторм (геометрический X-крест) + красные рикошеты
+      // 6) Молниевый шторм + рикошеты (на Аду: + и сразу следом ×, чтобы не стоять рядом!)
       const cells = [];
-      const cx = clamp(pHead.x, xL + 3, xR - 3);
-      const cy = clamp(pHead.y, yT + 3, yB - 3);
-      for (let d = -4; d <= 4; d += 2) {
-        if (d === 0) continue;
-        if (cx + d >= xL && cx + d <= xR && cy + d >= yT && cy + d <= yB) cells.push({ x: cx + d, y: cy + d });
-        if (cx + d >= xL && cx + d <= xR && cy - d >= yT && cy - d <= yB) cells.push({ x: cx + d, y: cy - d });
+      const cx = clamp(pHead.x + S.dir.x * (isHardPlus ? 2 : 0), xL + 1, xR - 1);
+      const cy = clamp(pHead.y + S.dir.y * (isHardPlus ? 2 : 0), yT + 1, yB - 1);
+      const span = isUltraEasy ? 2 : !isNormalPlus ? 3 : 5;
+      for (let d = -span; d <= span; d += 2) {
+        if (cx + d >= xL && cx + d <= xR && cy >= yT && cy <= yB) cells.push({ x: cx + d, y: cy });
+        if (d !== 0 && cx >= xL && cx <= xR && cy + d >= yT && cy + d <= yB) cells.push({ x: cx, y: cy + d });
       }
-      p3.lightningWaves.push({ cells, startTime: now, warnMs: diff.stormWarnMs, struck: false, bolts: [] });
-      for (let ri = 0; ri < 2 && b.ricochets.length < 4; ri++) {
-        const ang = Math.PI + (ri === 0 ? -0.45 : 0.45);
-        const spd = 240 * speedScale;
+      const lWarnMs = Math.round(diff.stormWarnMs * (isUltraEasy ? 1.25 : 1.0));
+      p3.lightningWaves.push({ cells, startTime: now, warnMs: lWarnMs, struck: false, bolts: [] });
+      if (isHell) {
+        const diagCells = [];
+        for (let d = -4; d <= 4; d += 2) {
+          if (cx + d >= xL && cx + d <= xR && cy + d >= yT && cy + d <= yB) diagCells.push({ x: cx + d, y: cy + d });
+          if (d !== 0 && cx + d >= xL && cx + d <= xR && cy - d >= yT && cy - d <= yB) diagCells.push({ x: cx + d, y: cy - d });
+        }
+        p3.lightningWaves.push({ cells: diagCells, startTime: now + 420, warnMs: lWarnMs, struck: false, bolts: [] });
+      }
+      const ricCnt = isUltraEasy ? 0 : !isNormalPlus ? 1 : isHell ? 4 : isHardPlus ? 3 : 2;
+      for (let ri = 0; ri < ricCnt && b.ricochets.length < ricCap; ri++) {
+        const ang = Math.atan2(py - by, px - bx) + (ri - (ricCnt - 1) * 0.5) * 0.45;
+        const spd = 265 * speedScale;
         b.ricochets.push({
-          x: (xR - 2) * S.cellSize,
-          y: (yT + 5 + Math.random() * (yB - yT - 10)) * S.cellSize,
+          x: (xR - 1) * S.cellSize,
+          y: (yT + 3 + Math.random() * Math.max(4, yB - yT - 6)) * S.cellSize,
           vx: Math.cos(ang) * spd,
           vy: Math.sin(ang) * spd,
           radius: S.cellSize * 0.45,
           bounces: 0,
-          maxBounces: 4,
+          maxBounces: isUltraEasy || !isNormalPlus ? 3 : 5,
           trail: [],
         });
       }
       window.SnakeAudio.playTimerTick(true);
     } else if (kind === 6) {
-      // 7) Ледяной град сверху + падающие метеориты с тлеющей землёй
-      const hCount = clamp(Math.round(5 * cntScale), 3, 8);
+      // 7) Ледяной град + метеоры (на Аду: добор по боковым поворотам от линии курса!)
+      const hCount = isUltraEasy ? 3 : clamp(Math.round(6 * cntScale), 4, 10);
+      const hWarnMs = calcWarn(540, 320);
       for (let i = 0; i < hCount; i++) {
-        const hxCell = clamp(xL + 2 + Math.floor(Math.random() * Math.max(5, xR - xL - 4)), xL + 1, xR - 1);
-        const hyCell = clamp(yT + 3 + Math.floor(Math.random() * (yB - yT - 5)), yT + 2, yB - 2);
+        const hxCell = clamp(xL + Math.floor(((i + 0.5) / hCount) * (xR - xL + 1)) + Math.floor((Math.random() - 0.5) * 2), xL, xR);
+        const hyCell = clamp(yT + 1 + Math.floor(Math.random() * Math.max(3, yB - yT - 1)), yT + 1, yB - 1);
         p3.hailDrops.push({
           x: (hxCell + 0.5) * S.cellSize,
           y: (yT - 2) * S.cellSize,
           targetY: (hyCell + 0.5) * S.cellSize,
           tx: hxCell,
           ty: hyCell,
-          vy: (480 + Math.random() * 140) * speedScale,
-          startAt: now + i * 75,
-          warnMs: Math.max(380, Math.round(560 / speedScale)),
+          vy: (490 + Math.random() * 130) * speedScale,
+          startAt: now + i * (isUltraEasy ? 130 : 65),
+          warnMs: hWarnMs,
           impacted: false,
         });
       }
-      const mCount = clamp(Math.round(2.5 * cntScale), 2, 4);
-      const fallDur = Math.max(480, Math.round(780 / speedScale));
+      if (isHell) {
+        [1, -1].forEach((side, idx) => {
+          const tx = clamp(pHead.x + S.dir.x * 3 + perpX * 2 * side, xL + 1, xR - 1);
+          const ty = clamp(pHead.y + S.dir.y * 3 + perpY * 2 * side, yT + 1, yB - 1);
+          p3.hailDrops.push({
+            x: (tx + 0.5) * S.cellSize,
+            y: (yT - 2) * S.cellSize,
+            targetY: (ty + 0.5) * S.cellSize,
+            tx,
+            ty,
+            vy: 640 * speedScale,
+            startAt: now + 380 + idx * 80,
+            warnMs: 360,
+            impacted: false,
+          });
+        });
+      }
+      const mCount = isUltraEasy ? 1 : !isNormalPlus ? 2 : isHell ? 5 : clamp(Math.round(3 * cntScale), 2, 5);
+      const fallDur = calcWarn(740, 420);
       for (let i = 0; i < mCount; i++) {
         p3.meteors.push({
-          tx: clamp(pHead.x + Math.floor((Math.random() - 0.5) * 12), xL + 1, xR - 1),
-          ty: clamp(pHead.y + Math.floor((Math.random() - 0.5) * 12), yT + 1, yB - 1),
+          tx: i === 0 ? clamp(pHead.x + S.dir.x * leadStep, xL + 1, xR - 1) : clamp(xL + 1 + Math.floor(Math.random() * Math.max(3, xR - xL - 1)), xL + 1, xR - 1),
+          ty: i === 0 ? clamp(pHead.y + S.dir.y * leadStep, yT + 1, yB - 1) : clamp(yT + 1 + Math.floor(Math.random() * Math.max(3, yB - yT - 1)), yT + 1, yB - 1),
           skyY: FINAL_YMIN * S.cellSize - 80,
-          startTime: now + i * 130,
+          startTime: now + i * 115,
           fallDuration: fallDur,
           impacted: false,
         });
@@ -1447,18 +1799,23 @@
       window.SnakeAudio.playIceHail();
       window.SnakeAudio.playMeteorFall();
     } else if (kind === 7) {
-      // 8) Клинки Змеи 2: перекрёстные клещи с проходом
-      const count = clamp(Math.round(5 * cntScale), 3, 8);
-      const warnMs = Math.max(380, Math.round(620 / speedScale));
-      const travelMs = Math.max(300, Math.round(450 / speedScale));
+      // 8) Клинки Змеи 2 (на Аду: закрывающий продольный клинок-ловушка сбоку с задержкой!)
+      const count = isUltraEasy ? 2 : !isNormalPlus ? 3 : clamp(Math.round(5.5 * cntScale), 4, 9);
+      const warnMs = calcWarn(580, 340);
+      const travelMs = Math.max(260, Math.round(420 / speedScale));
       for (let i = 0; i < count; i++) {
         const horiz = i % 2 === 0;
         const fromA = Math.random() < 0.5;
-        const slot = horiz
-          ? (yT + 2 + Math.floor(Math.random() * (yB - yT - 3)) + 0.5) * S.cellSize
-          : (xL + 2 + Math.floor(Math.random() * Math.max(4, xR - xL - 4)) + 0.5) * S.cellSize;
-        const px1 = horiz ? (fromA ? xL * S.cellSize - 18 : xR * S.cellSize + 18) : slot;
-        const py1 = horiz ? slot : (fromA ? yT * S.cellSize - 18 : yB * S.cellSize + 18);
+        const slot =
+          i === 0
+            ? (clamp(pHead.y + S.dir.y * leadStep, yT, yB) + 0.5) * S.cellSize
+            : i === 1
+            ? (clamp(pHead.x + S.dir.x * leadStep, xL, xR) + 0.5) * S.cellSize
+            : horiz
+            ? (yT + Math.floor(Math.random() * Math.max(3, yB - yT + 1)) + 0.5) * S.cellSize
+            : (xL + Math.floor(Math.random() * Math.max(3, xR - xL + 1)) + 0.5) * S.cellSize;
+        const px1 = horiz ? (fromA ? xL * S.cellSize - 18 : (xR + 1) * S.cellSize + 18) : slot;
+        const py1 = horiz ? slot : (fromA ? yT * S.cellSize - 18 : (yB + 1) * S.cellSize + 18);
         const px2 = horiz ? (fromA ? (xR + 1) * S.cellSize + 18 : xL * S.cellSize - 18) : slot;
         const py2 = horiz ? slot : (fromA ? (yB + 1) * S.cellSize + 18 : yT * S.cellSize - 18);
         b.swords.push({
@@ -1467,74 +1824,599 @@
           x2: px2,
           y2: py2,
           angle: Math.atan2(py2 - py1, px2 - px1),
-          spawnAt: now + i * 80,
+          spawnAt: now + i * (isUltraEasy ? 200 : 70),
           warnMs,
           travelMs,
           hitPlayer: false,
           slashed: false,
         });
       }
+      if (isHell) {
+        // Ловушка: подрезает параллельные полосы на 2 клетки в обе стороны с задержкой
+        for (const offset of [-2, 2]) {
+          const isH = Math.abs(S.dir.x) >= Math.abs(S.dir.y);
+          const coord = isH
+            ? (clamp(pHead.y + offset, yT, yB) + 0.5) * S.cellSize
+            : (clamp(pHead.x + offset, xL, xR) + 0.5) * S.cellSize;
+          const x1 = isH ? xL * S.cellSize - 18 : coord;
+          const y1 = isH ? coord : yT * S.cellSize - 18;
+          const x2 = isH ? (xR + 1) * S.cellSize + 18 : coord;
+          const y2 = isH ? coord : (yB + 1) * S.cellSize + 18;
+          b.swords.push({
+            x1, y1, x2, y2,
+            angle: Math.atan2(y2 - y1, x2 - x1),
+            spawnAt: now + 320,
+            warnMs: Math.max(400, warnMs + 80),
+            travelMs,
+            hitPlayer: false,
+            slashed: false,
+          });
+        }
+      }
       window.SnakeAudio.playBossSwordWarn();
     } else if (kind === 8) {
-      // 9) Бомбы Сапёра 3x3 + перекрёстные лазеры
-      const bCount = clamp(Math.round(2.5 * cntScale), 2, 4);
-      const fuseMs = Math.max(920, Math.round(1280 / speedScale));
+      // 9) Бомбы Сапёра 3x3 + лазеры (на Аду: кольцо бомб вокруг путей отхода + финт лазеров!)
+      const bCount = isUltraEasy ? 1 : !isNormalPlus ? 2 : clamp(Math.round(3.5 * cntScale), 2, 5);
+      const fuseMs = calcWarn(1180, 680);
       for (let i = 0; i < bCount; i++) {
-        let tx = xL + 3 + Math.floor(Math.random() * Math.max(5, xR - xL - 6));
-        let ty = yT + 3 + Math.floor(Math.random() * (yB - yT - 6));
-        if (Math.hypot(tx - pHead.x, ty - pHead.y) < 3) {
-          tx = clamp(tx + 5, xL + 2, xR - 2);
+        let tx = i === 0 ? clamp(pHead.x + S.dir.x * (leadStep + 1), xL + 1, xR - 1) : xL + 1 + Math.floor(Math.random() * Math.max(4, xR - xL - 2));
+        let ty = i === 0 ? clamp(pHead.y + S.dir.y * (leadStep + 1), yT + 1, yB - 1) : yT + 1 + Math.floor(Math.random() * Math.max(4, yB - yT - 2));
+        if (isHell && i > 0 && i <= 2) {
+          const s = i === 1 ? 1 : -1;
+          tx = clamp(pHead.x + S.dir.x * 2 + perpX * 3 * s, xL + 1, xR - 1);
+          ty = clamp(pHead.y + S.dir.y * 2 + perpY * 3 * s, yT + 1, yB - 1);
         }
-        p3.mines.push({ tx, ty, startAt: now + i * 90, fuseMs, exploded: false });
+        p3.mines.push({ tx, ty, startAt: now + i * (isHell ? 140 : 80), fuseMs, exploded: false });
       }
-      const aim = Math.atan2(py - by, px - bx);
-      for (let k = -1; k <= 1; k += 2) {
-        const a = aim + k * 0.22;
-        b.lasers.push({
-          x1: bx,
-          y1: by,
-          x2: bx + Math.cos(a) * 1100,
-          y2: by + Math.sin(a) * 1100,
-          spawnAt: now + 100,
-          warnMs: Math.max(480, Math.round(740 / speedScale)),
-          fireMs: 250,
-          playedFire: false,
-        });
+      const laserSpan = isUltraEasy ? -1 : !isNormalPlus ? 0 : 1;
+      if (laserSpan >= 0) {
+        const fanAim = Fn.getAimTargetPx ? Fn.getAimTargetPx(px, py, 'random') : { x: px, y: py };
+        const aim = Math.atan2(fanAim.y - by, fanAim.x - bx);
+        const lWarnMs = isHell ? 720 : calcWarn(700, 410);
+        for (let k = -laserSpan; k <= laserSpan; k++) {
+          const a = aim + (isHell ? k * 0.42 : k * 0.24);
+          b.lasers.push({
+            x1: bx,
+            y1: by,
+            x2: bx + Math.cos(a) * 1250,
+            y2: by + Math.sin(a) * 1250,
+            spawnAt: now + 90,
+            warnMs: lWarnMs,
+            fireMs: 260,
+            playedFire: false,
+            feintSwitchAt: isHell ? now + 340 : 0,
+            feintLeadCells: 2.8,
+            feintOffset: k * 0.18,
+          });
+        }
       }
       window.SnakeAudio.playLaserCharge();
-    } else {
-      // 10) Близнецы: проклятое зелёное пламя Спазматизма + выстрел Ретинайзера
+    } else if (kind === 9) {
+      // 10) Близнецы: проклятое зелёное пламя + рикошеты (на Аду: догон второй струёй огня!)
       const ox = bx - S.cellSize;
       const oy = by;
-      const aim = Math.atan2(py - oy, px - ox);
+      const flAim = Fn.getAimTargetPx ? Fn.getAimTargetPx(px, py, 'random') : { x: px, y: py };
+      const aim = Math.atan2(flAim.y - oy, flAim.x - ox);
+      const warnMs = calcWarn(600, 360);
       p3.flameCones.push({
         ox,
         oy,
         angle: aim,
-        spread: 0.26,
-        length: S.cellSize * 14,
+        spread: isUltraEasy ? 0.21 : isHardPlus ? 0.30 : 0.26,
+        length: S.cellSize * 27,
         startAt: now,
-        warnMs: Math.max(440, Math.round(620 / speedScale)),
-        activeMs: 650,
+        warnMs,
+        activeMs: isUltraEasy ? 500 : 650,
         played: false,
       });
-      for (let k = -1; k <= 1; k += 2) {
-        const ang = aim + k * 0.42;
-        const spd = 250 * speedScale;
-        if (b.ricochets.length < 4) {
-          b.ricochets.push({
-            x: ox,
-            y: oy,
-            vx: Math.cos(ang) * spd,
-            vy: Math.sin(ang) * spd,
-            radius: S.cellSize * 0.44,
-            bounces: 0,
-            maxBounces: 3,
-            trail: [],
+      if (isHell) {
+        // Второй веер огня с небольшой задержкой под уворот
+        const dodgeBias = py > ((yT + yB) * 0.5 + 0.5) * S.cellSize ? -0.34 : 0.34;
+        p3.flameCones.push({
+          ox,
+          oy,
+          angle: aim + dodgeBias,
+          spread: 0.24,
+          length: S.cellSize * 27,
+          startAt: now + 360,
+          warnMs: Math.max(380, warnMs),
+          activeMs: 600,
+          played: false,
+        });
+      }
+      const ricCount = isUltraEasy ? 0 : !isNormalPlus ? 1 : isPainPlus ? 3 : 2;
+      for (let ri = 0; ri < ricCount && b.ricochets.length < ricCap; ri++) {
+        const ang = aim + (ri === 0 ? -0.42 : ri === 1 ? 0.42 : 0.08);
+        const spd = 270 * speedScale;
+        b.ricochets.push({
+          x: ox,
+          y: oy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          radius: S.cellSize * 0.44,
+          bounces: 0,
+          maxBounces: !isNormalPlus ? 3 : 4,
+          trail: [],
+        });
+      }
+      window.SnakeAudio.playEyeRoar(true);
+    } else if (kind === 10) {
+      // 11) 🎯 Снайпер + След Мидаса (на Аду: 3-й подстерегающий выстрел + квадрат 3×3 золота!)
+      const shots = isHell ? 3 : isHardPlus ? 2 : 1;
+      const trackMs = calcWarn(680, 380);
+      const lockMs = calcWarn(420, 260);
+      const midasOffsets = isUltraEasy
+        ? [[0, 0]]
+        : !isNormalPlus
+        ? [[0, 0], [1, 0], [-1, 0]]
+        : isHell
+        ? [[-1, -1], [0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]
+        : [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (let i = 0; i < shots; i++) {
+        const ammo = isUltraEasy ? 'standard' : !isNormalPlus ? 'standard' : i === 1 ? 'railgun' : isHardPlus ? 'explosive' : 'standard';
+        const stAt = now + i * (isHell ? 290 : 320);
+        p3.snipers.push({
+          subPhase: 'track',
+          startAt: stAt,
+          phaseAt: stAt,
+          trackMs: i === 2 ? Math.max(320, Math.round(trackMs * 0.85)) : trackMs,
+          lockMs,
+          trackSpeed: (isUltraEasy ? 3.8 : 7.2) * speedScale,
+          currentAmmo: ammo,
+          specialAmmo: !isUltraEasy,
+          isHell: diffId === 'hell',
+          midasOffsets,
+          rx: clamp(px + (Math.random() - 0.5) * 90, (xL + 1) * S.cellSize, (xR - 1) * S.cellSize),
+          ry: clamp(py + (Math.random() - 0.5) * 90, (yT + 1) * S.cellSize, (yB - 1) * S.cellSize),
+          ox: (Math.random() < 0.5 ? xL - 1 : xR + 1) * S.cellSize,
+          oy: clamp(py + (Math.random() - 0.5) * 160, yT * S.cellSize, yB * S.cellSize),
+          tracers: [],
+          rails: [],
+          explosions: [],
+          bullets: [],
+        });
+      }
+      window.SnakeAudio.playSniperLock();
+    } else if (kind === 11) {
+      // 12) 🟦 Тетрис-обвал (на Аду: 2 шахматных эшелона, 2-й бьёт в карманы между 1-ми!)
+      const colSpan = Math.max(6, xR - xL + 1);
+      const count = isUltraEasy ? 2 : !isNormalPlus ? 3 : isHell ? 6 : clamp(Math.round(4.5 * cntScale), 3, 6);
+      const colors = ['#00c7ff', '#ffd60a', '#bf5af2', '#30d158', '#ff9500', '#4e7cf6'];
+      const usedCols = new Set();
+      const warnMs = calcWarn(680, 390);
+      const dropMs = Math.max(260, Math.round((isUltraEasy ? 640 : 440) / speedScale));
+      for (let i = 0; i < count; i++) {
+        const w = isUltraEasy ? 2 : i % 2 === 0 ? 3 : 2;
+        const h = !isUltraEasy && w === 2 ? 2 : 1;
+        let x = i === 0
+          ? clamp(pHead.x - Math.floor(w / 2), xL, xR - w + 1)
+          : xL + Math.floor(Math.random() * Math.max(1, colSpan - w));
+        let tries = 0;
+        while (tries < 6 && ([...Array(w)].some((_, dx) => usedCols.has(x + dx)))) {
+          x = xL + Math.floor(Math.random() * Math.max(1, colSpan - w));
+          tries++;
+        }
+        for (let dx = 0; dx < w; dx++) usedCols.add(x + dx);
+        const landY = i === 0
+          ? clamp(pHead.y + S.dir.y * leadStep, yT + 2, yB - h)
+          : clamp(yT + 3 + Math.floor(Math.random() * Math.max(3, yB - yT - 4)), yT + 2, yB - h);
+        const waveDelay = isHell ? (i >= 3 ? 340 + (i - 3) * 65 : i * 65) : i * 85;
+        p3.tetrisBlocks.push({
+          x,
+          w,
+          h,
+          startY: yT - h - 1,
+          curY: yT - h - 1,
+          landY,
+          color: colors[i % colors.length],
+          startAt: now + waveDelay,
+          warnMs,
+          dropMs,
+          holdMs: isUltraEasy ? 750 : 1050,
+          landed: false,
+          hitSet: new Set(),
+        });
+      }
+      window.SnakeAudio.playTimerTick(false);
+    } else if (kind === 12) {
+      // 13) 👾 Битые пиксели + Червь-вирус (на Аду: доп. полосы + умный перехват у червей!)
+      const stripCnt = isUltraEasy ? 1 : !isNormalPlus ? 1 : isHardPlus ? 3 : 2;
+      const warnMs = calcWarn(680, 400);
+      const horiz = Math.random() < 0.5;
+      const used = new Set();
+      for (let i = 0; i < stripCnt; i++) {
+        let pos = i === 0 && !isUltraEasy
+          ? (horiz ? clamp(pHead.y, yT, yB) : clamp(pHead.x, xL, xR))
+          : (horiz ? yT + Math.floor(Math.random() * (yB - yT + 1)) : xL + Math.floor(Math.random() * (xR - xL + 1)));
+        if (used.has(pos) || (isUltraEasy && Math.abs(pos - (horiz ? pHead.y : pHead.x)) < 2)) {
+          pos = horiz ? clamp(pos + 3, yT, yB) : clamp(pos + 3, xL, xR);
+        }
+        used.add(pos);
+        const cells = [];
+        if (horiz) {
+          for (let x = xL; x <= xR; x++) cells.push({ x, y: pos, seed: Math.random() * 100 });
+        } else {
+          for (let y = yT; y <= yB; y++) cells.push({ x: pos, y, seed: Math.random() * 100 });
+        }
+        p3.glitchStrips.push({ cells, startAt: now + i * 110, warnMs, activeMs: isUltraEasy ? 700 : 880, played: false });
+      }
+      if (isHell) {
+        // Ловушка на соседних линиях с задержкой
+        for (const delta of [-2, 2]) {
+          const pos2 = horiz ? clamp(pHead.y + delta, yT, yB) : clamp(pHead.x + delta, xL, xR);
+          if (used.has(pos2)) continue;
+          used.add(pos2);
+          const cells2 = [];
+          if (horiz) {
+            for (let x = xL; x <= xR; x++) cells2.push({ x, y: pos2, seed: Math.random() * 100 });
+          } else {
+            for (let y = yT; y <= yB; y++) cells2.push({ x: pos2, y, seed: Math.random() * 100 });
+          }
+          p3.glitchStrips.push({ cells: cells2, startAt: now + 350, warnMs, activeMs: 880, played: false });
+        }
+      }
+      const wCnt = isUltraEasy ? 0 : isHardPlus ? 2 : 1;
+      for (let wi = 0; wi < wCnt && p3.virusWorms.length < 4; wi++) {
+        const fromRight = wi % 2 === 0;
+        const wy = wi === 0 ? clamp(pHead.y, yT + 1, yB - 1) : yT + 2 + Math.floor(Math.random() * Math.max(3, yB - yT - 4));
+        const len = !isNormalPlus ? 5 : isHell ? 9 : 7;
+        const startX = fromRight ? xR + 1 : xL - 1;
+        const dirX = fromRight ? -1 : 1;
+        p3.virusWorms.push({
+          segs: Array.from({ length: len }, (_, idx) => ({ x: startX - dirX * idx, y: wy })),
+          ghosts: [],
+          stunUntil: 0,
+          stepCount: 0,
+          dir: { x: dirX, y: 0 },
+          tickMs: Math.max(44, Math.round((!isNormalPlus ? 96 : 68) / speedScale)),
+          steerChance: !isNormalPlus ? 0.08 : isHell ? 0.72 : isHardPlus ? 0.42 : 0.25,
+          leadSteps: isHell ? 3 : isHardPlus ? 1 : 0,
+          lastMoveAt: now + 180,
+          dead: false,
+        });
+      }
+      window.SnakeAudio.playGlitchWarn();
+    } else if (kind === 13) {
+      // 14) 🕳️ Чёрная дыра + Разлом (на УЛЬТРА только дыра; на Аду крест-разлом + камни по отходу!)
+      const cxCell = Math.round((xL + xR) * 0.5);
+      const cyCell = Math.round((yT + yB) * 0.5);
+      const bhXpx = (cxCell + 0.5) * S.cellSize;
+      const bhYpx = (cyCell + 0.5) * S.cellSize;
+      const debrisCount = isUltraEasy ? 2 : !isNormalPlus ? 3 : isHell ? 8 : isHardPlus ? 7 : 5;
+      const voidDebris = [];
+      for (let i = 0; i < debrisCount; i++) {
+        const ang = (Math.PI * 2 * i) / debrisCount + Math.random() * 0.35;
+        const rDist = S.cellSize * (10 + Math.random() * 3);
+        voidDebris.push({
+          sx: clamp(bhXpx + Math.cos(ang) * rDist, xL * S.cellSize, (xR + 1) * S.cellSize),
+          sy: clamp(bhYpx + Math.sin(ang) * rDist, yT * S.cellSize, (yB + 1) * S.cellSize),
+          x: bhXpx,
+          y: bhYpx,
+          rad: S.cellSize * 0.28,
+          bornAt: now + 260 + i * 95,
+          travelMs: calcWarn(980, 560),
+          hit: false,
+        });
+      }
+      const dust = Array.from({ length: isUltraEasy ? 14 : 24 }, () => ({
+        angle: Math.random() * Math.PI * 2,
+        dist: Math.random() * 2.8,
+        speed: 1.4 + Math.random() * 1.8,
+        size: 2 + Math.random() * 2.5,
+      }));
+      if (p3.blackHoles.length < 2) {
+        p3.blackHoles.push({
+          bhX: cxCell,
+          bhY: cyCell,
+          bhPhase: 'warn',
+          bhPhaseAt: now,
+          warnMs: calcWarn(360, 240),
+          activeMs: isUltraEasy ? 1100 : 1350,
+          collapseWarnMs: calcWarn(320, 220),
+          pullWarnMs: 420,
+          nextPullAt: now + 680,
+          maxRingR: S.cellSize * (isUltraEasy ? 4.4 : isHell ? 7.0 : 6.4),
+          ringThickness: S.cellSize * 1.15,
+          dust,
+          voidDebris,
+          blastWaves: [],
+          blastRays: [],
+        });
+      }
+      if (isEasyPlus) {
+        // Горизонтальный разлом (на Аду ещё и вертикальный!)
+        const riftCells = [];
+        const polyline = [];
+        let ry = clamp(pHead.y, yT + 1, yB - 1);
+        for (let rx = xL; rx <= xR; rx++) {
+          riftCells.push({ x: rx, y: ry });
+          polyline.push({ x: (rx + 0.5) * S.cellSize, y: (ry + 0.5) * S.cellSize });
+          if (rx % 3 === 0) ry = clamp(ry + (Math.random() < 0.5 ? -1 : 1), yT + 1, yB - 1);
+        }
+        const rockCount = !isNormalPlus ? 1 : isHell ? 5 : isHardPlus ? 4 : 3;
+        const rocks = [];
+        const warnMs = calcWarn(760, 440);
+        const fallDur = calcWarn(720, 420);
+        for (let rk = 0; rk < rockCount; rk++) {
+          const srcCell = riftCells[Math.floor(Math.random() * riftCells.length)];
+          const tx = rk === 0 ? clamp(pHead.x + S.dir.x * leadStep, xL + 1, xR - 1) : clamp(xL + 1 + Math.floor(Math.random() * Math.max(3, xR - xL - 2)), xL + 1, xR - 1);
+          const ty = rk === 0 ? clamp(pHead.y + S.dir.y * leadStep, yT + 1, yB - 1) : clamp(yT + 1 + Math.floor(Math.random() * Math.max(3, yB - yT - 2)), yT + 1, yB - 1);
+          rocks.push({
+            sx: (srcCell.x + 0.5) * S.cellSize,
+            sy: (srcCell.y + 0.5) * S.cellSize,
+            tx,
+            ty,
+            startTime: now + 120 + warnMs + rk * 95,
+            fallDuration: fallDur,
+            arcHeight: 64 + Math.random() * 24,
+            rot: Math.random() * Math.PI * 2,
+            impacted: false,
+          });
+        }
+        p3.rifts.push({
+          cells: riftCells,
+          polyline,
+          rocks,
+          startAt: now + 120,
+          warnMs,
+          activeMs: 920,
+          cracked: false,
+        });
+        if (isHell) {
+          const vCells = [];
+          const vPoly = [];
+          let rxV = clamp(pHead.x + S.dir.x * 2, xL + 1, xR - 1);
+          for (let ryV = yT; ryV <= yB; ryV++) {
+            vCells.push({ x: rxV, y: ryV });
+            vPoly.push({ x: (rxV + 0.5) * S.cellSize, y: (ryV + 0.5) * S.cellSize });
+            if (ryV % 3 === 0) rxV = clamp(rxV + (Math.random() < 0.5 ? -1 : 1), xL + 1, xR - 1);
+          }
+          p3.rifts.push({
+            cells: vCells,
+            polyline: vPoly,
+            rocks: [],
+            startAt: now + 380,
+            warnMs,
+            activeMs: 900,
+            cracked: false,
           });
         }
       }
-      window.SnakeAudio.playEyeRoar(true);
+      window.SnakeAudio.playBlackHoleOpen();
+      if (isEasyPlus) window.SnakeAudio.playRiftWarn();
+    } else if (kind === 14) {
+      // 15) 🌻 Флауи (на Аду: спиральная закрутка лепестков — выход крутится!)
+      const ringCount = isHardPlus ? 2 : 1;
+      for (let rIdx = 0; rIdx < ringCount; rIdx++) {
+        const cx = clamp(px, (xL + 2) * S.cellSize, (xR - 2) * S.cellSize);
+        const cy = clamp(py, (yT + 2) * S.cellSize, (yB - 2) * S.cellSize);
+        const arenaMidX = ((xL + xR) * 0.5 + 0.5) * S.cellSize;
+        const arenaMidY = ((yT + yB) * 0.5 + 0.5) * S.cellSize;
+        const gapAng = Math.atan2(arenaMidY - cy, arenaMidX - cx) + (rIdx === 1 ? (isHell ? 2.2 : 1.1) : 0);
+        const totalPetals = isUltraEasy ? 8 : !isNormalPlus ? 10 : isHell ? 15 : isHardPlus ? 14 : 11;
+        const gapRad = isUltraEasy ? 0.96 : !isNormalPlus ? 0.78 : isHell ? 0.48 : 0.56;
+        const startR = S.cellSize * (isUltraEasy ? 5.2 : 4.8);
+        const holdMs = calcWarn(500, 310);
+        const stAt = now + rIdx * 460;
+        const petals = [];
+        for (let i = 0; i < totalPetals; i++) {
+          const ang = (Math.PI * 2 * i) / totalPetals;
+          const dGap = Math.abs(Math.atan2(Math.sin(ang - gapAng), Math.cos(ang - gapAng)));
+          if (dGap < gapRad) continue;
+          petals.push({
+            ang,
+            x: cx + Math.cos(ang) * startR,
+            y: cy + Math.sin(ang) * startR,
+            rad: S.cellSize * 0.34,
+            spinOffset: i * 0.6,
+            spawnedAt: stAt,
+            moveAt: stAt + holdMs,
+            mode: 'ring',
+            hit: false,
+          });
+        }
+        p3.floweyRings.push({
+          cx,
+          cy,
+          startR,
+          curR: startR,
+          speed: (isUltraEasy ? 145 : 230) * speedScale,
+          spinSpeed: isHell ? (rIdx % 2 === 0 ? 1.38 : -1.38) : 0,
+          startAt: stAt,
+          holdMs,
+          petals,
+          laughed: false,
+        });
+      }
+      window.SnakeAudio.playFloweyAppear();
+    } else if (kind === 15) {
+      // 16) 🧟 PvZ (на ЛЕГКИХ: 2-3 зомби; на Аду: перебегающие на соседнюю дорожку + спринтер в "чистой"!)
+      const laneCount = 5;
+      const arenaH = (yB - yT + 1) * S.cellSize;
+      const laneH = arenaH / laneCount;
+      const safeLane = Math.floor(Math.random() * laneCount);
+      const secondSafe = !isNormalPlus ? (safeLane + 2) % laneCount : -1;
+      const thirdSafe = isUltraEasy ? (safeLane + 4) % laneCount : -1;
+      const kindsPool = isUltraEasy
+        ? ['basic']
+        : !isNormalPlus
+        ? ['basic', 'cone']
+        : isHardPlus
+        ? ['football', 'bucket', 'cone', 'football']
+        : ['basic', 'cone', 'bucket', 'football'];
+      let spawned = 0;
+      const midXpx = ((xL + xR) * 0.5 + 0.5) * S.cellSize;
+      for (let lane = 0; lane < laneCount; lane++) {
+        if (p3.pvzZombies.length >= 18) break;
+        if (lane === safeLane || lane === secondSafe || lane === thirdSafe) {
+          // На Аду по "чистой" дорожке с задержкой вылетает футболист-спринтер!
+          if (isHell && lane === safeLane) {
+            p3.pvzZombies.push({
+              kind: 'football',
+              lane,
+              x: (xR + 1.4) * S.cellSize,
+              y: yT * S.cellSize + (lane + 0.5) * laneH,
+              speed: 310 * speedScale,
+              animPhase: Math.random() * 900,
+              hitCdUntil: 0,
+              bornAt: now,
+              startAt: now + 680,
+            });
+          }
+          continue;
+        }
+        const wavesOnLane = isHell ? 2 : isHardPlus && lane % 2 === 0 ? 2 : 1;
+        for (let w = 0; w < wavesOnLane; w++) {
+          const zKind = kindsPool[(lane + w + spawned) % kindsPool.length];
+          const baseSpd = zKind === 'football' ? 270 : zKind === 'cone' ? 190 : 175;
+          const canHop = isHell && w === 0 && (lane === 1 || lane === 3);
+          const hopLane = lane === 1 ? 2 : 2;
+          p3.pvzZombies.push({
+            kind: zKind,
+            lane,
+            x: (xR + 1.2 + w * 4.5 + Math.random() * 1.4) * S.cellSize,
+            y: yT * S.cellSize + (lane + 0.5) * laneH,
+            speed: baseSpd * speedScale,
+            animPhase: Math.random() * 900,
+            hitCdUntil: 0,
+            bornAt: now,
+            jumpAtX: canHop ? midXpx + (Math.random() - 0.5) * S.cellSize * 2 : undefined,
+            jumpToY: canHop ? yT * S.cellSize + (hopLane + 0.5) * laneH : undefined,
+            jumped: false,
+            jumpWarned: false,
+          });
+          spawned++;
+        }
+      }
+      if (window.SnakeAudio.playPvzGroan) window.SnakeAudio.playPvzGroan();
+    } else {
+      // 17) ⚡ Judgement Cut + Хоумлендер + Теневой Клон (на Аду: 2-й Ямато + 2 перехватывающих клона!)
+      const jcCount = isUltraEasy ? 2 : !isNormalPlus ? 3 : isHell ? 7 : clamp(Math.round(5 * cntScale), 4, 7);
+      const warnMs = calcWarn(780, 440);
+      if (p3.jcCuts.length < 3) {
+        const cutGroup = {
+          phase: 'build',
+          phaseAt: now,
+          buildDuration: warnMs,
+          shatterDuration: 540,
+          grayAlpha: isUltraEasy ? 0.45 : 0.72,
+          slashes: [],
+          glassCracks: [],
+          shards: [],
+        };
+        for (let i = 0; i < jcCount; i++) {
+          const ang = (Math.PI * i) / jcCount + (Math.random() - 0.5) * 0.25;
+          const cx = i === 0 && !isUltraEasy
+            ? clamp(px + S.dir.x * S.cellSize * 2.5, (xL + 2) * S.cellSize, (xR - 2) * S.cellSize)
+            : (xL + 2 + Math.random() * Math.max(4, xR - xL - 4)) * S.cellSize;
+          const cy = i === 0 && !isUltraEasy
+            ? clamp(py + S.dir.y * S.cellSize * 2.5, (yT + 2) * S.cellSize, (yB - 2) * S.cellSize)
+            : (yT + 2 + Math.random() * Math.max(4, yB - yT - 4)) * S.cellSize;
+          const nx = -Math.sin(ang);
+          const ny = Math.cos(ang);
+          const dHead = (px - cx) * nx + (py - cy) * ny;
+          const safeShift = Math.abs(dHead) < S.cellSize * (isUltraEasy ? 2.2 : 1.35)
+            ? (dHead >= 0 ? -S.cellSize * 2.0 : S.cellSize * 2.0)
+            : 0;
+          const scx = cx + nx * safeShift;
+          const scy = cy + ny * safeShift;
+          cutGroup.slashes.push({
+            x1: scx - Math.cos(ang) * 700,
+            y1: scy - Math.sin(ang) * 700,
+            x2: scx + Math.cos(ang) * 700,
+            y2: scy + Math.sin(ang) * 700,
+            cx: scx,
+            cy: scy,
+            ang,
+            spawnAt: now + i * (isUltraEasy ? 110 : 55),
+            sfxPlayed: false,
+          });
+        }
+        p3.jcCuts.push(cutGroup);
+      }
+      if (isHell && p3.jcCuts.length < 3) {
+        // Второй сдвинутый заход Ямато вдогонку
+        const cutGroup2 = {
+          phase: 'build',
+          phaseAt: now + 380,
+          buildDuration: Math.max(420, Math.round(warnMs * 0.92)),
+          shatterDuration: 500,
+          grayAlpha: 0.45,
+          slashes: [],
+          glassCracks: [],
+          shards: [],
+        };
+        for (let i = 0; i < 3; i++) {
+          const ang = (Math.PI * i) / 3 + 0.4;
+          const cx = clamp(px + S.dir.x * S.cellSize * (3 + i), (xL + 2) * S.cellSize, (xR - 2) * S.cellSize);
+          const cy = clamp(py + S.dir.y * S.cellSize * (3 + i), (yT + 2) * S.cellSize, (yB - 2) * S.cellSize);
+          const nx = -Math.sin(ang);
+          const ny = Math.cos(ang);
+          const dHead = (px - cx) * nx + (py - cy) * ny;
+          const safeShift = Math.abs(dHead) < S.cellSize * 1.35 ? (dHead >= 0 ? -S.cellSize * 1.6 : S.cellSize * 1.6) : 0;
+          cutGroup2.slashes.push({
+            x1: (cx + nx * safeShift) - Math.cos(ang) * 700,
+            y1: (cy + ny * safeShift) - Math.sin(ang) * 700,
+            x2: (cx + nx * safeShift) + Math.cos(ang) * 700,
+            y2: (cy + ny * safeShift) + Math.sin(ang) * 700,
+            cx: cx + nx * safeShift,
+            cy: cy + ny * safeShift,
+            ang,
+            spawnAt: now + 380 + i * 50,
+            sfxPlayed: false,
+          });
+        }
+        p3.jcCuts.push(cutGroup2);
+      }
+      if (isEasyPlus) {
+        p3.shockwaves.push({
+          x: bx,
+          y: by,
+          born: now + 100,
+          life: calcWarn(980, 620),
+          maxR: (xR - xL + 4) * S.cellSize,
+          hit: false,
+        });
+        if (isHell) {
+          p3.shockwaves.push({
+            x: bx,
+            y: by,
+            born: now + 420,
+            life: calcWarn(900, 580),
+            maxR: (xR - xL + 4) * S.cellSize,
+            hit: false,
+          });
+        }
+      }
+      if (isNormalPlus) {
+        const cloneCnt = isHell ? 2 : 1;
+        for (let ci = 0; ci < cloneCnt && p3.shadowClones.length < 4; ci++) {
+          const fromLeftSide = ci === 0 ? pHead.x >= (xL + xR) * 0.5 : pHead.x < (xL + xR) * 0.5;
+          const ox = clamp(fromLeftSide ? xL + 2 : xR - 2, xL + 1, xR - 1);
+          const oy = clamp(ci === 0 ? pHead.y : (pHead.y < (yT + yB) * 0.5 ? yB - 2 : yT + 2), yT + 1, yB - 1);
+          const dirX = ox <= (xL + xR) * 0.5 ? 1 : -1;
+          const cloneLen = clamp(S.snake.length, 4, 8);
+          const segs = Array.from({ length: cloneLen }, (_, idx) => ({
+            x: clamp(ox - dirX * idx, xL, xR),
+            y: oy,
+          }));
+          p3.shadowClones.push({
+            emerged: false,
+            delayUntil: now + (isHell ? 420 : 480) + ci * 140,
+            delayMs: isHell ? 420 : 480,
+            origin: { x: ox, y: oy },
+            segs,
+            prevSegs: segs.map((s) => ({ ...s })),
+            cloneDir: { x: dirX, y: 0 },
+            lastStepAt: now + (isHell ? 420 : 480) + ci * 140,
+            stepDurMs: Math.max(50, Math.round(76 / speedScale)),
+            stepsLeft: isHell ? 30 : 24,
+            leadSteps: isHell ? 3 : isHardPlus ? 1 : 0,
+            smoke: [],
+          });
+        }
+      }
+      if (window.SnakeAudio.playHomelanderLand) window.SnakeAudio.playHomelanderLand();
     }
   }
 
@@ -1546,28 +2428,9 @@
     b.subState = 'phase3_dissolve';
     b.form = 'dissolve';
     b.bossPxOverride = segs;
-    b.swords = [];
-    b.lasers = [];
-    b.ricochets = [];
+    clearPhase3Hazards(b, p3);
     p3.bhStage = 'dissolved';
     p3.finalDash = null;
-    p3.boneFence = [];
-    p3.blasters = [];
-    p3.bones = [];
-    p3.knives = [];
-    p3.meteors = [];
-    p3.hotZones = [];
-    p3.orbitals = [];
-    p3.lightningWaves = [];
-    p3.fireStrips = [];
-    p3.hailDrops = [];
-    p3.mines = [];
-    p3.judgements = [];
-    p3.knightSlashes = [];
-    p3.knightStars = [];
-    p3.flameCones = [];
-    p3.voidZones = [];
-    p3.eyeSweeps = [];
     p3.dissolveStartAt = now;
     p3.dissolvedCount = 0;
     p3.dissolveSegs = segs;
@@ -1591,7 +2454,7 @@
     window.SnakeAudio.playBossShellCrack();
     window.SnakeAudio.playExplosion(true);
     syncBossHUD();
-    Fn.showEventToast('✨ ПОСЛЕДНИЙ УДАР!', 'Змея 2 трескается и начинает распадаться...', '#ffffff');
+    Fn.showEventToast('✨ ПОСЛЕДНИЙ УДАР!', 'Змея 2 трескается: «НЕ... ВОЗМОЖНО...»', '#ffffff');
   }
 
   function updateBossPhase3(now, dt, b, hx, hy, pHead) {
@@ -1653,10 +2516,12 @@
         }
       }
 
-      // Подготовительные молнии / редкий рикошет перед тараном
+      // Подготовительные молнии перед тараном
       if (!p3.ram && now >= p3.nextPrepAt) {
-        p3.nextPrepAt = now + Math.max(1250, Math.round(2100 / Math.sqrt(diff.attackSpeedMult)));
-        const cnt = clamp(Math.round(diff.stormBolts * 0.5), 2, 6);
+        const isUE = S.settings.difficulty === 'ultra_easy';
+        const isEz = S.settings.difficulty === 'easy';
+        p3.nextPrepAt = now + (isUE ? 3100 : isEz ? 2500 : Math.max(1250, Math.round(2100 / Math.sqrt(diff.attackSpeedMult))));
+        const cnt = isUE ? 1 : clamp(Math.round(diff.stormBolts * 0.5), 2, 6);
         const cells = [];
         for (let i = 0; i < cnt; i++) {
           cells.push({
@@ -1683,18 +2548,19 @@
       p3.lightningWaves = p3.lightningWaves.filter((lw) => !lw.struck || now < lw.strikeUntil);
       p3.orbitals = updateBossOrbitalsList(p3.orbitals, now, hx, hy, () => Fn.damagePlayer(now, 1));
 
-      // Огненный таран и лазерный луч
+      // Прицельный лазер из глаз
       if (!p3.ram && now >= p3.nextRamAt) {
-        p3.ram = { phase: 'windup', startAt: now, aimX1: bpx, aimY1: bpy, aimX2: hx, aimY2: hy, locked: false, hitTailOrPlayer: false };
+        p3.ram = { phase: 'windup', startAt: now, aimX1: bpx, aimY1: bpy, aimX2: hx, aimY2: hy, locked: false };
         window.SnakeAudio.playBossRoar(false);
         Fn.showEventToast(
-          p3.miniWon ? '⚡ ТАРАН — ВЕДИ ЛУЧ НА РЕАКТОР!' : '💢 ОГНЕННЫЙ ТАРАН!',
+          p3.miniWon ? '⚡ ЛУЧ — ВЕДИ НА РЕАКТОР!' : '👁 ЛАЗЕР ИЗ ГЛАЗ!',
           p3.miniWon ? 'Отскочи в сторону перед самым выстрелом!' : 'Уклоняйся от прицела!',
           p3.miniWon ? '#00e5ff' : '#ff3b30'
         );
       }
 
       if (p3.ram) {
+        b.lastMoveAt = now;
         const ram = p3.ram;
         const el = now - ram.startAt;
         if (ram.phase === 'windup' && el >= 650) {
@@ -1702,7 +2568,8 @@
           ram.startAt = now;
           ram.aimX1 = bpx;
           ram.aimY1 = bpy;
-          const ang = Math.atan2(hy - bpy, hx - bpx);
+          const rAim = Fn.getAimTargetPx ? Fn.getAimTargetPx(hx, hy, 'boss_ram') : { x: hx, y: hy };
+          const ang = Math.atan2(rAim.y - bpy, rAim.x - bpx);
           ram.ang = ang;
           ram.aimX2 = bpx + Math.cos(ang) * 1050;
           ram.aimY2 = bpy + Math.sin(ang) * 1050;
@@ -1712,29 +2579,24 @@
             // Бдительная змея наводится точно до последнего; снизив бдительность — фиксирует луч за 480 мс до выстрела!
             ram.aimX1 = bpx;
             ram.aimY1 = bpy;
-            const ang = Math.atan2(hy - bpy, hx - bpx);
+            const rAim = Fn.getAimTargetPx ? Fn.getAimTargetPx(hx, hy, 'boss_ram') : { x: hx, y: hy };
+            const ang = Math.atan2(rAim.y - bpy, rAim.x - bpx);
             ram.ang = ang;
             ram.aimX2 = bpx + Math.cos(ang) * 1050;
             ram.aimY2 = bpy + Math.sin(ang) * 1050;
           }
           if (el >= 700) {
-            ram.phase = 'dash';
+            ram.phase = 'fire';
             ram.startAt = now;
-            ram.dashStartPx = { x: bpx, y: bpy };
-            const dashDist = 340;
-            ram.dashEndPx = {
-              x: clamp(bpx + Math.cos(ram.ang) * dashDist, (BOSS_XMIN + 2) * S.cellSize, (BOSS_XMAX - 2) * S.cellSize),
-              y: clamp(bpy + Math.sin(ram.ang) * dashDist, (BOSS_YMIN + 2) * S.cellSize, (BOSS_YMAX - 2) * S.cellSize),
-            };
-            // Выстрел лазером по линии тарана!
+            // Выстрел лазером из глаз по линии прицела (без рывка и телепортации)
             b.lasers.push({
               x1: ram.aimX1,
               y1: ram.aimY1,
               x2: ram.aimX2,
               y2: ram.aimY2,
-              spawnAt: now - 500,
+              spawnAt: now,
               warnMs: 0,
-              fireMs: 360,
+              fireMs: 420,
               playedFire: true,
             });
             window.SnakeAudio.playLaserBeam();
@@ -1752,34 +2614,10 @@
               }
             }
           }
-        } else if (ram.phase === 'dash') {
-          const dtDash = clamp(el / 420, 0, 1);
-          const cx = lerp(ram.dashStartPx.x, ram.dashEndPx.x, dtDash);
-          const cy = lerp(ram.dashStartPx.y, ram.dashEndPx.y, dtDash);
-          b.bossPxOverride = b.segments.map((_, idx) => ({
-            x: lerp(cx, ram.dashStartPx.x, Math.min(1, idx * 0.16)),
-            y: lerp(cy, ram.dashStartPx.y, Math.min(1, idx * 0.16)),
-          }));
-          if (!ram.hitTailOrPlayer && Math.hypot(hx - cx, hy - cy) <= S.cellSize * 1.05) {
-            ram.hitTailOrPlayer = true;
-            Fn.damagePlayer(now, 1, { parryable: true });
-            if (S.snake.length > 5) {
-              S.snake.splice(-2);
-              S.prevSnake = S.snake.map((s) => ({ ...s }));
-            }
-            Fn.showEventToast('💢 ПРОТАРАНЕН!', 'Потеряно -1 ❤️ и часть длины!', '#ff3b30');
-          }
-          if (dtDash >= 1) {
-            const landCell = {
-              x: clamp(Math.floor(ram.dashEndPx.x / S.cellSize), BOSS_XMIN + 2, BOSS_XMAX - 2),
-              y: clamp(Math.floor(ram.dashEndPx.y / S.cellSize), BOSS_YMIN + 2, BOSS_YMAX - 2),
-            };
-            b.segments = b.segments.map((_, idx) => ({
-              x: clamp(landCell.x - Math.round(Math.cos(ram.ang) * Math.min(4, idx)), BOSS_XMIN + 1, BOSS_XMAX - 1),
-              y: clamp(landCell.y - Math.round(Math.sin(ram.ang) * Math.min(4, idx)), BOSS_YMIN + 1, BOSS_YMAX - 1),
-            }));
+        } else if (ram.phase === 'fire') {
+          if (el >= 420) {
+            b.lastMoveAt = now;
             b.prevSegments = b.segments.map((s) => ({ ...s }));
-            b.bossPxOverride = null;
             p3.ram = null;
             p3.nextRamAt = now + Math.max(2400, Math.round(3500 / Math.sqrt(diff.attackSpeedMult)));
           }
@@ -1993,15 +2831,27 @@
       }
 
       if (now >= p3.nextEscapeShotAt && headX > hx + S.cellSize * 4) {
-        p3.nextEscapeShotAt = now + Math.max(650, Math.round(1150 / Math.sqrt(diff.attackSpeedMult)));
+        const diffId = S.settings.difficulty;
+        const shotSpdMult = diffId === 'ultra_easy' ? 0.68 : diffId === 'easy' ? 0.82 : Math.sqrt(diff.attackSpeedMult);
+        p3.nextEscapeShotAt = now + (diffId === 'ultra_easy' ? 1850 : diffId === 'easy' ? 1420 : diffId === 'hell' ? 760 : Math.max(650, Math.round(1150 / Math.sqrt(diff.attackSpeedMult))));
         const shotY = (ESCAPE_YMIN + 0.5 + Math.floor(Math.random() * (ESCAPE_YMAX - ESCAPE_YMIN + 1))) * S.cellSize;
         p3.escapeShots.push({
           x: headX - S.cellSize,
           y: shotY,
-          vx: -255 * Math.sqrt(diff.attackSpeedMult),
+          vx: -245 * shotSpdMult,
           vy: 0,
           radius: S.cellSize * 0.36,
         });
+        if (diffId === 'hell' && Math.random() < 0.45) {
+          const altLane = clamp(pHead.y + (Math.random() < 0.5 ? 1 : -1), ESCAPE_YMIN, ESCAPE_YMAX);
+          p3.escapeShots.push({
+            x: headX + S.cellSize * 2,
+            y: (altLane + 0.5) * S.cellSize,
+            vx: -265 * shotSpdMult,
+            vy: 0,
+            radius: S.cellSize * 0.36,
+          });
+        }
       }
       p3.escapeShots.forEach((es) => {
         es.x += es.vx * dt;
@@ -2030,9 +2880,20 @@
         S.prevSnake = S.snake.map((s) => ({ ...s }));
       }
 
-      // Общие эффекты: гастер-бластеры, кости, ножи, орбиталки, метеоры, молнии
+      // Общие эффекты: гастер-бластеры (с финтом на Аду), кости, ножи, орбиталки, метеоры, молнии
       p3.blasters.forEach((gb) => {
         const el = now - gb.spawnedAt;
+        if (el < 0) return;
+        if (gb.feintSwitchAt && !gb.feinted && now >= gb.feintSwitchAt && el < gb.chargeDuration) {
+          gb.feinted = true;
+          const lead = gb.feintLeadCells !== undefined ? gb.feintLeadCells : 2.5;
+          const bAim = Fn.getAimTargetPx ? Fn.getAimTargetPx(hx, hy, 'random') : { x: hx, y: hy, hidden: false };
+          const tx = bAim.hidden ? bAim.x : bAim.x + S.dir.x * S.cellSize * lead;
+          const ty = bAim.hidden ? bAim.y : bAim.y + S.dir.y * S.cellSize * lead;
+          gb.angle = Math.atan2(ty - gb.y, tx - gb.x) + (gb.feintOffset || 0);
+          Fn.spawnRing(gb.x, gb.y, '#ffd60a', S.cellSize * 1.35);
+          if (window.SnakeAudio.playSniperLock) window.SnakeAudio.playSniperLock();
+        }
         if (el >= gb.chargeDuration && !gb.fired) {
           gb.fired = true;
           window.SnakeAudio.playGasterBlast();
@@ -2047,6 +2908,7 @@
       p3.blasters = p3.blasters.filter((gb) => now - gb.spawnedAt < gb.chargeDuration + gb.beamDuration);
 
       p3.bones.forEach((bn) => {
+        if (bn.startAt && now < bn.startAt) return;
         bn.x += bn.vx * dt;
         bn.y += bn.vy * dt;
         if (bn.horizontal) {
@@ -2144,6 +3006,17 @@
       p3.knightSlashes = p3.knightSlashes.filter((ks) => now - ks.startTime < ks.warnMs + ks.cutMs);
 
       p3.knightStars.forEach((st) => {
+        if (st.homingTurnAt && !st.turned && now >= st.homingTurnAt) {
+          st.turned = true;
+          const spd = Math.hypot(st.vx, st.vy) || 260;
+          const stAim = Fn.getAimTargetPx ? Fn.getAimTargetPx(hx, hy, 'random') : { x: hx, y: hy, hidden: false };
+          const tx = stAim.hidden ? stAim.x : stAim.x + S.dir.x * S.cellSize * 2;
+          const ty = stAim.hidden ? stAim.y : stAim.y + S.dir.y * S.cellSize * 2;
+          const nAng = Math.atan2(ty - st.y, tx - st.x);
+          st.vx = Math.cos(nAng) * spd * 1.06;
+          st.vy = Math.sin(nAng) * spd * 1.06;
+          Fn.spawnRing(st.x, st.y, '#ff2a55', S.cellSize * 0.9);
+        }
         st.x += st.vx * dt;
         st.y += st.vy * dt;
         st.rot += st.vrot * dt;
@@ -2234,6 +3107,467 @@
       });
       p3.arenaAsh = p3.arenaAsh.filter((a) => now - a.bornAt < a.lifeMs);
 
+      // Общие мечи, лазеры и рикошеты босса
+      updateBossCommonProjectiles(b, now, dt, hx, hy);
+      if (!S.snakeBoss || S.state !== 'playing') return;
+
+      // Снайперы + След Мидаса (обновляем по оригинальной логике)
+      if (p3.snipers && p3.snipers.length > 0) {
+        const pb = getPhase3PlayableBounds(p3);
+        p3.snipers.forEach((sn) => {
+          if (now < sn.startAt) return;
+          if (sn.subPhase === 'track') {
+            const k = 1 - Math.exp(-sn.trackSpeed * dt);
+            const snAim = Fn.getAimTargetPx
+              ? Fn.getAimTargetPx(hx, hy, 'boss_sniper', { xMin: (pb.xL + 0.5) * S.cellSize, xMax: (pb.xR + 0.5) * S.cellSize, yMin: (pb.yT + 0.5) * S.cellSize, yMax: (pb.yB + 0.5) * S.cellSize })
+              : { x: hx, y: hy, hidden: false };
+            const aimX = snAim.hidden ? snAim.x : (sn.isHell ? snAim.x + S.dir.x * S.cellSize * 1.5 : snAim.x);
+            const aimY = snAim.hidden ? snAim.y : (sn.isHell ? snAim.y + S.dir.y * S.cellSize * 1.5 : snAim.y);
+            sn.rx = lerp(sn.rx, clamp(aimX, (pb.xL + 0.5) * S.cellSize, (pb.xR + 0.5) * S.cellSize), k);
+            sn.ry = lerp(sn.ry, clamp(aimY, (pb.yT + 0.5) * S.cellSize, (pb.yB + 0.5) * S.cellSize), k);
+            if (now - sn.phaseAt >= sn.trackMs) {
+              sn.subPhase = 'lock';
+              sn.phaseAt = now;
+              if (window.SnakeAudio.playSniperLock) window.SnakeAudio.playSniperLock();
+            }
+          } else if (sn.subPhase === 'lock') {
+            if (now - sn.phaseAt >= sn.lockMs) {
+              sn.subPhase = 'done';
+              sn.phaseAt = now;
+              const dx = sn.rx - sn.ox;
+              const dy = sn.ry - sn.oy;
+              const len = Math.max(1, Math.hypot(dx, dy));
+              const ux = dx / len;
+              const uy = dy / len;
+              const ammo = sn.currentAmmo;
+              if (window.SnakeAudio.playSniperShot) window.SnakeAudio.playSniperShot(ammo);
+              S.shakeIntensity = Math.max(S.shakeIntensity, ammo === 'explosive' || ammo === 'railgun' ? 8 : 5);
+              if (ammo === 'railgun') {
+                const ex = sn.ox + ux * 1500;
+                const ey = sn.oy + uy * 1500;
+                sn.rails.push({ x1: sn.ox, y1: sn.oy, x2: ex, y2: ey, born: now, life: 680 });
+                if (distToSegment(hx, hy, sn.ox, sn.oy, ex, ey) <= S.cellSize * 0.65) {
+                  Fn.damagePlayer(now, 1, { parryable: true });
+                }
+              } else if (ammo === 'explosive') {
+                const blastR = sn.isHell ? S.cellSize * 3.0 : S.cellSize * 2.4;
+                sn.tracers.push({ pts: [{ x: sn.ox, y: sn.oy }, { x: sn.rx, y: sn.ry }], col: '#f97316', width: 5, born: now, life: 300 });
+                sn.explosions.push({ x: sn.rx, y: sn.ry, r: blastR, born: now, life: 480 });
+                if (window.SnakeAudio.playBoom) window.SnakeAudio.playBoom();
+                if (Math.hypot(hx - sn.rx, hy - sn.ry) <= blastR) Fn.damagePlayer(now, 1, { parryable: true });
+              } else {
+                sn.tracers.push({ pts: [{ x: sn.ox, y: sn.oy }, { x: sn.rx, y: sn.ry }], col: '#fbbf24', width: 4.5, born: now, life: 280 });
+                Fn.spawnRing(sn.rx, sn.ry, '#fbbf24', S.cellSize * 1.8);
+                if (Math.hypot(hx - sn.rx, hy - sn.ry) <= S.cellSize * 0.92) Fn.damagePlayer(now, 1, { parryable: true });
+              }
+              const txCell = clamp(Math.floor(sn.rx / S.cellSize), pb.xL, pb.xR);
+              const tyCell = clamp(Math.floor(sn.ry / S.cellSize), pb.yT, pb.yB);
+              const offsets = sn.midasOffsets || [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+              offsets.forEach(([ox, oy]) => {
+                const gx = txCell + ox;
+                const gy = tyCell + oy;
+                if (gx >= pb.xL && gx <= pb.xR && gy >= pb.yT && gy <= pb.yB) {
+                  p3.midasCells.push({ x: gx, y: gy, born: now, solidifyAt: now + 340, expiresAt: now + 2600 });
+                }
+              });
+            }
+          }
+          sn.tracers = sn.tracers.filter((tr) => now - tr.born < tr.life);
+          sn.explosions = sn.explosions.filter((ex) => now - ex.born < ex.life);
+          sn.rails = sn.rails.filter((r) => now - r.born < r.life);
+        });
+        if (!S.snakeBoss || S.state !== 'playing') return;
+        p3.snipers = p3.snipers.filter(
+          (sn) => sn.subPhase !== 'done' || sn.tracers.length > 0 || sn.explosions.length > 0 || sn.rails.length > 0
+        );
+      }
+
+      if (p3.midasCells && p3.midasCells.length > 0) {
+        p3.midasCells = p3.midasCells.filter((mc) => now < mc.expiresAt);
+        const hitGold = p3.midasCells.find((mc) => now >= mc.solidifyAt && mc.x === pHead.x && mc.y === pHead.y);
+        if (hitGold) {
+          hitGold.expiresAt = now;
+          if (window.SnakeAudio.playMidasTouch) window.SnakeAudio.playMidasTouch();
+          Fn.spawnRing(hx, hy, '#fbbf24', S.cellSize * 1.8);
+          Fn.damagePlayer(now, 1);
+          if (!S.snakeBoss || S.state !== 'playing') return;
+        }
+      }
+
+      // Тетрис-обвал
+      if (p3.tetrisBlocks && p3.tetrisBlocks.length > 0) {
+        p3.tetrisBlocks.forEach((tb) => {
+          const el = now - tb.startAt;
+          if (el < tb.warnMs) return;
+          const dropEl = el - tb.warnMs;
+          const fallT = clamp(dropEl / tb.dropMs, 0, 1);
+          tb.curY = lerp(tb.startY, tb.landY, fallT);
+          if (fallT >= 1 && !tb.landed) {
+            tb.landed = true;
+            window.SnakeAudio.playRockImpact();
+            S.shakeIntensity = Math.max(S.shakeIntensity, 5);
+            Fn.spawnParticles((tb.x + tb.w * 0.5) * S.cellSize, (tb.landY + tb.h * 0.5) * S.cellSize, tb.color, 10, 140, 3);
+          }
+          const topY = tb.curY;
+          if (pHead.x >= tb.x && pHead.x < tb.x + tb.w && pHead.y >= Math.floor(topY) && pHead.y < Math.ceil(topY + tb.h)) {
+            const hk = `${pHead.x},${pHead.y}`;
+            if (!tb.hitSet.has(hk)) {
+              tb.hitSet.add(hk);
+              Fn.damagePlayer(now, 1);
+            }
+          }
+        });
+        if (!S.snakeBoss || S.state !== 'playing') return;
+        p3.tetrisBlocks = p3.tetrisBlocks.filter((tb) => now - tb.startAt < tb.warnMs + tb.dropMs + tb.holdMs);
+      }
+
+      // Глитч-полосы и Червь-вирус
+      if (p3.glitchStrips && p3.glitchStrips.length > 0) {
+        p3.glitchStrips.forEach((gs) => {
+          const el = now - gs.startAt;
+          if (el >= gs.warnMs && !gs.played) {
+            gs.played = true;
+            if (window.SnakeAudio.playGlitchLock) window.SnakeAudio.playGlitchLock();
+          }
+          if (el >= gs.warnMs && el < gs.warnMs + gs.activeMs) {
+            if (gs.cells.some((c) => c.x === pHead.x && c.y === pHead.y)) {
+              Fn.damagePlayer(now, 1);
+            }
+          }
+        });
+        if (!S.snakeBoss || S.state !== 'playing') return;
+        p3.glitchStrips = p3.glitchStrips.filter((gs) => now - gs.startAt < gs.warnMs + gs.activeMs);
+      }
+
+      if (p3.virusWorms && p3.virusWorms.length > 0) {
+        const pb = getPhase3PlayableBounds(p3);
+        p3.virusWorms.forEach((vw) => {
+          if (vw.dead) return;
+          while (now - vw.lastMoveAt >= vw.tickMs) {
+            vw.lastMoveAt += vw.tickMs;
+            vw.stepCount++;
+            if (vw.stepCount % 3 === 0) {
+              vw.ghosts.push({
+                segs: vw.segs.map((s) => ({ ...s })),
+                dx: (Math.random() - 0.5) * 10,
+                dy: (Math.random() - 0.5) * 6,
+                until: now + 240,
+              });
+            }
+            const wh = vw.segs[0];
+            let ny = wh.y;
+            const sc = vw.steerChance !== undefined ? vw.steerChance : 0.25;
+            const targetY = clamp(pHead.y + S.dir.y * (vw.leadSteps || 0), pb.yT, pb.yB);
+            if (Math.random() < sc && wh.x >= pb.xL && wh.x <= pb.xR) {
+              ny = clamp(wh.y + Math.sign(targetY - wh.y), pb.yT, pb.yB);
+            }
+            vw.segs.unshift({ x: wh.x + vw.dir.x, y: ny });
+            vw.segs.pop();
+          }
+          vw.ghosts = vw.ghosts.filter((gh) => now < gh.until);
+          if (vw.segs.some((seg) => seg.x === pHead.x && seg.y === pHead.y)) {
+            vw.dead = true;
+            Fn.spawnParticles(hx, hy, '#00f0ff', 14, 160, 3.2);
+            Fn.damagePlayer(now, 1);
+          } else if (vw.segs.every((seg) => seg.x < pb.xL - 2 || seg.x > pb.xR + 2)) {
+            vw.dead = true;
+          }
+        });
+        if (!S.snakeBoss || S.state !== 'playing') return;
+        p3.virusWorms = p3.virusWorms.filter((vw) => !vw.dead);
+      }
+
+      // Чёрная дыра и Разлом (оригинальная динамика)
+      if (p3.blackHoles && p3.blackHoles.length > 0) {
+        p3.blackHoles.forEach((bhObj) => {
+          const el = now - bhObj.bhPhaseAt;
+          const cxPx = (bhObj.bhX + 0.5) * S.cellSize;
+          const cyPx = (bhObj.bhY + 0.5) * S.cellSize;
+          if (bhObj.bhPhase === 'warn') {
+            if (el >= bhObj.warnMs) {
+              bhObj.bhPhase = 'active';
+              bhObj.bhPhaseAt = now;
+              Fn.spawnRing(cxPx, cyPx, '#a855f7', S.cellSize * 3.5);
+            }
+          } else if (bhObj.bhPhase === 'active') {
+            if (Math.hypot(hx - cxPx, hy - cyPx) <= S.cellSize * 1.45) {
+              Fn.damagePlayer(now, 1);
+              if (!S.snakeBoss || S.state !== 'playing') return;
+            }
+            if (now >= bhObj.nextPullAt) bhObj.nextPullAt = now + 700;
+            bhObj.voidDebris.forEach((db) => {
+              if (db.hit || now < db.bornAt) return;
+              const t = clamp((now - db.bornAt) / db.travelMs, 0, 1);
+              const ang = Math.atan2(cyPx - db.sy, cxPx - db.sx);
+              db.x = lerp(db.sx, cxPx, t * 0.85) + Math.cos(ang + Math.PI / 2) * Math.sin(t * Math.PI) * 22;
+              db.y = lerp(db.sy, cyPx, t * 0.85) + Math.sin(ang + Math.PI / 2) * Math.sin(t * Math.PI) * 22;
+              if (t < 0.94 && Math.hypot(hx - db.x, hy - db.y) <= S.cellSize * 0.58) {
+                db.hit = true;
+                Fn.spawnParticles(db.x, db.y, '#e879f9', 10, 140, 3);
+                Fn.damagePlayer(now, 1, { parryable: true });
+              }
+            });
+            if (!S.snakeBoss || S.state !== 'playing') return;
+            if (el >= bhObj.activeMs) {
+              bhObj.bhPhase = 'collapse_warn';
+              bhObj.bhPhaseAt = now;
+              bhObj.voidDebris = [];
+            }
+          } else if (bhObj.bhPhase === 'collapse_warn') {
+            if (el >= bhObj.collapseWarnMs) {
+              bhObj.bhPhase = 'explode';
+              bhObj.bhPhaseAt = now;
+              bhObj.blastWaves = [{ startAt: now, duration: 540, hit: false, fxPlayed: false }];
+              bhObj.blastRays = Array.from({ length: 16 }, (_, idx) => ({
+                angle: (idx / 16) * Math.PI * 2 + (Math.random() - 0.5) * 0.16,
+                lenMult: 0.72 + Math.random() * 0.45,
+                width: 2 + Math.random() * 3.2,
+              }));
+            }
+          } else if (bhObj.bhPhase === 'explode') {
+            bhObj.blastWaves.forEach((bw) => {
+              if (!bw.fxPlayed) {
+                bw.fxPlayed = true;
+                if (window.SnakeAudio.playBlackHoleExplode) window.SnakeAudio.playBlackHoleExplode();
+                S.shakeIntensity = Math.max(S.shakeIntensity, 12);
+                Fn.spawnRing(cxPx, cyPx, '#e879f9', bhObj.maxRingR * 0.75);
+                Fn.spawnParticles(cxPx, cyPx, '#f0abfc', 22, 220, 4);
+              }
+              const rt = clamp((now - bw.startAt) / bw.duration, 0, 1);
+              const curR = lerp(S.cellSize * 0.6, bhObj.maxRingR, easeOutCubic(rt));
+              if (!bw.hit && rt < 1 && Math.abs(Math.hypot(hx - cxPx, hy - cyPx) - curR) <= S.cellSize * 0.72) {
+                bw.hit = true;
+                Fn.damagePlayer(now, 1, { parryable: true });
+              }
+            });
+          }
+        });
+        if (!S.snakeBoss || S.state !== 'playing') return;
+        p3.blackHoles = p3.blackHoles.filter(
+          (bhObj) => bhObj.bhPhase !== 'explode' || bhObj.blastWaves.some((bw) => now - bw.startAt < bw.duration)
+        );
+      }
+
+      if (p3.rifts && p3.rifts.length > 0) {
+        p3.rifts.forEach((rf) => {
+          const el = now - rf.startAt;
+          if (el < 0) return;
+          if (el >= rf.warnMs && !rf.cracked) {
+            rf.cracked = true;
+            if (window.SnakeAudio.playRiftCrack) window.SnakeAudio.playRiftCrack();
+            S.shakeIntensity = Math.max(S.shakeIntensity, 8);
+          }
+          if (el >= rf.warnMs && el < rf.warnMs + rf.activeMs) {
+            if (rf.cells.some((c) => c.x === pHead.x && c.y === pHead.y)) {
+              Fn.damagePlayer(now, 1);
+              if (!S.snakeBoss || S.state !== 'playing') return;
+            }
+          }
+          if (rf.rocks) {
+            rf.rocks.forEach((rk) => {
+              if (!rk.impacted && now - rk.startTime >= rk.fallDuration) {
+                rk.impacted = true;
+                window.SnakeAudio.playRockImpact();
+                const rx = (rk.tx + 0.5) * S.cellSize;
+                const ry = (rk.ty + 0.5) * S.cellSize;
+                Fn.spawnParticles(rx, ry, '#f97316', 10, 150, 3);
+                Fn.spawnRing(rx, ry, '#fb923c', S.cellSize * 1.8);
+                if (Math.abs(pHead.x - rk.tx) <= 1 && Math.abs(pHead.y - rk.ty) <= 1) Fn.damagePlayer(now, 1);
+              }
+            });
+            rf.rocks = rf.rocks.filter((rk) => !rk.impacted);
+          }
+        });
+        if (!S.snakeBoss || S.state !== 'playing') return;
+        p3.rifts = p3.rifts.filter((rf) => now - rf.startAt < rf.warnMs + rf.activeMs || (rf.rocks && rf.rocks.length > 0));
+      }
+
+      // Флауи («Дружелюбные лепестки» + закрутка спиралью на Аду)
+      if (p3.floweyRings && p3.floweyRings.length > 0) {
+        p3.floweyRings.forEach((fr) => {
+          const el = now - fr.startAt;
+          if (el < 0) return;
+          if (el >= fr.holdMs) {
+            if (!fr.laughed) {
+              fr.laughed = true;
+              if (window.SnakeAudio.playFloweyLaugh) window.SnakeAudio.playFloweyLaugh();
+            }
+            fr.curR -= fr.speed * dt;
+            if (fr.spinSpeed) {
+              fr.petals.forEach((pt) => {
+                pt.ang += fr.spinSpeed * dt;
+              });
+            }
+          }
+          fr.petals.forEach((pt) => {
+            if (pt.hit) return;
+            pt.x = fr.cx + Math.cos(pt.ang) * Math.max(0, fr.curR);
+            pt.y = fr.cy + Math.sin(pt.ang) * Math.max(0, fr.curR);
+            if (Math.hypot(hx - pt.x, hy - pt.y) <= S.cellSize * 0.56) {
+              pt.hit = true;
+              Fn.spawnParticles(pt.x, pt.y, '#ffffff', 8, 120, 2.5);
+              Fn.damagePlayer(now, 1, { parryable: true });
+            }
+          });
+        });
+        if (!S.snakeBoss || S.state !== 'playing') return;
+        p3.floweyRings = p3.floweyRings.filter((fr) => fr.curR > 10);
+      }
+
+      // Зомби PvZ (на Аду: засада + прыжок на соседнюю дорожку)
+      if (p3.pvzZombies && p3.pvzZombies.length > 0) {
+        const pb = getPhase3PlayableBounds(p3);
+        const minPx = (pb.xL - 1.5) * S.cellSize;
+        p3.pvzZombies.forEach((z) => {
+          if (z.startAt && now < z.startAt) return;
+          z.x -= z.speed * dt;
+          if (z.jumpToY !== undefined && !z.jumped) {
+            if (!z.jumpWarned && z.x <= z.jumpAtX + 95) {
+              z.jumpWarned = true;
+            }
+            if (z.x <= z.jumpAtX) {
+              z.y = lerp(z.y, z.jumpToY, Math.min(1, dt * 12));
+              if (Math.abs(z.y - z.jumpToY) < 2) {
+                z.y = z.jumpToY;
+                z.jumped = true;
+              }
+            }
+          }
+          if (now >= z.hitCdUntil && Math.abs(hx - z.x) <= S.cellSize * 1.15 && Math.abs(hy - z.y) <= S.cellSize * 1.25) {
+            z.hitCdUntil = now + 700;
+            Fn.damagePlayer(now, 1, { parryable: true });
+          }
+        });
+        if (!S.snakeBoss || S.state !== 'playing') return;
+        p3.pvzZombies = p3.pvzZombies.filter((z) => z.x >= minPx);
+      }
+
+      // Judgement Cut (оригинальные разрезы, паутина трещин и стеклянные осколки) + Волны Хоумлендера + Клон-змейка
+      if (p3.jcCuts && p3.jcCuts.length > 0) {
+        p3.jcCuts.forEach((jc) => {
+          jc.slashes.forEach((sl) => {
+            if (!sl.sfxPlayed && now >= sl.spawnAt) {
+              sl.sfxPlayed = true;
+              if (window.SnakeAudio.playJcSlash) window.SnakeAudio.playJcSlash();
+            }
+          });
+          if (jc.phase === 'build' && now - jc.phaseAt >= jc.buildDuration) {
+            jc.phase = 'shatter';
+            jc.phaseAt = now;
+            if (window.SnakeAudio.playJcShatter) window.SnakeAudio.playJcShatter();
+            S.flashColor = '#e0f2fe';
+            S.flashAlpha = Math.max(S.flashAlpha, 0.45);
+            S.shakeIntensity = Math.max(S.shakeIntensity, 12);
+            const gx = hx;
+            const gy = hy;
+            jc.glassCracks = [];
+            for (let c = 0; c < 12; c++) {
+              const ang = (c / 12) * Math.PI * 2 + (Math.random() - 0.5) * 0.2;
+              const pts = [{ x: gx, y: gy }];
+              let cxp = gx;
+              let cyp = gy;
+              for (let s = 0; s < 3; s++) {
+                cxp += Math.cos(ang + (Math.random() - 0.5) * 0.3) * (45 + Math.random() * 55);
+                cyp += Math.sin(ang + (Math.random() - 0.5) * 0.3) * (45 + Math.random() * 55);
+                pts.push({ x: cxp, y: cyp });
+              }
+              jc.glassCracks.push(pts);
+            }
+            for (let k = 0; k < 26; k++) {
+              const ang = Math.random() * Math.PI * 2;
+              const spd = 140 + Math.random() * 260;
+              jc.shards.push({
+                x: gx + (Math.random() - 0.5) * 220,
+                y: gy + (Math.random() - 0.5) * 180,
+                vx: Math.cos(ang) * spd,
+                vy: Math.sin(ang) * spd,
+                size: 8 + Math.random() * 14,
+                skew: (Math.random() - 0.5) * 0.6,
+                rot: Math.random() * Math.PI * 2,
+                vrot: (Math.random() - 0.5) * 12,
+                until: now + 540 + Math.random() * 220,
+              });
+            }
+            const hitLine = jc.slashes.some((sl) => distToSegment(hx, hy, sl.x1, sl.y1, sl.x2, sl.y2) <= S.cellSize * 0.54);
+            if (hitLine) Fn.damagePlayer(now, 1, { parryable: true });
+          } else if (jc.phase === 'shatter') {
+            jc.shards.forEach((sh) => {
+              sh.x += sh.vx * dt;
+              sh.y += sh.vy * dt;
+              sh.vx *= Math.pow(0.28, dt);
+              sh.vy *= Math.pow(0.28, dt);
+              sh.rot += sh.vrot * dt;
+            });
+            jc.shards = jc.shards.filter((sh) => now < sh.until);
+          }
+        });
+        if (!S.snakeBoss || S.state !== 'playing') return;
+        p3.jcCuts = p3.jcCuts.filter((jc) => jc.phase === 'build' || now - jc.phaseAt < jc.shatterDuration);
+      }
+
+      if (p3.shockwaves && p3.shockwaves.length > 0) {
+        p3.shockwaves.forEach((sw) => {
+          const p = clamp((now - sw.born) / sw.life, 0, 1);
+          if (p <= 0 || p >= 1) return;
+          const curR = lerp(S.cellSize * 0.8, sw.maxR, easeOutCubic(p));
+          if (!sw.hit && Math.abs(Math.hypot(hx - sw.x, hy - sw.y) - curR) <= S.cellSize * 0.82) {
+            sw.hit = true;
+            Fn.damagePlayer(now, 1, { parryable: true });
+          }
+        });
+        if (!S.snakeBoss || S.state !== 'playing') return;
+        p3.shockwaves = p3.shockwaves.filter((sw) => now - sw.born < sw.life);
+      }
+
+      if (p3.shadowClones && p3.shadowClones.length > 0) {
+        const pb = getPhase3PlayableBounds(p3);
+        p3.shadowClones.forEach((sc) => {
+          if (Math.random() < 0.35 && sc.segs[0]) {
+            sc.smoke.push({
+              x: (sc.segs[0].x + 0.5) * S.cellSize,
+              y: (sc.segs[0].y + 0.5) * S.cellSize,
+              r: S.cellSize * (0.28 + Math.random() * 0.22),
+              born: now,
+              life: 420,
+            });
+          }
+          sc.smoke = sc.smoke.filter((sm) => now - sm.born < sm.life);
+          if (!sc.emerged) {
+            if (now >= sc.delayUntil) {
+              sc.emerged = true;
+              sc.lastStepAt = now;
+              if (window.SnakeAudio.playShadowEmerge) window.SnakeAudio.playShadowEmerge();
+            }
+            return;
+          }
+          while (sc.stepsLeft > 0 && now - sc.lastStepAt >= sc.stepDurMs) {
+            sc.lastStepAt += sc.stepDurMs;
+            sc.stepsLeft--;
+            sc.prevSegs = sc.segs.map((s) => ({ ...s }));
+            const ch = sc.segs[0];
+            const tx = clamp(pHead.x + S.dir.x * (sc.leadSteps || 0), pb.xL, pb.xR);
+            const ty = clamp(pHead.y + S.dir.y * (sc.leadSteps || 0), pb.yT, pb.yB);
+            const dx = tx - ch.x;
+            const dy = ty - ch.y;
+            let cand = Math.abs(dx) >= Math.abs(dy)
+              ? { x: Math.sign(dx) || 1, y: 0 }
+              : { x: 0, y: Math.sign(dy) || 1 };
+            if (cand.x === -sc.cloneDir.x && cand.y === -sc.cloneDir.y) {
+              cand = cand.x !== 0 ? { x: 0, y: Math.sign(dy) || 1 } : { x: Math.sign(dx) || 1, y: 0 };
+            }
+            sc.cloneDir = cand;
+            sc.segs.unshift({ x: clamp(ch.x + cand.x, pb.xL, pb.xR), y: clamp(ch.y + cand.y, pb.yT, pb.yB) });
+            sc.segs.pop();
+          }
+          if (sc.segs.some((seg) => seg.x === pHead.x && seg.y === pHead.y)) {
+            sc.stepsLeft = 0;
+            Fn.damagePlayer(now, 1, { parryable: true });
+          }
+        });
+        if (!S.snakeBoss || S.state !== 'playing') return;
+        p3.shadowClones = p3.shadowClones.filter((sc) => !sc.emerged || sc.stepsLeft > 0);
+      }
+
       // Эскалация от оставшейся стамины: зоны обрушения и лазеры из глаз по траектории
       p3.voidZones.forEach((vz) => {
         if (!vz.collapsed && now - vz.startAt >= vz.warnMs) {
@@ -2263,15 +3597,13 @@
         }
         if (el >= es.warnMs && el < es.warnMs + es.fireMs) {
           const t = clamp((el - es.warnMs) / es.fireMs, 0, 1);
-          const arcS = Math.sin(t * Math.PI) * es.sweepOffset;
-          const curTx = lerp(es.x1, es.x2, t) + arcS * 0.55;
-          const curTy = lerp(es.y1, es.y2, t) + arcS * 0.35;
-          if (distToSegment(hx, hy, bpx, bpy, curTx, curTy) <= S.cellSize * 0.65) {
+          const sweepPt = evalPhase3EyeSweepPos(es, t);
+          if (distToSegment(hx, hy, bpx, bpy, sweepPt.x, sweepPt.y) <= S.cellSize * 0.65) {
             Fn.damagePlayer(now, 1, { parryable: true });
           }
           if (now - es.lastSparkAt >= 65) {
             es.lastSparkAt = now;
-            Fn.spawnParticles(curTx, curTy, '#ff9500', 4, 95, 2.5);
+            Fn.spawnParticles(sweepPt.x, sweepPt.y, '#ff9500', 4, 95, 2.5);
           }
         }
       });
@@ -2282,92 +3614,101 @@
         p3.stamina = Math.max(1, p3.stamina - (100 / p3.staminaDurationSec) * dt);
         if (p3.stamina <= 75 && p3.escalationTier < 1) {
           p3.escalationTier = 1;
-          p3.nextEscalationEyeAt = now + 550;
+          p3.nextEscalationEyeAt = now + 500;
           window.SnakeAudio.playBossRoar(false);
-          Fn.showEventToast('⚡ СТАМИНА 75%: ТЕМП РАСТЁТ!', 'Змея 2 подключает лазеры из глаз по траектории!', '#ff9500');
+          if (pt.eyeMinTier <= 1) {
+            Fn.showEventToast('⚡ СТАМИНА 75%: ТЕМП РАСТЁТ!', 'Змея 2 подключает лазеры из глаз по траектории!', '#ff9500');
+          } else {
+            Fn.showEventToast('⚡ СТАМИНА 75%: ВТОРОЕ ДЫХАНИЕ!', 'Держи ритм — волны чуть ускоряются!', '#ffd60a');
+          }
         }
         if (p3.stamina <= 50 && p3.escalationTier < 2) {
           p3.escalationTier = 2;
           S.flashColor = '#ff3b30';
-          S.flashAlpha = 0.34;
-          S.shakeIntensity = 13;
+          S.flashAlpha = 0.28;
+          S.shakeIntensity = pt.maxVoids > 0 ? 13 : 7;
           window.SnakeAudio.playBossShellCrack();
-          window.SnakeAudio.playBossRoar(true);
-          if (pt.maxVoids >= 2) {
+          window.SnakeAudio.playBossRoar(pt.maxVoids > 0);
+          if (pt.maxVoids >= 1 && p3.voidZones.length < pt.maxVoids) {
             spawnPhase3EscalationVoid(now, b, p3, pHead);
           }
-          spawnPhase3EscalationOrbitals(now, b, p3, pHead, pt.orbitalTier2Count);
-          p3.nextWaveAt = Math.max(p3.nextWaveAt, now + 1250);
+          if (pt.orbitalTier2Count > 0) {
+            spawnPhase3EscalationOrbitals(now, b, p3, pHead, pt.orbitalTier2Count);
+          }
+          p3.nextWaveAt = Math.max(p3.nextWaveAt, now + (pt.comboLevel <= 1 ? 750 : 1050));
           p3.nextEscalationOrbitalAt = now + pt.orbitalTier2Cd;
-          p3.nextEscalationEyeAt = Math.max(p3.nextEscalationEyeAt, now + 1850);
-          Fn.showEventToast(
-            pt.maxVoids >= 2 ? '🔥 СТАМИНА 50%: КРАХ ПЛИТ И ОРБИТАЛКИ!' : '🔥 СТАМИНА 50%: ОРБИТАЛЬНЫЙ ОБСТРЕЛ!',
-            pt.maxVoids >= 2 ? 'Край арены обрушивается — следи за метками и залпами!' : 'Появились орбитальные залпы и лазеры из глаз!',
-            '#ff3b30'
-          );
+          p3.nextEscalationEyeAt = Math.max(p3.nextEscalationEyeAt, now + 1550);
+          if (pt.maxVoids >= 1) {
+            Fn.showEventToast('🔥 СТАМИНА 50%: КРАХ ПЛИТ И ОРБИТАЛКИ!', 'Край арены обрушивается — следи за метками и залпами!', '#ff3b30');
+          } else if (pt.eyeMinTier <= 2) {
+            Fn.showEventToast('🔥 СТАМИНА 50%: ЛАЗЕРЫ ИЗ ГЛАЗ!', 'Появились редкие лазерные развёртки!', '#ff9500');
+          } else {
+            Fn.showEventToast('🔥 СТАМИНА 50%: ПОЛОВИНА ПОЗАДИ!', 'Продолжай уклоняться!', '#ffd60a');
+          }
         }
         if (p3.stamina <= 25 && p3.escalationTier < 3) {
           p3.escalationTier = 3;
-          S.impactFrameUntil = getGameNow() + 120;
+          S.impactFrameUntil = getGameNow() + 110;
           S.flashColor = '#ffffff';
-          S.flashAlpha = 0.45;
-          S.shakeIntensity = 18;
-          window.SnakeAudio.playExplosion(true);
+          S.flashAlpha = 0.36;
+          S.shakeIntensity = pt.maxVoids > 0 ? 18 : 9;
+          window.SnakeAudio.playExplosion(pt.maxVoids > 0);
           window.SnakeAudio.playBossRoar(true);
           if (p3.voidZones.length < pt.maxVoids) {
             const firstWasTop = p3.voidZones.length > 0 && p3.voidZones[0].yMin === FINAL_YMIN;
             spawnPhase3EscalationVoid(now, b, p3, pHead, p3.voidZones.length > 0 ? !firstWasTop : undefined);
           }
-          spawnPhase3EscalationOrbitals(now, b, p3, pHead, pt.orbitalTier3Count);
-          p3.nextWaveAt = Math.max(p3.nextWaveAt, now + 1400);
+          if (pt.orbitalTier3Count > 0) {
+            spawnPhase3EscalationOrbitals(now, b, p3, pHead, pt.orbitalTier3Count);
+          }
+          p3.nextWaveAt = Math.max(p3.nextWaveAt, now + (pt.comboLevel <= 1 ? 800 : 1150));
           p3.nextEscalationOrbitalAt = now + pt.orbitalTier3Cd;
-          p3.nextEscalationEyeAt = now + 1150; // Чередуем лазеры глаз с орбиталками для читаемости
-          Fn.showEventToast('☄️ СТАМИНА 25%: ФИНАЛЬНАЯ ЭСКАЛАЦИЯ!', 'Обвал арены, орбиталки и прицельные лазеры из глаз!', '#ffd60a');
+          p3.nextEscalationEyeAt = now + 1050;
+          if (pt.maxVoids >= 2) {
+            Fn.showEventToast(
+              pt.zigzagEyeAt25 ? '☄️ СТАМИНА 25%: БЕЗУМИЕ АДА!' : '☄️ СТАМИНА 25%: ФИНАЛЬНАЯ ЭСКАЛАЦИЯ!',
+              pt.zigzagEyeAt25 ? 'Зигзаг-лазеры, двойной обвал и шквал орбиталок!' : 'Обвал арены, орбиталки и прицельные лазеры из глаз!',
+              '#ffd60a'
+            );
+          } else {
+            Fn.showEventToast('✨ СТАМИНА 25%: ПОСЛЕДНИЙ НАТИСК!', 'Осталось совсем немного до рывка!', '#ffd60a');
+          }
         }
-        if (p3.escalationTier >= 1 && now >= p3.nextEscalationEyeAt) {
+        if (p3.escalationTier >= pt.eyeMinTier && now >= p3.nextEscalationEyeAt) {
           const eyeCd = p3.escalationTier >= 3 ? pt.eyeCd3 : p3.escalationTier === 2 ? pt.eyeCd2 : pt.eyeCd1;
           p3.nextEscalationEyeAt = now + eyeCd;
-          spawnPhase3EyeSweep(now, b, p3, pHead, p3.escalationTier >= 3 && pt.dualEyeAt25);
+          const isDual = (p3.escalationTier >= 3 && pt.dualEyeAt25) || (p3.escalationTier === 2 && pt.dualEyeAt50);
+          const isZigzag = p3.escalationTier >= 3 && pt.zigzagEyeAt25;
+          spawnPhase3EyeSweep(now, b, p3, pHead, isDual, isZigzag);
         }
         if (p3.escalationTier >= 2 && now >= p3.nextEscalationOrbitalAt) {
           const orbCd = p3.escalationTier >= 3 ? pt.orbitalTier3Cd : pt.orbitalTier2Cd;
           const orbCnt = p3.escalationTier >= 3 ? pt.orbitalTier3Count : pt.orbitalTier2Count;
           p3.nextEscalationOrbitalAt = now + orbCd;
-          spawnPhase3EscalationOrbitals(now, b, p3, pHead, orbCnt);
+          if (orbCnt > 0) {
+            spawnPhase3EscalationOrbitals(now, b, p3, pHead, orbCnt);
+          }
         }
         syncBossHUD();
-        if (now >= p3.nextWaveAt) {
-          const tierMult = p3.escalationTier >= 3 ? 0.84 : p3.escalationTier === 2 ? 0.90 : p3.escalationTier === 1 ? 0.95 : 1.0;
-          p3.nextWaveAt = now + Math.max(880, Math.round(pt.waveBaseMs * tierMult));
+        if (now >= p3.nextWaveAt && !(b.empGlitchUntil && getGameNow() < b.empGlitchUntil)) {
+          const mults = pt.waveTierMults || [1.0, 0.94, 0.88, 0.81];
+          const tierMult = mults[clamp(p3.escalationTier, 0, mults.length - 1)];
+          p3.nextWaveAt = now + Math.max(580, Math.round(pt.waveBaseMs * tierMult));
           spawnPhase3BulletHellWave(now, b, p3, pHead);
         }
         if (p3.stamina <= 1) {
           p3.stamina = 1;
           p3.bhStage = 'dash_warn';
           // Снимаем снаряды и костяную ограду для честного финального рывка!
-          b.swords = [];
-          b.lasers = [];
-          b.ricochets = [];
-          p3.blasters = [];
-          p3.bones = [];
-          p3.knives = [];
-          p3.meteors = [];
-          p3.hotZones = [];
-          p3.orbitals = [];
-          p3.lightningWaves = [];
-          p3.fireStrips = [];
-          p3.hailDrops = [];
-          p3.mines = [];
-          p3.judgements = [];
-          p3.knightSlashes = [];
-          p3.knightStars = [];
-          p3.flameCones = [];
-          p3.voidZones = [];
-          p3.eyeSweeps = [];
-          p3.boneFence = [];
+          clearPhase3Hazards(b, p3);
           const ang = Math.atan2(hy - bpy, hx - bpx);
           p3.finalDash = {
             startAt: now,
+            trackMs: pt.dashTrackMs,
+            warnMs: pt.dashWarnMs,
+            dashSpeed: pt.dashSpeed,
+            feintAt: pt.dashFeint ? pt.dashFeintAt : 0,
+            feinted: false,
             sx: bpx,
             sy: bpy,
             ex: FINAL_XMIN * S.cellSize + S.cellSize,
@@ -2378,25 +3719,46 @@
           Fn.showEventToast('⚡ СТАМИНА 1% — ОТЧАЯННЫЙ РЫВОК!', 'ПОДСТАВЬ ХВОСТ ИЛИ ТЕЛО (НЕ ГОЛОВУ) НА ЛИНИЮ УДАРА!', '#ffd60a');
         }
       } else if (p3.bhStage === 'dash_warn' && p3.finalDash) {
-        const el = now - p3.finalDash.startAt;
-        if (el < 450) {
-          const dx = hx - bpx;
-          const dy = hy - bpy;
+        const fd = p3.finalDash;
+        const el = now - fd.startAt;
+        if (el < (fd.trackMs || 580)) {
+          const fdAim = Fn.getAimTargetPx ? Fn.getAimTargetPx(hx, hy, 'boss_ram') : { x: hx, y: hy };
+          const dx = fdAim.x - bpx;
+          const dy = fdAim.y - bpy;
           const dist = Math.hypot(dx, dy) || 1;
-          p3.finalDash.ex = clamp(bpx + (dx / dist) * (S.cellSize * 28), FINAL_XMIN * S.cellSize + S.cellSize, (FINAL_XMAX - 1) * S.cellSize);
-          p3.finalDash.ey = clamp(bpy + (dy / dist) * (S.cellSize * 28), FINAL_YMIN * S.cellSize + S.cellSize, FINAL_YMAX * S.cellSize - S.cellSize);
+          fd.ex = clamp(bpx + (dx / dist) * (S.cellSize * 28), FINAL_XMIN * S.cellSize + S.cellSize, (FINAL_XMAX - 1) * S.cellSize);
+          fd.ey = clamp(bpy + (dy / dist) * (S.cellSize * 28), FINAL_YMIN * S.cellSize + S.cellSize, FINAL_YMAX * S.cellSize - S.cellSize);
+        } else if (fd.feintAt && !fd.feinted && el >= fd.feintAt) {
+          // На Аду босс делает обманный финт, меняя угол за ~1с до удара!
+          fd.feinted = true;
+          const oldAng = Math.atan2(fd.ey - fd.sy, fd.ex - fd.sx);
+          const fdAim = Fn.getAimTargetPx ? Fn.getAimTargetPx(hx, hy, 'boss_ram') : { x: hx, y: hy, hidden: false };
+          const leadTargetX = fdAim.hidden ? fdAim.x : fdAim.x + S.dir.x * S.cellSize * 4;
+          const leadTargetY = fdAim.hidden ? fdAim.y : fdAim.y + S.dir.y * S.cellSize * 4;
+          let newAng = Math.atan2(leadTargetY - bpy, leadTargetX - bpx);
+          const diffAng = Math.atan2(Math.sin(newAng - oldAng), Math.cos(newAng - oldAng));
+          if (Math.abs(diffAng) < 0.28) {
+            const arenaMidY = ((FINAL_YMIN + FINAL_YMAX) * 0.5 + 0.5) * S.cellSize;
+            newAng = oldAng + (hy < arenaMidY ? -0.45 : 0.45);
+          }
+          fd.ex = clamp(bpx + Math.cos(newAng) * (S.cellSize * 28), FINAL_XMIN * S.cellSize + S.cellSize, (FINAL_XMAX - 1) * S.cellSize);
+          fd.ey = clamp(bpy + Math.sin(newAng) * (S.cellSize * 28), FINAL_YMIN * S.cellSize + S.cellSize, FINAL_YMAX * S.cellSize - S.cellSize);
+          window.SnakeAudio.playGlitchWarn();
+          Fn.spawnRing(fd.sx, fd.sy, '#bf5af2', S.cellSize * 2.2);
+          Fn.showEventToast('🎭 ФИНТ РЫВКА!', 'Змея сменила направление удара — перехвати новую линию!', '#bf5af2');
         }
-        if (el >= 1250) {
+        if (el >= (fd.warnMs || 1750)) {
           p3.bhStage = 'dash_fly';
-          p3.finalDash.flyStartAt = now;
+          fd.flyStartAt = now;
           window.SnakeAudio.playBossSwordSlash();
           S.shakeIntensity = 12;
         }
       } else if (p3.bhStage === 'dash_fly' && p3.finalDash) {
         const fd = p3.finalDash;
+        const pt = getPhase3DiffTuning();
         const el = now - fd.flyStartAt;
         const totalDist = Math.hypot(fd.ex - fd.sx, fd.ey - fd.sy) || 1;
-        const dashT = clamp((el * 540) / 1000 / totalDist, 0, 1);
+        const dashT = clamp((el * (fd.dashSpeed || 540)) / 1000 / totalDist, 0, 1);
         const cx = lerp(fd.sx, fd.ex, dashT);
         const cy = lerp(fd.sy, fd.ey, dashT);
         const prevCx = fd.prevX !== undefined ? fd.prevX : fd.sx;
@@ -2423,27 +3785,27 @@
           return;
         }
 
-        // Промах (удар в голову или вылет за арену): откидываем, ожог и повторный короткий буллет-хелл
+        // Промах (удар в голову или вылет за арену): откидываем, ожог и короткий рывок обратно на 1%
         if (Math.hypot(cx - hx, cy - hy) <= S.cellSize * 0.78 || dashT >= 1) {
           b.bossPxOverride = null;
           p3.finalDash = null;
           p3.bhStage = 'barrage';
-          p3.stamina = 35;
-          p3.staminaDurationSec = 9;
-          p3.escalationTier = 2;
-          p3.nextEscalationOrbitalAt = now + 900;
-          p3.nextEscalationEyeAt = now + 1200;
+          p3.stamina = pt.missRecoverStamina || 22;
+          p3.staminaDurationSec = pt.missRecoverSec || 6.5;
+          p3.escalationTier = pt.maxVoids > 0 ? 2 : 1;
+          p3.nextEscalationOrbitalAt = now + 950;
+          p3.nextEscalationEyeAt = now + 1150;
           p3.boneFence = buildPhase3BoneFence();
-          p3.nextWaveAt = now + 500;
+          p3.nextWaveAt = now + (pt.comboLevel === 0 ? 750 : 480);
           S.snake[0].x = clamp(S.snake[0].x - 2, FINAL_XMIN + 1, p3.boneFence[0].x - 1);
           S.prevSnake = S.snake.map((s) => ({ ...s }));
           Fn.damagePlayer(now, 1);
-          Fn.applyPlayerBurn(now, 8000);
+          Fn.applyPlayerBurn(now, pt.missBurnMs || 6000);
           Fn.spawnRing(hx, hy, '#ff3b30', 48);
           window.SnakeAudio.playExplosion(false);
           S.shakeIntensity = 14;
           syncBossHUD();
-          Fn.showEventToast('💥 ПРОМАХ В РЫВКЕ!', 'Змея отступила (-1 ❤️ + Ожог) и готовит короткий шквал!', '#ff5722');
+          Fn.showEventToast('💥 ПРОМАХ В РЫВКЕ!', 'Змея отступила (-1 ❤️) — короткий натиск до нового рывка!', '#ff5722');
         }
       }
       return;
@@ -2525,6 +3887,11 @@
         b.camZoom = lerp(1.08, 1.0, rayT);
         if (el >= 3200) {
           p3.victoryApple = { x: centerPos.x, y: centerPos.y, spawnedAt: now };
+          // Открываем обратный проход 3.2 -> Синяя арена для опционального Пожирателя Богов
+          S.snake2DefeatedInRun = true;
+          S.finalSealed = false;
+          S.escapeDoorOpen = true;
+          S.surviveDoorOpen = true;
           b.camOverride = null;
           b.camZoom = 1;
           S.lastTickTime = getGameNow();
@@ -2535,7 +3902,11 @@
           window.SnakeAudio.playBossPowerUp();
           window.SnakeAudio.playMinecraftApple();
           syncBossHUD();
-          Fn.showEventToast('🌈 ЗМЕЯ 2 РАССЫПАЛАСЬ В ПРАХ!', 'Подползи и съешь финальное Радужное яблоко в центре арены!', '#ffd60a');
+          Fn.showEventToast(
+            '🌈 ЗМЕЯ 2 РАССЫПАЛАСЬ В ПРАХ!',
+            'Съешь яблоко для победы ИЛИ вернись на Синюю арену к секретному боссу!',
+            '#ffd60a'
+          );
         }
       }
     }
@@ -2561,49 +3932,117 @@
   function getPhase3DiffTuning() {
     const table = {
       ultra_easy: {
-        waveBaseMs: 1750, waveCountCap: 0.65, speedCap: 0.78,
-        voidRows: 3, maxVoids: 1,
-        orbitalTier2Count: 1, orbitalTier3Count: 2, orbitalRadius: 0.9,
-        orbitalTier2Cd: 4600, orbitalTier3Cd: 3400,
-        eyeCd1: 5200, eyeCd2: 4200, eyeCd3: 3400, eyeWarnMs: 920, eyeFireMs: 1180, dualEyeAt25: false,
+        tierIdx: 0,
+        waveBaseMs: 2500,
+        waveTierMults: [1.0, 0.96, 0.93, 0.90],
+        speedBase: 0.58, speedStep: 0.02, speedCap: 0.65,
+        countScaleBase: 0.42, countScaleStep: 0.03, waveCountCap: 0.52,
+        warnMult: 1.55,
+        comboLevel: 0,
+        voidRows: 0, maxVoids: 0,
+        orbitalTier2Count: 0, orbitalTier3Count: 0, orbitalRadius: 0.85,
+        orbitalTier2Cd: 6000, orbitalTier3Cd: 5000,
+        eyeMinTier: 99, eyeCd1: 6500, eyeCd2: 5800, eyeCd3: 5200, eyeWarnMs: 1150, eyeFireMs: 1150,
+        dualEyeAt50: false, dualEyeAt25: false, zigzagEyeAt25: false,
+        dashTrackMs: 700, dashWarnMs: 2300, dashSpeed: 380, dashFeint: false, dashFeintAt: 0,
+        missRecoverStamina: 14, missRecoverSec: 4.5, missBurnMs: 2500,
       },
       easy: {
-        waveBaseMs: 1560, waveCountCap: 0.8, speedCap: 0.88,
-        voidRows: 3, maxVoids: 1,
-        orbitalTier2Count: 1, orbitalTier3Count: 2, orbitalRadius: 0.95,
-        orbitalTier2Cd: 4200, orbitalTier3Cd: 3000,
-        eyeCd1: 4800, eyeCd2: 3900, eyeCd3: 3100, eyeWarnMs: 880, eyeFireMs: 1140, dualEyeAt25: false,
+        tierIdx: 1,
+        waveBaseMs: 1980,
+        waveTierMults: [1.0, 0.95, 0.91, 0.86],
+        speedBase: 0.74, speedStep: 0.025, speedCap: 0.82,
+        countScaleBase: 0.64, countScaleStep: 0.04, waveCountCap: 0.78,
+        warnMult: 1.30,
+        comboLevel: 1,
+        voidRows: 0, maxVoids: 0,
+        orbitalTier2Count: 0, orbitalTier3Count: 1, orbitalRadius: 0.90,
+        orbitalTier2Cd: 5400, orbitalTier3Cd: 4400,
+        eyeMinTier: 2, eyeCd1: 5800, eyeCd2: 5200, eyeCd3: 4400, eyeWarnMs: 1020, eyeFireMs: 1100,
+        dualEyeAt50: false, dualEyeAt25: false, zigzagEyeAt25: false,
+        dashTrackMs: 640, dashWarnMs: 2050, dashSpeed: 430, dashFeint: false, dashFeintAt: 0,
+        missRecoverStamina: 18, missRecoverSec: 5.5, missBurnMs: 4000,
       },
       normal: {
-        waveBaseMs: 1420, waveCountCap: 0.95, speedCap: 1.0,
-        voidRows: 3, maxVoids: 2,
-        orbitalTier2Count: 2, orbitalTier3Count: 2, orbitalRadius: 1.0,
-        orbitalTier2Cd: 3900, orbitalTier3Cd: 2750,
-        eyeCd1: 4400, eyeCd2: 3600, eyeCd3: 2900, eyeWarnMs: 840, eyeFireMs: 1100, dualEyeAt25: false,
+        tierIdx: 2,
+        waveBaseMs: 1460,
+        waveTierMults: [1.0, 0.94, 0.88, 0.82],
+        speedBase: 0.96, speedStep: 0.03, speedCap: 1.06,
+        countScaleBase: 1.0, countScaleStep: 0.05, waveCountCap: 1.15,
+        warnMult: 1.0,
+        comboLevel: 2,
+        voidRows: 3, maxVoids: 1,
+        orbitalTier2Count: 1, orbitalTier3Count: 2, orbitalRadius: 1.0,
+        orbitalTier2Cd: 4100, orbitalTier3Cd: 3000,
+        eyeMinTier: 1, eyeCd1: 4500, eyeCd2: 3700, eyeCd3: 3050, eyeWarnMs: 840, eyeFireMs: 1060,
+        dualEyeAt50: false, dualEyeAt25: false, zigzagEyeAt25: false,
+        dashTrackMs: 580, dashWarnMs: 1800, dashSpeed: 510, dashFeint: false, dashFeintAt: 0,
+        missRecoverStamina: 22, missRecoverSec: 6.5, missBurnMs: 6000,
       },
       hard: {
-        waveBaseMs: 1320, waveCountCap: 1.1, speedCap: 1.1,
-        voidRows: 4, maxVoids: 2,
+        tierIdx: 3,
+        waveBaseMs: 1180,
+        waveTierMults: [1.0, 0.93, 0.86, 0.78],
+        speedBase: 1.12, speedStep: 0.035, speedCap: 1.24,
+        countScaleBase: 1.24, countScaleStep: 0.06, waveCountCap: 1.42,
+        warnMult: 0.88,
+        comboLevel: 3,
+        voidRows: 3, maxVoids: 2,
         orbitalTier2Count: 2, orbitalTier3Count: 3, orbitalRadius: 1.08,
-        orbitalTier2Cd: 3600, orbitalTier3Cd: 2550,
-        eyeCd1: 4100, eyeCd2: 3350, eyeCd3: 2700, eyeWarnMs: 790, eyeFireMs: 1050, dualEyeAt25: false,
+        orbitalTier2Cd: 3400, orbitalTier3Cd: 2450,
+        eyeMinTier: 1, eyeCd1: 3700, eyeCd2: 2950, eyeCd3: 2400, eyeWarnMs: 740, eyeFireMs: 980,
+        dualEyeAt50: false, dualEyeAt25: false, zigzagEyeAt25: false,
+        dashTrackMs: 550, dashWarnMs: 1650, dashSpeed: 580, dashFeint: false, dashFeintAt: 0,
+        missRecoverStamina: 24, missRecoverSec: 7.0, missBurnMs: 7000,
       },
       pain: {
-        waveBaseMs: 1220, waveCountCap: 1.24, speedCap: 1.16,
+        tierIdx: 4,
+        waveBaseMs: 970,
+        waveTierMults: [1.0, 0.92, 0.84, 0.76],
+        speedBase: 1.24, speedStep: 0.04, speedCap: 1.36,
+        countScaleBase: 1.48, countScaleStep: 0.07, waveCountCap: 1.68,
+        warnMult: 0.78,
+        comboLevel: 4,
         voidRows: 4, maxVoids: 2,
-        orbitalTier2Count: 2, orbitalTier3Count: 3, orbitalRadius: 1.12,
-        orbitalTier2Cd: 3400, orbitalTier3Cd: 2450,
-        eyeCd1: 3900, eyeCd2: 3200, eyeCd3: 2700, eyeWarnMs: 780, eyeFireMs: 1020, dualEyeAt25: true,
+        orbitalTier2Count: 2, orbitalTier3Count: 3, orbitalRadius: 1.14,
+        orbitalTier2Cd: 3000, orbitalTier3Cd: 2150,
+        eyeMinTier: 1, eyeCd1: 3250, eyeCd2: 2600, eyeCd3: 2100, eyeWarnMs: 680, eyeFireMs: 920,
+        dualEyeAt50: false, dualEyeAt25: true, zigzagEyeAt25: false,
+        dashTrackMs: 520, dashWarnMs: 1520, dashSpeed: 640, dashFeint: false, dashFeintAt: 0,
+        missRecoverStamina: 25, missRecoverSec: 7.5, missBurnMs: 8000,
       },
       hell: {
-        waveBaseMs: 1120, waveCountCap: 1.38, speedCap: 1.24,
+        tierIdx: 5,
+        waveBaseMs: 830,
+        waveTierMults: [1.0, 0.90, 0.82, 0.73],
+        speedBase: 1.36, speedStep: 0.045, speedCap: 1.50,
+        countScaleBase: 1.72, countScaleStep: 0.08, waveCountCap: 1.95,
+        warnMult: 0.70,
+        comboLevel: 5,
         voidRows: 4, maxVoids: 2,
-        orbitalTier2Count: 2, orbitalTier3Count: 3, orbitalRadius: 1.18,
-        orbitalTier2Cd: 3150, orbitalTier3Cd: 2250,
-        eyeCd1: 3700, eyeCd2: 3000, eyeCd3: 2500, eyeWarnMs: 740, eyeFireMs: 980, dualEyeAt25: true,
+        orbitalTier2Count: 3, orbitalTier3Count: 4, orbitalRadius: 1.18,
+        orbitalTier2Cd: 2650, orbitalTier3Cd: 1850,
+        eyeMinTier: 1, eyeCd1: 2900, eyeCd2: 2300, eyeCd3: 1850, eyeWarnMs: 620, eyeFireMs: 880,
+        dualEyeAt50: true, dualEyeAt25: true, zigzagEyeAt25: true,
+        dashTrackMs: 520, dashWarnMs: 2050, dashSpeed: 690, dashFeint: true, dashFeintAt: 1080,
+        missRecoverStamina: 26, missRecoverSec: 8.0, missBurnMs: 9000,
       },
     };
     return table[S.settings.difficulty] || table.normal;
+  }
+
+  function evalPhase3EyeSweepPos(es, t) {
+    const u = clamp(t, 0, 1);
+    if (es.zigzag) {
+      return {
+        x: lerp(es.x1, es.x2, Math.sin(u * Math.PI * 0.85)) + Math.sin(u * Math.PI * 2) * es.sweepOffset * 0.72,
+        y: lerp(es.y1, es.y2, u) + Math.sin(u * Math.PI * 2) * es.sweepOffset * 0.48,
+      };
+    }
+    return {
+      x: lerp(es.x1, es.x2, u) + Math.sin(u * Math.PI) * es.sweepOffset * 0.55,
+      y: lerp(es.y1, es.y2, u) + Math.sin(u * Math.PI) * es.sweepOffset * 0.35,
+    };
   }
 
   function getPhase3PlayableBounds(p3) {
@@ -2622,6 +4061,7 @@
 
   function spawnPhase3EscalationVoid(now, b, p3, pHead, forceTop) {
     const pt = getPhase3DiffTuning();
+    if (!pt.voidRows) return;
     const xL = FINAL_XMIN;
     const xR = (p3.boneFence.length > 0 ? p3.boneFence[0].x : FINAL_XMAX - 6) - 1;
     const collapseTop = forceTop !== undefined ? forceTop : pHead.y >= 15;
@@ -2641,29 +4081,49 @@
   }
 
   function spawnPhase3EscalationOrbitals(now, b, p3, pHead, count) {
+    if (!count || count <= 0) return;
     const pt = getPhase3DiffTuning();
     const pb = getPhase3PlayableBounds(p3);
     const xL = pb.xL + 2;
     const xR = pb.xR - 2;
     const yT = pb.yT + 2;
     const yB = pb.yB - 2;
+    const isHell = pt.comboLevel >= 5;
     const horizontalLine = Math.random() < 0.5;
+    const pxp = -S.dir.y;
+    const pyp = S.dir.x;
     for (let i = 0; i < count; i++) {
-      const t = count === 1 ? 0.5 : i / (count - 1);
-      let tx = horizontalLine
-        ? Math.round(lerp(xL + 2, xR - 2, t))
-        : clamp(pHead.x + (i % 2 === 0 ? -3 : 3), xL, xR);
-      let ty = horizontalLine
-        ? clamp(pHead.y + (i - Math.floor(count / 2)) * 2, yT, yB)
-        : Math.round(lerp(yT + 2, yB - 2, t));
+      let tx;
+      let ty;
+      if (isHell) {
+        if (i === 0) {
+          tx = pHead.x + S.dir.x * 3;
+          ty = pHead.y + S.dir.y * 3;
+        } else if (i === 1 || i === 2) {
+          const s = i === 1 ? 1 : -1;
+          tx = pHead.x + S.dir.x * 2 + pxp * 3 * s;
+          ty = pHead.y + S.dir.y * 2 + pyp * 3 * s;
+        } else {
+          tx = pHead.x - S.dir.x * 2;
+          ty = pHead.y - S.dir.y * 2;
+        }
+      } else {
+        const t = count === 1 ? 0.5 : i / (count - 1);
+        tx = horizontalLine
+          ? Math.round(lerp(xL + 2, xR - 2, t))
+          : clamp(pHead.x + (i % 2 === 0 ? -3 : 3), xL, xR);
+        ty = horizontalLine
+          ? clamp(pHead.y + (i - Math.floor(count / 2)) * 2, yT, yB)
+          : Math.round(lerp(yT + 2, yB - 2, t));
+      }
       tx = clamp(tx, xL, xR);
       ty = clamp(ty, yT, yB);
       p3.orbitals.push({
         tx,
         ty,
         skyY: FINAL_YMIN * S.cellSize - 100,
-        startTime: now + i * 240,
-        warnMs: Math.round(880 / Math.min(1.18, pt.speedCap)),
+        startTime: now + i * (isHell ? 190 : 240),
+        warnMs: Math.max(580, Math.round(900 * (pt.warnMult || 1) / Math.max(0.9, pt.speedBase))),
         fired: false,
         fireUntil: 0,
         radiusScale: pt.orbitalRadius,
@@ -2674,7 +4134,7 @@
     window.SnakeAudio.playLaserCharge();
   }
 
-  function spawnPhase3EyeSweep(now, b, p3, pHead, dual = false) {
+  function spawnPhase3EyeSweep(now, b, p3, pHead, dual = false, zigzag = false) {
     const pt = getPhase3DiffTuning();
     const pb = getPhase3PlayableBounds(p3);
     const xL = (pb.xL + 2) * S.cellSize;
@@ -2693,6 +4153,7 @@
         x2: diag ? xL : (xL + xR) * 0.5,
         y2: topDown ? yB : yT,
         sweepOffset: (i % 2 === 0 ? -1 : 1) * S.cellSize * (diag ? 3.8 : 5.2),
+        zigzag: zigzag && i === 0,
         startAt: now + i * 480,
         warnMs: pt.eyeWarnMs,
         fireMs: pt.eyeFireMs,
@@ -2775,6 +4236,19 @@
       knightSlashes: [],
       knightStars: [],
       flameCones: [],
+      snipers: [],
+      midasCells: [],
+      tetrisBlocks: [],
+      glitchStrips: [],
+      virusWorms: [],
+      blackHoles: [],
+      rifts: [],
+      floweyRings: [],
+      pvzZombies: [],
+      jcCuts: [],
+      jcShards: [],
+      shockwaves: [],
+      shadowClones: [],
       patternDeck: [],
       arenaAsh: [],
       nextWaveAt: 0,
@@ -2987,33 +4461,26 @@
     b.camZoom = 1;
     if (!b.p3) b.p3 = createBossPhase3State(now);
     const p3 = b.p3;
-    const baseSec = S.settings.difficulty === 'hell' ? 25 : S.settings.difficulty === 'pain' ? 23 : S.settings.difficulty === 'ultra_easy' ? 16 : 20;
+    const secMap = {
+      ultra_easy: 15,
+      easy: 18,
+      normal: 23,
+      hard: 27,
+      pain: 31,
+      hell: 35,
+    };
+    const baseSec = secMap[S.settings.difficulty] || 23;
     p3.bhStage = 'barrage';
     p3.stamina = 100;
     p3.staminaDurationSec = baseSec;
+    clearPhase3Hazards(b, p3);
     p3.boneFence = buildPhase3BoneFence();
-    p3.blasters = [];
-    p3.bones = [];
-    p3.knives = [];
-    p3.meteors = [];
-    p3.hotZones = [];
-    p3.orbitals = [];
-    p3.lightningWaves = [];
-    p3.fireStrips = [];
-    p3.hailDrops = [];
-    p3.mines = [];
-    p3.judgements = [];
-    p3.knightSlashes = [];
-    p3.knightStars = [];
-    p3.flameCones = [];
     p3.patternDeck = [];
     p3.arenaAsh = [];
     p3.escalationTier = 0;
-    p3.voidZones = [];
-    p3.eyeSweeps = [];
     p3.nextEscalationOrbitalAt = now + 2200;
     p3.nextEscalationEyeAt = now + 2600;
-    p3.nextWaveAt = now + 750;
+    p3.nextWaveAt = now + 650;
     p3.waveIndex = 0;
     p3.finalDash = null;
     window.SnakeAudio.playBossRoar(true);
@@ -3157,7 +4624,33 @@
       });
       b.shellShards = b.shellShards.filter((sh) => sh.until > now);
     }
-    if (b.empGlitchUntil && getGameNow() < b.empGlitchUntil) return;
+    if (b.empGlitchUntil && getGameNow() < b.empGlitchUntil) {
+      b.lastMoveAt = now;
+      b.prevSegments = b.segments.map((s) => ({ ...s }));
+      updateBossCommonProjectiles(b, now, dt, hx, hy);
+      if (b.subState === 'phase3_1' && b.p3) {
+        const p3 = b.p3;
+        p3.lightningWaves.forEach((lw) => {
+          if (!lw.struck && now - lw.startTime >= lw.warnMs) {
+            lw.struck = true;
+            lw.strikeUntil = now + 340;
+            lw.bolts = lw.cells.map((c) => {
+              const tx = (c.x + 0.5) * S.cellSize;
+              const ty = (c.y + 0.5) * S.cellSize;
+              if (Math.abs(pHead.x - c.x) <= 1 && Math.abs(pHead.y - c.y) <= 1) Fn.damagePlayer(now, 1);
+              return Fn.generateLightningBolt(tx + (Math.random() - 0.5) * 50, BOSS_YMIN * S.cellSize - 60, tx, ty);
+            });
+            window.SnakeAudio.playStormStrike();
+            S.shakeIntensity = Math.max(S.shakeIntensity, 6);
+          }
+        });
+        p3.lightningWaves = p3.lightningWaves.filter((lw) => !lw.struck || now < lw.strikeUntil);
+        p3.orbitals = updateBossOrbitalsList(p3.orbitals, now, hx, hy, () => Fn.damagePlayer(now, 1));
+      } else if (b.subState === 'phase3_3' && b.p3) {
+        updateBossPhase3(now, dt, b, hx, hy, pHead);
+      }
+      return;
+    }
 
     // --------------------------------------------------------
     // 1. ИНТРО-КАТСЦЕНА С РЕЖИССУРОЙ (~7.3 сек)
@@ -3751,8 +5244,9 @@
             };
           }
         } else if (b.subState === 'phase3_1') {
-          if (b.p3 && Math.random() < 0.85) {
+          if (b.p3 && Math.random() < (S.isTouchPerfMode ? 0.55 : 0.85)) {
             b.p3.fireTrails.push({ x: bh.x, y: bh.y, createdAt: now, until: now + 2200 });
+            if (b.p3.fireTrails.length > (S.isTouchPerfMode ? 28 : 45)) b.p3.fireTrails.shift();
           }
           targetCell = {
             x: clamp(pHead.x + Math.round(Math.cos(now * 0.003) * 5), BOSS_XMIN + 2, BOSS_XMAX - 2),
@@ -3771,6 +5265,7 @@
             y: (newBh.y + 0.5) * S.cellSize,
             life: 1,
           });
+          if (b.bossTrail.length > (S.isTouchPerfMode ? 20 : 36)) b.bossTrail.shift();
         }
 
         // Съедание обычного серого яблока боссом (ловушки босс не трогает!)
@@ -3951,10 +5446,11 @@
 
       // 4) Быстрый спам молниями и метеорами (общий рендер и единый формат startTime)
       if (now >= p2.nextStormMeteorAt && (!p2.centerBurn || p2.centerBurn.phase !== 'charge')) {
-        p2.nextStormMeteorAt = now + Math.max(760, Math.round(1450 / Math.sqrt(diff.attackSpeedMult)));
+        const diffId = S.settings.difficulty;
+        p2.nextStormMeteorAt = now + (diffId === 'ultra_easy' ? 2350 : diffId === 'easy' ? 1900 : Math.max(760, Math.round(1450 / Math.sqrt(diff.attackSpeedMult))));
         p2.stormToggle = !p2.stormToggle;
         if (p2.stormToggle) {
-          const cnt = clamp(Math.round(diff.stormBolts * 0.55), 2, 7);
+          const cnt = diffId === 'ultra_easy' ? 1 : clamp(Math.round(diff.stormBolts * 0.55), 2, 7);
           const cells = [];
           for (let i = 0; i < cnt; i++) {
             cells.push({
@@ -4092,9 +5588,10 @@
 
       // 7) Взрывы возле себя + усиленные глобальные орбитальные атаки (общий рендер!)
       if (now >= p2.nextOrbitalSelfAt && p2.cycleStage === 'normal') {
-        p2.nextOrbitalSelfAt = now + Math.max(3600, Math.round(5800 / Math.sqrt(diff.attackSpeedMult)));
+        const diffId = S.settings.difficulty;
+        p2.nextOrbitalSelfAt = now + (diffId === 'ultra_easy' ? 8600 : diffId === 'easy' ? 7200 : Math.max(3600, Math.round(5800 / Math.sqrt(diff.attackSpeedMult))));
         p2.selfBlasts.push({ x: bpx, y: bpy, radius: S.cellSize * 3.5, startAt: now, warnMs: 920, blasted: false, until: 0 });
-        const oCount = clamp(Math.round(2 * diff.countMult), 1, 4);
+        const oCount = diffId === 'ultra_easy' ? 1 : clamp(Math.round(2 * diff.countMult), 1, 4);
         for (let i = 0; i < oCount; i++) {
           const tx = clamp(pHead.x + Math.floor((Math.random() - 0.5) * 16), BOSS_XMIN + 2, BOSS_XMAX - 2);
           const ty = clamp(pHead.y + Math.floor((Math.random() - 0.5) * 16), BOSS_YMIN + 2, BOSS_YMAX - 2);
@@ -4269,81 +5766,8 @@
         }
       }
 
-      // Обновление мечей
-      b.swords.forEach((s) => {
-        const el = now - s.spawnAt;
-        if (el >= s.warnMs && !s.slashed) {
-          s.slashed = true;
-          window.SnakeAudio.playBossSwordSlash();
-        }
-        if (s.slashed && el < s.warnMs + s.travelMs) {
-          const st = clamp((el - s.warnMs) / s.travelMs, 0, 1);
-          const sx = lerp(s.x1, s.x2, st);
-          const sy = lerp(s.y1, s.y2, st);
-          if (!s.hitPlayer && Math.hypot(hx - sx, hy - sy) <= S.cellSize * 0.72) {
-            s.hitPlayer = true;
-            Fn.damagePlayer(now, 1, { parryable: true });
-          }
-        }
-      });
-      b.swords = b.swords.filter((s) => now - s.spawnAt < s.warnMs + s.travelMs);
-
-      // Обновление лазеров
-      b.lasers.forEach((l) => {
-        const el = now - l.spawnAt;
-        if (el >= l.warnMs && !l.playedFire) {
-          l.playedFire = true;
-          window.SnakeAudio.playLaserBeam();
-          S.shakeIntensity = Math.max(S.shakeIntensity, 5);
-        }
-        if (el >= l.warnMs && el < l.warnMs + l.fireMs) {
-          if (distToSegment(hx, hy, l.x1, l.y1, l.x2, l.y2) <= S.cellSize * 0.56) {
-            Fn.damagePlayer(now, 1, { parryable: true });
-          }
-        }
-      });
-      b.lasers = b.lasers.filter((l) => now - l.spawnAt < l.warnMs + l.fireMs);
-
-      // Обновление красных рикошетов (на текущей активной арене — BOSS или Финальная)
-      const ab = getBossArenaBounds(b);
-      const xMinPx = ab.xMin * S.cellSize + S.cellSize * 0.45;
-      const xMaxPx = (ab.xMax + 1) * S.cellSize - S.cellSize * 0.45;
-      const yMinPx = ab.yMin * S.cellSize + S.cellSize * 0.45;
-      const yMaxPx = (ab.yMax + 1) * S.cellSize - S.cellSize * 0.45;
-      b.ricochets.forEach((r) => {
-        r.trail.push({ x: r.x, y: r.y });
-        if (r.trail.length > 8) r.trail.shift();
-        r.x += r.vx * dt;
-        r.y += r.vy * dt;
-        let bounced = false;
-        if (r.x <= xMinPx) {
-          r.x = xMinPx;
-          r.vx = Math.abs(r.vx);
-          bounced = true;
-        } else if (r.x >= xMaxPx) {
-          r.x = xMaxPx;
-          r.vx = -Math.abs(r.vx);
-          bounced = true;
-        }
-        if (r.y <= yMinPx) {
-          r.y = yMinPx;
-          r.vy = Math.abs(r.vy);
-          bounced = true;
-        } else if (r.y >= yMaxPx) {
-          r.y = yMaxPx;
-          r.vy = -Math.abs(r.vy);
-          bounced = true;
-        }
-        if (bounced) {
-          r.bounces++;
-          window.SnakeAudio.playPinballBounce();
-          Fn.spawnParticles(r.x, r.y, '#ff3b30', 5, 95, 2.5);
-        }
-        if (Math.hypot(hx - r.x, hy - r.y) <= r.radius + S.cellSize * 0.4) {
-          Fn.damagePlayer(now, 1);
-        }
-      });
-      b.ricochets = b.ricochets.filter((r) => r.bounces < r.maxBounces);
+      updateBossCommonProjectiles(b, now, dt, hx, hy);
+      if (!S.snakeBoss || S.state !== 'playing') return;
 
       // Обновление бомб
       b.bombs.forEach((bm) => {
@@ -4445,7 +5869,8 @@
       if (b.ramPhase === 'aim') {
         const bh = b.segments[0];
         b.ramPx = { x: (bh.x + 0.5) * S.cellSize, y: (bh.y + 0.5) * S.cellSize };
-        const ang = Math.atan2(hy - b.ramPx.y, hx - b.ramPx.x);
+        const ramAim = Fn.getAimTargetPx ? Fn.getAimTargetPx(hx, hy, 'boss_ram') : { x: hx, y: hy };
+        const ang = Math.atan2(ramAim.y - b.ramPx.y, ramAim.x - b.ramPx.x);
         b.ramDir = { x: Math.cos(ang), y: Math.sin(ang) };
         const aimDur = Math.max(520, Math.round(860 / Math.sqrt(diff.attackSpeedMult)));
         if (rEl >= aimDur) {
@@ -4520,5 +5945,70 @@
     }
   }
 
-  Object.assign(Fn, { syncBossHUD, isBossCenterCell, isInBossInterior, findFreeBossCell, spawnBossGrayApple, createSnakeBossState, startSnakeBossIntro, startBossPhase1Direct, bfsFreeSpace, chooseBossSnakeDir, stepGenericBossSnake, getClosestGrayApple, moveChainSteeredPx, startBossRainbowCutscene, triggerBossPowerUp, destroyBossClone, spawnBossPhase1Swords, spawnBossPhase1RicochetAndLasers, fireBossLaserBurst, spawnBossPhase1BombsAndReactor, spawnBossPhase1Clones, startNextPhase1Attack, startBossTransition1to2, triggerBossShellCrack, spawnBossPhase2Apple, spawnPhase2MysteryOrb, createBossPhase2State, startBossPhase2, startBossPhase2Direct, triggerBossPunishLaser, triggerBossPhase2ClampHit, spawnD20OrbitalBarrage, getBossArenaBounds, updateBossOrbitalsList, spawnPhase3BulletHellWave, triggerBossStage3VictoryDissolve, updateBossPhase3, spawnBossPhase3Reactors, getPhase3DiffTuning, getPhase3PlayableBounds, spawnPhase3EscalationVoid, spawnPhase3EscalationOrbitals, spawnPhase3EyeSweep, spawnPhase3CorridorOrb, createBossPhase3State, startBossStage31, startBossStage31Direct, startBossStage32Glitch, enterBossStage32Corridor, startBossStage32Direct, startBossStage33Transition, buildPhase3BoneFence, startBossStage33Battle, startBossStage33Direct, onBossMinigameClosed, isCellInHazard, updateSnakeBoss });
+  function advanceBossPhaseByDice(now) {
+    const b = S.snakeBoss;
+    if (!b || b.subState === 'phase3_3' || b.subState === 'phase3_dissolve') return false;
+    const sub = b.subState;
+    if (S.bossMinigame && Fn.closeBossMinigame) Fn.closeBossMinigame();
+    if (sub === 'prologue' || sub === 'rainbow_cutscene' || sub === 'powerup') {
+      boardFrame.classList.remove('cutscene-active');
+      b.camOverride = null;
+      b.camZoom = 1;
+      b.playerPxOverride = null;
+      b.bossPxOverride = null;
+      b.rainbowApple = null;
+      startBossPhase1Direct(now, 0);
+      Fn.showEventToast('🎲 6! ПРЫЖОК ФАЗЫ!', 'Начинается 1-я фаза Змеи 2!', '#facc15');
+    } else if (sub === 'phase1' || sub === 'transition1to2' || sub === 'shell_crack') {
+      b.activeAttack = null;
+      b.swords = [];
+      b.lasers = [];
+      b.ricochets = [];
+      b.bombs = [];
+      b.reactor = null;
+      b.clones = [];
+      b.camOverride = null;
+      b.camZoom = 1;
+      b.bossPxOverride = null;
+      b.playerPxOverride = null;
+      b.powered = true;
+      startBossPhase2(now, b);
+      Fn.showEventToast('🎲 6! ПРЫЖОК ФАЗЫ!', 'Мгновенный переход на Фазу 2!', '#facc15');
+    } else if (sub === 'phase2') {
+      b.bossPxOverride = null;
+      b.playerPxOverride = null;
+      startBossStage31(now, b);
+      Fn.showEventToast('🎲 6! ПРЫЖОК ФАЗЫ!', 'Мгновенный переход на Фазу 3.1!', '#facc15');
+    } else if (sub === 'phase3_1') {
+      b.bossPxOverride = null;
+      startBossStage32Glitch(now, b, true);
+      Fn.showEventToast('🎲 6! ПРЫЖОК ФАЗЫ!', 'Мгновенный прорыв в Фазу 3.2!', '#facc15');
+    } else if (sub === 'phase3_2_intro' || sub === 'phase3_2') {
+      S.escapeDoorOpen = true;
+      S.finalDoorOpen = true;
+      S.currentRoom = 'final';
+      const len = Math.max(4, S.snake.length);
+      S.dir = { x: 1, y: 0 };
+      S.snake = Array.from({ length: len }, (_, i) => ({ x: FINAL_XMIN + 4 - Math.min(3, i), y: 15 + Math.max(0, i - 3) }));
+      S.prevSnake = S.snake.map((s) => ({ ...s }));
+      S.inputQueue = [];
+      S.camX = FINAL_XMIN * S.cellSize + CANVAS_W / 2;
+      S.camY = 15 * S.cellSize;
+      b.camOverride = null;
+      b.camZoom = 1;
+      b.bossPxOverride = null;
+      startBossStage33Transition(now, b);
+      startBossStage33Battle(now, b);
+      Fn.showEventToast('🎲 6! ПРЫЖОК ФАЗЫ!', 'Телепорт сразу в финальную битву 3.3!', '#facc15');
+    } else if (sub === 'phase3_3_wait') {
+      S.currentRoom = 'final';
+      startBossStage33Battle(now, b);
+      Fn.showEventToast('🎲 6! ПРЫЖОК ФАЗЫ!', 'Начинается финальная фаза 3.3!', '#facc15');
+    }
+    return true;
+  }
+
+  Fn.evalPhase3EyeSweepPos = evalPhase3EyeSweepPos;
+
+  Object.assign(Fn, { syncBossHUD, isBossCenterCell, isInBossInterior, findFreeBossCell, spawnBossGrayApple, createSnakeBossState, startSnakeBossIntro, startBossPhase1Direct, bfsFreeSpace, chooseBossSnakeDir, stepGenericBossSnake, getClosestGrayApple, moveChainSteeredPx, startBossRainbowCutscene, triggerBossPowerUp, destroyBossClone, spawnBossPhase1Swords, spawnBossPhase1RicochetAndLasers, fireBossLaserBurst, spawnBossPhase1BombsAndReactor, spawnBossPhase1Clones, startNextPhase1Attack, startBossTransition1to2, triggerBossShellCrack, spawnBossPhase2Apple, spawnPhase2MysteryOrb, createBossPhase2State, startBossPhase2, startBossPhase2Direct, triggerBossPunishLaser, triggerBossPhase2ClampHit, spawnD20OrbitalBarrage, getBossArenaBounds, updateBossOrbitalsList, spawnPhase3BulletHellWave, triggerBossStage3VictoryDissolve, updateBossPhase3, spawnBossPhase3Reactors, getPhase3DiffTuning, getPhase3PlayableBounds, spawnPhase3EscalationVoid, spawnPhase3EscalationOrbitals, spawnPhase3EyeSweep, spawnPhase3CorridorOrb, createBossPhase3State, startBossStage31, startBossStage31Direct, startBossStage32Glitch, enterBossStage32Corridor, startBossStage32Direct, startBossStage33Transition, buildPhase3BoneFence, startBossStage33Battle, startBossStage33Direct, onBossMinigameClosed, isCellInHazard, updateSnakeBoss, advanceBossPhaseByDice });
 })(window.SnakeApp);

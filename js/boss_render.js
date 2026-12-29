@@ -2,7 +2,7 @@
   'use strict';
   const { C, DOM, S, U, Fn, Bake } = App;
   const { ctx, CANVAS_W, CANVAS_H, BOSS_XMAX, BOSS_XMIN, BOSS_YMIN, BOSS_YMAX, GRAY_APPLE_TYPE, BOSS_CENTER_XMIN, BOSS_CENTER_YMIN, BOSS_CENTER_XMAX, BOSS_CENTER_YMAX, SPRITES, FINAL_XMIN, FINAL_YMIN, FINAL_XMAX, FINAL_YMAX } = C;
-  const { lerp, setShadow, clamp } = U;
+  const { lerp, setShadow, clamp, easeOutCubic } = U;
 
   function drawBossSnakeEntity(segs, prevSegs, entDir, moveProgress, opts, now) {
     if (!segs || segs.length === 0) return;
@@ -605,6 +605,66 @@
       Fn.drawSharedOrbitalsGround(p3.orbitals, now);
       Fn.drawSharedHotZones(p3.hotZones, now, 1350);
       Fn.drawSharedLightningGround(p3.lightningWaves, now);
+
+      // Общие оригинальные рендеры земли для новых атак в 3.3
+      if (p3.midasCells && p3.midasCells.length > 0 && Fn.drawSharedMidasCells) {
+        Fn.drawSharedMidasCells(p3.midasCells, now);
+      }
+
+      if (p3.glitchStrips && p3.glitchStrips.length > 0 && Fn.drawSharedGlitchCells) {
+        p3.glitchStrips.forEach((gs) => {
+          const el = now - gs.startAt;
+          if (el >= 0) Fn.drawSharedGlitchCells(gs.cells, el < gs.warnMs, now);
+        });
+      }
+
+      if (p3.blackHoles && p3.blackHoles.length > 0 && Fn.drawSharedBlackHoleGround) {
+        p3.blackHoles.forEach((bhObj) => Fn.drawSharedBlackHoleGround(bhObj, now));
+      }
+
+      if (p3.rifts && p3.rifts.length > 0 && Fn.drawSharedRiftGround) {
+        p3.rifts.forEach((rf) => {
+          const el = now - rf.startAt;
+          if (el < 0) return;
+          const isWarn = el < rf.warnMs;
+          Fn.drawSharedRiftGround(
+            {
+              pendingRifts: isWarn ? [rf] : [],
+              activeRifts: isWarn ? [] : [rf],
+              wavePhase: isWarn ? 'warn' : 'active',
+              rocks: rf.rocks || [],
+            },
+            now
+          );
+        });
+      }
+
+      if (p3.jcCuts && p3.jcCuts.length > 0 && Fn.drawSharedJudgementCutGround) {
+        p3.jcCuts.forEach((jc) => {
+          if (jc.phase === 'build' && now < jc.phaseAt) return;
+          Fn.drawSharedJudgementCutGround(jc, now);
+        });
+      }
+
+      // Тень приземления фигур Тетриса (3.3)
+      if (p3.tetrisBlocks && p3.tetrisBlocks.length > 0) {
+        p3.tetrisBlocks.forEach((tb) => {
+          const el = now - tb.startAt;
+          if (el < 0 || tb.landed) return;
+          const x = tb.x * S.cellSize;
+          const y = tb.landY * S.cellSize;
+          const w = tb.w * S.cellSize;
+          const h = tb.h * S.cellSize;
+          ctx.save();
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+          ctx.fillRect(x + 2, y + 2, w - 4, h - 4);
+          ctx.strokeStyle = tb.color;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([5, 4]);
+          ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+          ctx.restore();
+        });
+      }
     }
 
     // Заряд и финальный выброс лучей перед ослепляющим белым экраном
@@ -915,12 +975,15 @@
     // Красные лазеры
     b.lasers.forEach((l) => {
       const el = now - l.spawnAt;
+      if (el < 0) return;
       const isWarn = el < l.warnMs;
       ctx.save();
       if (isWarn) {
         const wt = el / l.warnMs;
-        ctx.strokeStyle = `rgba(255, 59, 48, ${0.3 + wt * 0.55})`;
-        ctx.lineWidth = 2 + wt * 1.5;
+        ctx.strokeStyle = l.feinted
+          ? `rgba(255, 214, 10, ${0.55 + wt * 0.45})`
+          : `rgba(255, 59, 48, ${0.3 + wt * 0.55})`;
+        ctx.lineWidth = l.feinted ? 3.2 : 2 + wt * 1.5;
         ctx.setLineDash([8, 6]);
         ctx.beginPath();
         ctx.moveTo(l.x1, l.y1);
@@ -1328,6 +1391,7 @@
 
       // Подвижные кости Санса
       p3.bones.forEach((bn) => {
+        if (bn.startAt && now < bn.startAt) return;
         if (bn.horizontal) {
           if (bn.gapMin > bn.yMinPx + 4) Fn.drawBoneSegment(bn.x, bn.yMinPx, bn.x, bn.gapMin, false);
           if (bn.gapMax < bn.yMaxPx - 4) Fn.drawBoneSegment(bn.x, bn.gapMax, bn.x, bn.yMaxPx, false);
@@ -1341,6 +1405,7 @@
       if (p3.judgements) {
         p3.judgements.forEach((j) => {
           const el = now - j.startTime;
+          if (el < 0) return;
           ctx.save();
           if (!j.boomed) {
             const p = clamp(el / j.warnMs, 0, 1);
@@ -1447,15 +1512,18 @@
         });
       }
 
-      // Гастер-бластеры (общий спрайт и луч)
+      // Гастер-бластеры (общий спрайт и луч; на Аду — подсветка смены угла)
       p3.blasters.forEach((gb) => {
         const el = now - gb.spawnedAt;
+        if (el < 0) return;
         const isCharging = el < gb.chargeDuration;
         const isFiring = el >= gb.chargeDuration && el < gb.chargeDuration + gb.beamDuration;
         if (isCharging) {
           ctx.save();
-          ctx.strokeStyle = `rgba(255, 59, 48, ${0.35 + (el / gb.chargeDuration) * 0.55})`;
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = gb.feinted
+            ? `rgba(255, 214, 10, ${0.55 + (el / gb.chargeDuration) * 0.45})`
+            : `rgba(255, 59, 48, ${0.35 + (el / gb.chargeDuration) * 0.55})`;
+          ctx.lineWidth = gb.feinted ? 3 : 2;
           ctx.setLineDash([7, 5]);
           ctx.beginPath();
           ctx.moveTo(gb.x, gb.y);
@@ -1540,24 +1608,31 @@
           if (el < 0) return;
           const isWarn = el < es.warnMs;
           ctx.save();
-          // Пунктирная кривая траектории развёртки лазера
-          ctx.strokeStyle = isWarn ? 'rgba(255, 214, 10, 0.55)' : 'rgba(255, 69, 58, 0.22)';
+          // Пунктирная кривая траектории развёртки лазера (вкл. зигзаг-возврат на Аду!)
+          ctx.strokeStyle = es.zigzag
+            ? (isWarn ? 'rgba(191, 90, 242, 0.72)' : 'rgba(191, 90, 242, 0.28)')
+            : (isWarn ? 'rgba(255, 214, 10, 0.55)' : 'rgba(255, 69, 58, 0.22)');
           ctx.lineWidth = isWarn ? 2.2 : 1.2;
           ctx.setLineDash([7, 5]);
           ctx.beginPath();
-          for (let s = 0; s <= 16; s++) {
-            const st = s / 16;
-            const px = lerp(es.x1, es.x2, st) + Math.sin(st * Math.PI) * es.sweepOffset * 0.55;
-            const py = lerp(es.y1, es.y2, st) + Math.sin(st * Math.PI) * es.sweepOffset * 0.35;
-            if (s === 0) ctx.moveTo(px, py);
-            else ctx.lineTo(px, py);
+          const steps = es.zigzag ? 24 : 16;
+          for (let s = 0; s <= steps; s++) {
+            const st = s / steps;
+            const pt = Fn.evalPhase3EyeSweepPos
+              ? Fn.evalPhase3EyeSweepPos(es, st)
+              : {
+                  x: lerp(es.x1, es.x2, st) + Math.sin(st * Math.PI) * es.sweepOffset * 0.55,
+                  y: lerp(es.y1, es.y2, st) + Math.sin(st * Math.PI) * es.sweepOffset * 0.35,
+                };
+            if (s === 0) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
           }
           ctx.stroke();
           ctx.setLineDash([]);
 
           if (isWarn) {
             const wt = clamp(el / es.warnMs, 0, 1);
-            ctx.strokeStyle = `rgba(255, 59, 48, ${0.5 + wt * 0.5})`;
+            ctx.strokeStyle = es.zigzag ? `rgba(191, 90, 242, ${0.55 + wt * 0.45})` : `rgba(255, 59, 48, ${0.5 + wt * 0.5})`;
             ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.arc(es.x1, es.y1, S.cellSize * 0.7, 0, Math.PI * 2);
@@ -1578,8 +1653,14 @@
             });
           } else {
             const ft = clamp((el - es.warnMs) / es.fireMs, 0, 1);
-            const curTx = lerp(es.x1, es.x2, ft) + Math.sin(ft * Math.PI) * es.sweepOffset * 0.55;
-            const curTy = lerp(es.y1, es.y2, ft) + Math.sin(ft * Math.PI) * es.sweepOffset * 0.35;
+            const curPt = Fn.evalPhase3EyeSweepPos
+              ? Fn.evalPhase3EyeSweepPos(es, ft)
+              : {
+                  x: lerp(es.x1, es.x2, ft) + Math.sin(ft * Math.PI) * es.sweepOffset * 0.55,
+                  y: lerp(es.y1, es.y2, ft) + Math.sin(ft * Math.PI) * es.sweepOffset * 0.35,
+                };
+            const curTx = curPt.x;
+            const curTy = curPt.y;
             [1, -1].forEach((side) => {
               const sx = originX + fx * (eyeF + eyeR * 0.35) + ppx * eyeS * side;
               const sy = originY + fy * (eyeF + eyeR * 0.35) + ppy * eyeS * side;
@@ -1606,6 +1687,132 @@
         });
       }
 
+      // Блоки Тетриса (3.3)
+      if (p3.tetrisBlocks && p3.tetrisBlocks.length > 0) {
+        p3.tetrisBlocks.forEach((tb) => {
+          if (now < tb.startAt + tb.warnMs) return;
+          const px = tb.x * S.cellSize;
+          const py = tb.curY * S.cellSize;
+          ctx.save();
+          for (let dy = 0; dy < tb.h; dy++) {
+            for (let dx = 0; dx < tb.w; dx++) {
+              const cx = px + dx * S.cellSize;
+              const cy = py + dy * S.cellSize;
+              ctx.fillStyle = tb.color;
+              ctx.fillRect(cx + 1, cy + 1, S.cellSize - 2, S.cellSize - 2);
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+              ctx.fillRect(cx + 1, cy + 1, S.cellSize - 2, 3);
+            }
+          }
+          ctx.restore();
+        });
+      }
+
+      // Червь-вирус (оригинальная отрисовка из render_events)
+      if (p3.virusWorms && p3.virusWorms.length > 0 && Fn.drawSharedVirusWorm) {
+        p3.virusWorms.forEach((vw) => Fn.drawSharedVirusWorm(vw, now));
+      }
+
+      // Чёрная дыра и камни разлома (оригинальная отрисовка из render_events)
+      if (p3.blackHoles && p3.blackHoles.length > 0 && Fn.drawSharedBlackHoleAir) {
+        p3.blackHoles.forEach((bhObj) => Fn.drawSharedBlackHoleAir(bhObj, now));
+      }
+      if (p3.rifts && p3.rifts.length > 0 && Fn.drawSharedRiftAir) {
+        p3.rifts.forEach((rf) => Fn.drawSharedRiftAir(rf.rocks, now));
+      }
+
+      // Лепестки Флауи (оригинальная отрисовка + знак спиральной закрутки на Аду)
+      if (p3.floweyRings && p3.floweyRings.length > 0 && Fn.drawSharedFloweyPetals) {
+        p3.floweyRings.forEach((fr) => {
+          if (now < fr.startAt) return;
+          if (now - fr.startAt < fr.holdMs) {
+            ctx.save();
+            ctx.strokeStyle = fr.spinSpeed ? 'rgba(249, 115, 22, 0.72)' : 'rgba(253, 224, 71, 0.55)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 6]);
+            ctx.beginPath();
+            ctx.arc(fr.cx, fr.cy, fr.curR, 0, Math.PI * 2);
+            ctx.stroke();
+            if (fr.spinSpeed) {
+              ctx.setLineDash([]);
+              const spinDir = Math.sign(fr.spinSpeed);
+              for (let k = 0; k < 2; k++) {
+                const a0 = now * 0.004 * spinDir + k * Math.PI;
+                const a1 = a0 + 0.45 * spinDir;
+                ctx.strokeStyle = '#fb923c';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(fr.cx, fr.cy, fr.curR * 0.78, Math.min(a0, a1), Math.max(a0, a1));
+                ctx.stroke();
+              }
+            }
+            ctx.restore();
+          }
+          Fn.drawSharedFloweyPetals(fr.petals, now);
+        });
+      }
+
+      // Зомби PvZ (оригинальный спрайтовый рендер + телеграф смены дорожки на Аду)
+      if (p3.pvzZombies && p3.pvzZombies.length > 0 && Fn.drawPvzSpriteFrame) {
+        const sortedZ = p3.pvzZombies.slice().sort((a, b) => a.y - b.y);
+        sortedZ.forEach((z) => {
+          if (z.startAt && now < z.startAt) return;
+          ctx.save();
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+          ctx.beginPath();
+          ctx.ellipse(z.x, z.y + S.cellSize * 1.35, S.cellSize * 0.95, S.cellSize * 0.32, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+          Fn.drawPvzSpriteFrame(z.kind, z.x, z.y, now + z.animPhase, 0, 1);
+          if (z.jumpToY !== undefined && !z.jumped && z.jumpWarned) {
+            const dirSign = z.jumpToY > z.y ? 1 : -1;
+            ctx.save();
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.moveTo(z.x, z.y);
+            ctx.lineTo(z.x, z.jumpToY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#ffd60a';
+            ctx.font = 'bold 13px "Chakra Petch", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(dirSign > 0 ? '! ▼' : '! ▲', z.x, z.y - S.cellSize * 1.35);
+            ctx.restore();
+          }
+        });
+      }
+
+      // Judgement Cut (оригинальные разрезы Ямато, трещины и осколки стекла)
+      if (p3.jcCuts && p3.jcCuts.length > 0 && Fn.drawSharedJudgementCutAir) {
+        const fx = FINAL_XMIN * S.cellSize;
+        const fy = FINAL_YMIN * S.cellSize;
+        const fw = (FINAL_XMAX - FINAL_XMIN + 1) * S.cellSize;
+        const fh = (FINAL_YMAX - FINAL_YMIN + 1) * S.cellSize;
+        p3.jcCuts.forEach((jc) => {
+          if (jc.phase === 'build' && now < jc.phaseAt) return;
+          Fn.drawSharedJudgementCutAir(jc, now, fx, fy, fw, fh);
+        });
+      }
+
+      // Ударные волны Хоумлендера (оригинальная отрисовка)
+      if (p3.shockwaves && p3.shockwaves.length > 0 && Fn.drawSharedHomelanderShockwaves) {
+        Fn.drawSharedHomelanderShockwaves(p3.shockwaves, now);
+      }
+
+      // Теневой клон-змейка (оригинальная отрисовка с дымом и глазами)
+      if (p3.shadowClones && p3.shadowClones.length > 0 && Fn.drawSharedShadowClone) {
+        p3.shadowClones.forEach((sc) => Fn.drawSharedShadowClone(sc, now));
+      }
+
+      // Снайперский прицел, рельса и взрывы (оригинальная отрисовка)
+      if (p3.snipers && p3.snipers.length > 0 && Fn.drawSharedSniper) {
+        p3.snipers.forEach((sn) => {
+          if (now >= sn.startAt) Fn.drawSharedSniper(sn, now);
+        });
+      }
+
       // Тревожное свечение по краям финальной арены при Стамине < 25%
       if (p3.stamina < 25 && p3.bhStage === 'barrage') {
         const pulse = 0.08 + Math.abs(Math.sin(now * 0.012)) * 0.14;
@@ -1624,21 +1831,41 @@
       // Полоса прицела последнего отчаянного рывка на 1% стамины
       if (p3.bhStage === 'dash_warn' && p3.finalDash) {
         const fd = p3.finalDash;
-        const pulse = 0.5 + Math.abs(Math.sin(now * 0.03)) * 0.5;
+        const el = now - fd.startAt;
+        const locked = el >= (fd.trackMs || 580);
+        const pulse = 0.55 + Math.abs(Math.sin(now * 0.032)) * 0.45;
         ctx.save();
-        ctx.strokeStyle = `rgba(255, 214, 10, ${pulse})`;
-        ctx.lineWidth = S.cellSize * 0.85;
+        ctx.strokeStyle = fd.feinted
+          ? `rgba(191, 90, 242, ${0.7 + pulse * 0.3})`
+          : locked
+          ? `rgba(74, 222, 128, ${pulse * 0.9})`
+          : `rgba(255, 214, 10, ${pulse})`;
+        ctx.lineWidth = S.cellSize * 0.98;
         ctx.lineCap = 'round';
         ctx.setLineDash([14, 8]);
+        ctx.lineDashOffset = -(now * 0.08);
         ctx.beginPath();
         ctx.moveTo(fd.sx, fd.sy);
         ctx.lineTo(fd.ex, fd.ey);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = '#ffd60a';
-        ctx.font = 'bold 13px "Chakra Petch", monospace';
+
+        const midX = (fd.sx + fd.ex) / 2;
+        const midY = (fd.sy + fd.ey) / 2;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.strokeStyle = fd.feinted ? '#d946ef' : locked ? '#4ade80' : '#ffd60a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(midX - 140, midY - 46, 280, 36, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = fd.feinted ? '#f0abfc' : locked ? '#86efac' : '#ffd60a';
+        ctx.font = '800 12.5px "Chakra Petch", monospace';
         ctx.textAlign = 'center';
-        ctx.fillText('⚡ ПОДСТАВЬ ХВОСТ / ТЕЛО!', (fd.sx + fd.ex) / 2, (fd.sy + fd.ey) / 2 - 18);
+        ctx.fillText(fd.feinted ? '🎭 ФИНТ! ПОДСТАВЬ ХВОСТ!' : '⚡ ПОДСТАВЬ ХВОСТ / ТЕЛО!', midX, midY - 29);
+        ctx.fillStyle = '#fca5a5';
+        ctx.font = '700 10.5px "Chakra Petch", monospace';
+        ctx.fillText('БЕРЕГИ ГОЛОВУ!', midX, midY - 15);
         ctx.restore();
       }
 
@@ -1668,15 +1895,24 @@
 
     if (b.subState === 'phase3_dissolve') {
       const el = now - p3.dissolveStartAt;
-      // Вспышки трещин на распадающемся сегменте
-      if (b.bossPxOverride && b.bossPxOverride.length > 0 && el >= 750 && el < 2350) {
+      // Вспышки трещин на распадающемся сегменте + финальная фраза босса
+      if (b.bossPxOverride && b.bossPxOverride.length > 0 && el < 2350) {
         const headPt = b.bossPxOverride[0];
         ctx.save();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.arc(headPt.x, headPt.y, S.cellSize * (0.75 + Math.sin(now * 0.05) * 0.25), 0, Math.PI * 2);
-        ctx.stroke();
+        if (el >= 750) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(headPt.x, headPt.y, S.cellSize * (0.75 + Math.sin(now * 0.05) * 0.25), 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        const quote = el < 1300 ? 'НЕ... ВОЗМОЖНО...' : 'ЭТО... КОНЕЦ?..';
+        ctx.textAlign = 'center';
+        ctx.font = '800 13px "Chakra Petch", monospace';
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(quote, headPt.x + 1, headPt.y - S.cellSize * 1.45 + 1);
+        ctx.fillStyle = el < 1300 ? '#ffffff' : '#ffd60a';
+        ctx.fillText(quote, headPt.x, headPt.y - S.cellSize * 1.45);
         ctx.restore();
       }
 

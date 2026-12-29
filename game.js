@@ -1,9 +1,9 @@
 ((App) => {
   'use strict';
   const { C, DOM, S, U, Fn, Bake } = App;
-  const { CHAOS_TICK_MS, CLASSIC_TICK_MS, APPLE_TYPES, MAX_HEARTS, BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, STORAGE_BEST_KEY, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_XMAX, GRAY_APPLE_TYPE, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, ctx, canvas, DIFFICULTIES, INGREDIENTS, POTION_RECIPES, DEFAULT_KEYBINDS, CONSOLE_THEMES } = C;
-  const { eventToastTitleEl, eventToastDescEl, eventToastDotEl, eventToastEl, heartsDisplay, healComboBadge, burnBadgeEl, phaseBadge, pauseOverlay, pauseBtn, gameWrapper, boardFrame, eventTimerBadge, scoreEl, overlayEl, playBtn, bestScoreEl, overlayTitleEl, finalScoreEl, finalBestEl, overlayStatsEl, overlayHintEl, mobileControlsEl, mobileContextHintEl, diffBadgeEl, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, soundBtn, settingsOverlay, adminPanel, craftOverlayEl, mobilePauseBtn, settingsBtn, overlaySettingsBtn, pauseSettingsBtn, settingsCloseBtn, settingsDoneBtn, resumeBtn, adminCloseBtn, admGodBtn, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, profileOverlayEl, itemsOverlayEl, artifactsOverlayEl, practiceOverlayEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, menuSnackBannerEl, volumeSliderEl, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, themeGridEl } = DOM;
-  const { getGameNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, getMaxHearts, getDifficulty, clamp, getWorldNow, lerp, easeInOutCubic, areApplesMuted, saveSettings } = U;
+  const { CHAOS_TICK_MS, CLASSIC_TICK_MS, APPLE_TYPES, MAX_HEARTS, BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, STORAGE_BEST_KEY, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_XMIN, BOSS_XMAX, BOSS_YMIN, BOSS_YMAX, GRAY_APPLE_TYPE, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, ctx, canvas, DIFFICULTIES, INGREDIENTS, POTION_RECIPES, DEFAULT_KEYBINDS, CONSOLE_THEMES } = C;
+  const { eventToastTitleEl, eventToastDescEl, eventToastDotEl, eventToastEl, heartsDisplay, healComboBadge, burnBadgeEl, phaseBadge, pauseOverlay, pauseBtn, gameWrapper, boardFrame, eventTimerBadge, scoreEl, overlayEl, playBtn, bestScoreEl, overlayTitleEl, finalScoreEl, finalBestEl, overlayStatsEl, overlayHintEl, mobileControlsEl, mobileContextHintEl, diffBadgeEl, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, soundBtn, settingsOverlay, adminPanel, craftOverlayEl, mobileDashBtn, mobilePauseBtn, settingsBtn, overlaySettingsBtn, pauseSettingsBtn, settingsCloseBtn, settingsDoneBtn, resumeBtn, adminCloseBtn, admGodBtn, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, profileOverlayEl, itemsOverlayEl, artifactsOverlayEl, practiceOverlayEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, menuSnackBannerEl, volumeSliderEl, volumeMinusBtn, volumePlusBtn, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, toggleLowPerfEl, toggleMusicEl, themeGridEl } = DOM;
+  const { getGameNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, getMaxHearts, getMaxHp, getDifficulty, clamp, getWorldNow, lerp, easeInOutCubic, areApplesMuted, saveSettings } = U;
 
   let extraRoomsCache = null;
 
@@ -34,7 +34,11 @@
         ? 0.22
         : 1;
     const portalMult = PORTAL_MOMENTUM_MULTS[clamp(S.portalMomentum || 0, 0, 4)];
-    return base / (S.adminSpeedMult * getDifficulty().speedMult * potMult * stoneMult * portalMult);
+    const floweyMult = getGameNow() < (S.floweySpeedUntil || 0) ? (S.floweySpeedMult || 1.24) : 1;
+    const jcMult = S.jcEvent && S.jcEvent.phase !== 'linger' ? 0.56 : 1;
+    const diceTurboMult = S.artRun && getGameNow() < (S.artRun.diceTurboUntil || 0) ? 3 : 1;
+    const dogMult = Fn.getDogSnakeSpeedMult ? Fn.getDogSnakeSpeedMult() : 1;
+    return base / (S.adminSpeedMult * getDifficulty().speedMult * potMult * stoneMult * portalMult * floweyMult * jcMult * diceTurboMult * dogMult);
   }
 
   function showEventToast(title, desc, color) {
@@ -52,9 +56,10 @@
   }
 
   function spawnParticles(x, y, color, count = 14, speed = 150, size = 4) {
-    const lowPerf = !S.settings.glowEffects;
-    const maxParticles = lowPerf ? 80 : 180;
-    const spawnCount = lowPerf ? Math.max(2, Math.ceil(count * 0.6)) : count;
+    const ultraLow = Boolean(S.settings && S.settings.lowPerfMode);
+    const lowPerf = ultraLow || !S.settings.glowEffects || S.isTouchPerfMode;
+    const maxParticles = ultraLow ? 35 : S.isTouchPerfMode ? 65 : lowPerf ? 80 : 180;
+    const spawnCount = ultraLow ? Math.max(1, Math.ceil(count * 0.3)) : lowPerf ? Math.max(2, Math.ceil(count * 0.55)) : count;
     for (let i = 0; i < spawnCount; i++) {
       const angle = Math.random() * Math.PI * 2;
       const spd = (0.35 + Math.random() * 0.85) * speed;
@@ -83,6 +88,9 @@
       maxRadius,
       life: 1,
     });
+    if (S.rings.length > (S.settings && S.settings.lowPerfMode ? 10 : S.isTouchPerfMode ? 16 : 28)) {
+      S.rings.shift();
+    }
   }
 
   function getFreeCells(extraOccupied = []) {
@@ -99,6 +107,25 @@
           (S.greenEvent.phase === 'falling_floor' || S.greenEvent.phase === 'floor_warn') &&
           Fn.isCellInCollapsedHalf(x, S.greenEvent.collapseSide)
         ) {
+          continue;
+        }
+        if (S.disaster && S.disaster.kind === 'rift' && S.disaster.riftSet && S.disaster.riftSet.has(`${x},${y}`)) {
+          continue;
+        }
+        if (S.disaster && S.disaster.kind === 'black_hole' && Math.hypot(x - S.disaster.bhX, y - S.disaster.bhY) <= 1.6) {
+          continue;
+        }
+        if (S.disaster && S.disaster.kind === 'flowey') {
+          if (Math.abs(x - S.disaster.fx) <= 1 && Math.abs(y - S.disaster.fy) <= 1) continue;
+          if (Array.isArray(S.disaster.flowers) && S.disaster.flowers.some((f) => f.x === x && f.y === y)) continue;
+        }
+        if (S.jcEvent && Array.isArray(S.jcEvent.severed) && S.jcEvent.severed.some((sv) => sv.x === x && sv.y === y)) {
+          continue;
+        }
+        if (S.glitchEvent && S.glitchEvent.solidSet && S.glitchEvent.solidSet.has(`${x},${y}`)) {
+          continue;
+        }
+        if (S.midasEvent && S.midasEvent.solidSet && S.midasEvent.solidSet.has(`${x},${y}`)) {
           continue;
         }
         if (!occupied.has(`${x},${y}`)) {
@@ -150,10 +177,65 @@
     return apple;
   }
 
+  const HEART_THRESHOLDS = [0, 34, 67, 100, 133];
+
+  function hpToHeartsCount(hp) {
+    if (hp <= 0) return 0;
+    if (hp <= 34) return 1;
+    if (hp <= 67) return 2;
+    if (hp <= 100) return 3;
+    return 4;
+  }
+
+  function syncHeartsFromHp() {
+    const maxH = getMaxHearts();
+    const maxHp = getMaxHp();
+    S.hp = clamp(Number.isFinite(S.hp) ? S.hp : maxHp, 0, maxHp);
+    S.hearts = Math.min(maxH, hpToHeartsCount(S.hp));
+    return S.hearts;
+  }
+
+  function healPlayerHp(amountHp) {
+    const maxHp = getMaxHp();
+    const prev = clamp(Number.isFinite(S.hp) ? S.hp : maxHp, 0, maxHp);
+    S.hp = clamp(prev + Math.max(0, amountHp), 0, maxHp);
+    syncHeartsFromHp();
+    updateHeartsUI();
+    return Math.round(S.hp - prev);
+  }
+
+  function healPlayerHearts(count = 1) {
+    const curHp = Number.isFinite(S.hp) ? S.hp : getMaxHp();
+    let target = curHp;
+    for (let i = 0; i < count; i++) {
+      const nxt = HEART_THRESHOLDS.find((th) => th > target + 0.5);
+      target = nxt !== undefined ? Math.min(getMaxHp(), nxt) : getMaxHp();
+    }
+    return healPlayerHp(Math.max(0, target - curHp));
+  }
+
   function updateHeartsUI() {
     const heartEls = heartsDisplay.querySelectorAll('.heart');
     const maxH = getMaxHearts();
-    const healingIdx = S.hearts < maxH ? S.hearts : -1;
+    const maxHp = getMaxHp();
+
+    // Подстраховка на случай прямого изменения S.hearts (смерть от ивента и т.п.)
+    if (!Number.isFinite(S.hp)) S.hp = S.hearts >= maxH ? maxHp : (HEART_THRESHOLDS[clamp(S.hearts, 0, 4)] || maxHp);
+    if (S.hearts <= 0 && S.hp > 0) S.hp = 0;
+    syncHeartsFromHp();
+
+    // Показываем ОДНИ красные сердца (каждое = 1/3 от 100 HP, с частичным заполнением)
+    let healingIdx = -1;
+    for (let i = 0; i < maxH; i++) {
+      const lo = HEART_THRESHOLDS[i];
+      const hi = HEART_THRESHOLDS[i + 1];
+      if (S.hp < hi - 0.5) {
+        healingIdx = i;
+        break;
+      }
+      if (S.hp <= lo && healingIdx < 0) healingIdx = i;
+    }
+
     const pct = clamp(S.healProgress * 100, 0, 100);
     const dashOffset = 75.4 * (1 - pct / 100);
 
@@ -163,10 +245,32 @@
         return;
       }
       el.classList.remove('hidden');
-      const isLost = idx >= S.hearts;
+
+      let redFill = el.querySelector('.heart-red-fill');
+      if (!redFill) {
+        const baseSvg = el.querySelector('.heart-base');
+        if (baseSvg) {
+          redFill = baseSvg.cloneNode(true);
+          redFill.classList.remove('heart-base');
+          redFill.classList.add('heart-red-fill');
+          el.insertBefore(redFill, el.querySelector('.heart-green-fill'));
+        }
+      }
+
+      const lo = HEART_THRESHOLDS[idx];
+      const hi = HEART_THRESHOLDS[idx + 1];
+      const fillFrac = clamp((S.hp - lo) / Math.max(1, hi - lo), 0, 1);
+      const isLost = fillFrac <= 0.005;
+      const isPartial = fillFrac > 0.005 && fillFrac < 0.995;
+      const isHealing = S.hp < maxHp && idx === healingIdx;
+
       el.classList.toggle('lost', isLost);
-      const isHealing = isLost && idx === healingIdx;
+      el.classList.toggle('partial', isPartial);
       el.classList.toggle('healing', isHealing);
+
+      if (redFill) {
+        redFill.style.clipPath = `inset(${((1 - fillFrac) * 100).toFixed(1)}% 0 0 0)`;
+      }
 
       const greenFill = el.querySelector('.heart-green-fill');
       const ringArc = el.querySelector('.heart-ring-arc');
@@ -178,8 +282,10 @@
       }
     });
 
+    heartsDisplay.title = `Здоровье: ${Math.ceil(S.hp)}/${maxHp} HP`;
+
     if (healComboBadge) {
-      if (S.hearts < MAX_HEARTS && S.healCombo > 1.05) {
+      if (S.hp < maxHp && S.healCombo > 1.05) {
         healComboBadge.textContent = `×${S.healCombo.toFixed(1)}`;
         healComboBadge.classList.remove('hidden');
       } else {
@@ -187,7 +293,9 @@
       }
     }
     if (burnBadgeEl) {
-      burnBadgeEl.classList.toggle('hidden', getWorldNow() >= S.burnDebuffUntil);
+      const wNow = getWorldNow();
+      const isBurn = wNow < S.burnDebuffUntil || Boolean(S.dogBoss && wNow < (S.dogBoss.godSlayerBurnUntil || 0));
+      burnBadgeEl.classList.toggle('hidden', !isBurn);
     }
   }
 
@@ -198,23 +306,37 @@
     if (S.minesweeper && S.minesweeper.phase === 'countdown') count++;
     if (S.tetrisEvent) count++;
     if (S.paintEvent) count++;
+    if (S.glitchEvent) count++;
+    if (S.wormEvent) count++;
+    if (S.captchaEvent) count++;
     if (S.deathNote) count++;
+    if (S.shadowCloneEvent) count++;
+    if (S.sniperEvent) count++;
+    if (S.midasEvent) count++;
     if (S.sansEvent) count++;
     if (S.minosEvent) count++;
     if (S.eyeEvent) count++;
     if (S.twinsEvent) count++;
+    if (S.pvzEvent) count++;
+    if (S.jcEvent && S.jcEvent.phase !== 'linger') count++;
+    if (S.homelanderEvent) count++;
     if (S.randomEffect) count++;
     if (S.timeStop && (S.timeStop.phase === 'arming' || S.timeStop.phase === 'flying')) count++;
     if (S.redGauntlet) count++;
     if (S.redGauntlet2) count++;
     if (S.redGauntlet3) count++;
     if (S.redGauntlet4) count++;
+    if (S.dogBoss && !S.dogBoss.defeated && !(Fn.isInRickPocketArena && Fn.isInRickPocketArena())) count++;
     if (
       !(Fn.isInRickPocketArena && Fn.isInRickPocketArena()) &&
       S.snakeBoss &&
       (S.snakeBoss.subState === 'phase1' ||
         S.snakeBoss.subState === 'transition1to2' ||
-        S.snakeBoss.subState === 'phase2')
+        S.snakeBoss.subState === 'phase2' ||
+        S.snakeBoss.subState === 'phase3_1' ||
+        S.snakeBoss.subState === 'phase3_2' ||
+        S.snakeBoss.subState === 'phase3_3_wait' ||
+        S.snakeBoss.subState === 'phase3_3')
     ) {
       count++;
     }
@@ -223,22 +345,28 @@
 
   function triggerHealAction(kind, now) {
     now = getWorldNow();
-    const maxH = getMaxHearts();
-    if (S.hearts >= maxH || S.state !== 'playing') return;
+    const maxHp = getMaxHp();
+    if ((S.hp ?? maxHp) >= maxHp) return;
+    if (S.state !== 'playing') return;
     if (kind === 'dodge' && now - S.lastDodgeBoostAt < 650) return;
     if (kind === 'dodge') S.lastDodgeBoostAt = now;
 
     const diff = getDifficulty();
-    const lowHpMult = S.hearts === 1 ? 1.45 : 1.0;
+    const dogMode = Boolean(S.dogBoss && !S.dogBoss.defeated);
+    const lowHpMult = S.hp <= 34 ? 1.45 : 1.0;
     const comboStep = kind === 'boss_hit' ? 0.45 : 0.25;
     S.healCombo = Math.min(3.5, S.healCombo + comboStep);
     S.runMaxCombo = Math.max(S.runMaxCombo || 1, S.healCombo);
     S.healComboUntil = now + (kind === 'boss_hit' ? 6000 : 5000);
 
-    const baseAmt = kind === 'boss_hit' ? 0.12 : 0.065;
+    const baseAmt = dogMode
+      ? (kind === 'boss_hit' ? 0.16 : 0.105)
+      : (kind === 'boss_hit' ? 0.12 : 0.065);
     const burnMult = now < S.burnDebuffUntil ? 0.45 : 1;
+    const dogHealMult = Fn.getDogHealRateMult ? Fn.getDogHealRateMult() : 1;
     const regenMult = isRegenPotionActive(getGameNow()) ? 1.85 : 1;
-    S.healProgress = Math.min(1, S.healProgress + baseAmt * diff.healActionMult * S.healCombo * lowHpMult * burnMult * regenMult);
+    const actionMult = dogMode ? Math.max(1.0, diff.healActionMult) : diff.healActionMult;
+    S.healProgress = Math.min(1, S.healProgress + baseAmt * actionMult * S.healCombo * lowHpMult * burnMult * dogHealMult * regenMult);
   }
 
   function applyPlayerBurn(now, durationMs = 10000) {
@@ -266,6 +394,9 @@
     if (!dodged && S.eyeEvent && S.eyeEvent.phase === 'dash') {
       dodged = Math.hypot(S.eyeEvent.x - hx, S.eyeEvent.y - hy) < nearDist + 14;
     }
+    if (!dodged && S.pvzEvent && Array.isArray(S.pvzEvent.zombies)) {
+      dodged = S.pvzEvent.zombies.some((z) => Math.hypot(z.x - hx, z.y - hy) < nearDist + 12);
+    }
     if (!dodged && S.twinsEvent) {
       dodged =
         (S.twinsEvent.spaz.alive && S.twinsEvent.spaz.phase === 'dash' && Math.hypot(S.twinsEvent.spaz.x - hx, S.twinsEvent.spaz.y - hy) < nearDist + 14) ||
@@ -281,6 +412,13 @@
         (S.minosEvent.orb && Math.hypot(S.minosEvent.orb.x - hx, S.minosEvent.orb.y - hy) < nearDist) ||
         Math.hypot(S.minosEvent.x - hx, S.minosEvent.y - hy) < nearDist + 12;
     }
+    if (!dodged && S.dogBoss && !S.dogBoss.defeated) {
+      dodged =
+        (Array.isArray(S.dogBoss.projectiles) && S.dogBoss.projectiles.some((pr) => Math.hypot(pr.x - hx, pr.y - hy) < nearDist + 10)) ||
+        [S.dogBoss.mainWorm, S.dogBoss.secondWorm].some(
+          (w) => w && w.hp > 0 && Array.isArray(w.segments) && w.segments[0] && Math.hypot(w.segments[0].x - hx, w.segments[0].y - hy) < nearDist + 24
+        );
+    }
 
     if (dodged) {
       triggerHealAction('dodge', now);
@@ -290,15 +428,17 @@
   function updateHealing(now, dt) {
     if (S.state !== 'playing') return;
     if (burnBadgeEl) {
-      const burning = now < S.burnDebuffUntil;
+      const burning = now < S.burnDebuffUntil || Boolean(S.dogBoss && now < (S.dogBoss.godSlayerBurnUntil || 0));
       burnBadgeEl.classList.toggle('hidden', !burning);
-      if (burning && S.snake.length > 0 && Math.random() < 0.25) {
+      if (now < S.burnDebuffUntil && S.snake.length > 0 && Math.random() < 0.25) {
         const seg = S.snake[Math.floor(Math.random() * S.snake.length)];
         spawnParticles((seg.x + 0.5) * S.cellSize, (seg.y + 0.5) * S.cellSize, '#ff5722', 1, 35, 2.2);
       }
     }
-    const maxH = getMaxHearts();
-    if (S.hearts >= maxH) {
+    const maxHp = getMaxHp();
+    const dogMode = Boolean(S.dogBoss && !S.dogBoss.defeated);
+    const fullHp = (S.hp ?? maxHp) >= maxHp;
+    if (fullHp) {
       if (S.healProgress !== 0 || S.healCombo !== 1) {
         S.healProgress = 0;
         S.healCombo = 1;
@@ -313,25 +453,34 @@
 
     const diff = getDifficulty();
     const threats = getActiveThreatCount();
-    const lowHpMult = S.hearts === 1 ? 1.45 : 1.0;
+    const lowHpMult = S.hp <= 34 ? 1.45 : 1.0;
     const regenMult = isRegenPotionActive(getGameNow()) ? 1.85 : 1;
 
     if (threats > 0) {
       S.lastThreatAt = now;
       const multiMult = 1 + (threats - 1) * 0.55;
       const burnMult = now < S.burnDebuffUntil ? 0.45 : 1;
-      S.healProgress += (dt / diff.healRequiredSec) * multiMult * lowHpMult * burnMult * regenMult;
+      const dogHealMult = Fn.getDogHealRateMult ? Fn.getDogHealRateMult() : 1;
+      // На Пожирателе Богов фиксированно адекватное время хила (~8 с базово, быстрее от уклонений и атак) на любой сложности
+      const reqSec = dogMode ? Math.min(diff.healRequiredSec, 8.0) : diff.healRequiredSec;
+      S.healProgress += (dt / reqSec) * multiMult * lowHpMult * burnMult * dogHealMult * regenMult;
       checkNearMissDodges(now);
-    } else if (S.lastThreatAt > 0 && now - S.lastThreatAt >= diff.healGraceSec * 1000) {
+    } else if (
+      !(Fn.isInRickPocketArena && Fn.isInRickPocketArena()) &&
+      S.lastThreatAt > 0 &&
+      now - S.lastThreatAt >= diff.healGraceSec * 1000
+    ) {
       // При отсутствии угроз шкала временно заморожена, а потом плавно тает
       S.healProgress = Math.max(0, S.healProgress - dt * 0.055);
     }
 
     if (S.healProgress >= 1) {
-      const healedIdx = S.hearts;
-      S.hearts = Math.min(maxH, S.hearts + 1);
       S.healProgress = 0;
+      const healAmt = dogMode ? 25 : 34;
+      const prevHearts = S.hearts;
+      const gained = healPlayerHp(healAmt);
       const heartEls = heartsDisplay.querySelectorAll('.heart');
+      const healedIdx = Math.max(0, Math.min(heartEls.length - 1, prevHearts));
       if (heartEls[healedIdx]) {
         heartEls[healedIdx].classList.remove('healed-sparkle');
         void heartEls[healedIdx].offsetWidth;
@@ -345,7 +494,11 @@
         spawnRing(hx, hy, '#ffd60a', 36);
       }
       window.SnakeAudio.playMinecraftApple();
-      showEventToast('💚 +1 СЕРДЦЕ!', 'Серия уклонений восстановила здоровье!', '#30d158');
+      showEventToast(
+        dogMode ? `💚 +${gained || healAmt} HP!` : '💚 +1 СЕРДЦЕ!',
+        dogMode ? 'Самохил восстановил здоровье!' : 'Серия уклонений восстановила здоровье!',
+        '#30d158'
+      );
     }
 
     updateHeartsUI();
@@ -356,6 +509,7 @@
     const anc = S.rewindAnchor;
     S.rewindTotemUntil = 0;
     S.rewindAnchor = null;
+    S.hp = 34;
     S.hearts = 1;
     S.snake = anc.snake.map((s) => ({ ...s }));
     S.prevSnake = anc.prevSnake.map((s) => ({ ...s }));
@@ -441,9 +595,25 @@
     }
     if (S.sansEvent) S.runTookDamageInSans = true;
     S.lastDamageSource = Fn.getCurrentDamageSource ? Fn.getCurrentDamageSource() : 'Атака врага';
-    S.hearts = Math.max(0, S.hearts - amount);
-    // При получении урона пропадает 25% шкалы и хил переходит на потерянное сердце
-    S.healProgress = Math.max(0, S.healProgress * 0.75);
+
+    let dmgHp = 33;
+    if (opts && (opts.isDogAttack || opts.exactHp)) {
+      dmgHp = Math.max(1, Math.round(amount));
+    } else if (amount === 1) {
+      dmgHp = S.hp <= 34 ? S.hp : 33;
+    } else if (amount === 2) {
+      dmgHp = S.hp <= 67 ? S.hp : 66;
+    } else {
+      dmgHp = Math.max(1, Math.round(amount * 33.34));
+    }
+    if (U.isCosmiliteAegisActive && U.isCosmiliteAegisActive(getGameNow())) {
+      dmgHp = Math.max(1, Math.round(dmgHp * 0.67));
+    }
+    S.hp = Math.max(0, (Number.isFinite(S.hp) ? S.hp : getMaxHp()) - dmgHp);
+    syncHeartsFromHp();
+
+    // При получении урона пропадает часть шкалы и хил переходит на повреждённое сердце
+    S.healProgress = Math.max(0, S.healProgress * (opts && opts.isDogAttack ? 0.85 : 0.75));
     S.healCombo = 1;
     const extraInv = isRegenPotionActive(getGameNow()) ? 800 : 0;
     S.invulnUntil = now + getDifficulty().invulnMs + extraInv;
@@ -453,13 +623,18 @@
     S.shakeIntensity = Math.max(S.shakeIntensity, 10);
     window.SnakeAudio.playHurt();
 
-    if (S.hearts <= 0) {
+    if (S.hp <= 0) {
       if (triggerRewindTotemSave(now)) return;
       endGame(false);
     }
   }
 
   function resetGame() {
+    S.sandboxAdminUsed = Boolean(
+      S.godMode ||
+      S.adminSpeedMult !== 1 ||
+      (S.adminIsSandbox && adminPanel && !adminPanel.classList.contains('hidden'))
+    );
     S.chaosMode = false;
     S.cols = BASE_COLS;
     S.rows = BASE_ROWS;
@@ -468,6 +643,7 @@
     S.boardPurpleMix = 0;
     S.shakeIntensity = 0;
     S.flashAlpha = 0;
+    S.hp = getMaxHp();
     S.hearts = getMaxHearts();
     S.healProgress = 0;
     S.healCombo = 1;
@@ -479,9 +655,13 @@
     S.phantomPotionUntil = 0;
     S.greedPotionUntil = 0;
     S.fireResistUntil = 0;
+    S.cosmiliteAegisUntil = 0;
+    S.cosmiliteAuraTickAt = 0;
     S.rewindTotemUntil = 0;
     S.rewindAnchor = null;
     S.randomSpeedBoostUntil = 0;
+    S.floweySpeedUntil = 0;
+    S.floweySpeedMult = 1;
     S.goldenHearts = 0;
     S.riskPactActive = false;
     S.goldenShield = false;
@@ -506,7 +686,14 @@
     S.minosEvent = null;
     S.eyeEvent = null;
     S.twinsEvent = null;
+    S.pvzEvent = null;
+    S.jcEvent = null;
+    S.homelanderEvent = null;
     S.deathNote = null;
+    S.shadowCloneEvent = null;
+    S.sniperEvent = null;
+    S.midasEvent = null;
+    S.midasDeath = null;
     S.rainbowApple = null;
     S.redEntryBolt = null;
     S.redGauntlet = null;
@@ -515,9 +702,14 @@
     S.redGauntlet4 = null;
     S.impactFrameUntil = 0;
     S.snakeBoss = null;
+    S.dogBoss = null;
+    if (window.SnakeAudio.stopDogMusic) window.SnakeAudio.stopDogMusic(0.35);
+    S.snake2DefeatedInRun = false;
     S.burnDebuffUntil = 0;
     S.speedPotionUntil = 0;
     S.speedPotionSlotIdx = -1;
+    S.floweySpeedUntil = 0;
+    S.floweySpeedMult = 1;
     S.worldDrops = [];
     S.tickMs = getEffectiveTickMs();
     Fn.renderHudPotions(getWorldNow());
@@ -525,8 +717,12 @@
     Fn.closeBossMinigame();
     Fn.syncBossHUD();
     if (Fn.syncEventHudBar) Fn.syncEventHudBar(getWorldNow());
+    updateMobileControlsVisibility();
     S.tetrisEvent = null;
     S.paintEvent = null;
+    S.glitchEvent = null;
+    S.wormEvent = null;
+    S.captchaEvent = null;
     S.randomEffect = null;
     S.nextRandomEffectAt = 0;
     S.nextEffectScore = 5;
@@ -558,14 +754,19 @@
     S.healProgress = 0;
     S.healCombo = 1;
     updateHeartsUI();
+    updateMobileControlsVisibility();
     pauseOverlay.classList.add('hidden');
     pauseBtn.classList.remove('paused');
     pauseBtn.classList.add('hidden');
     updateHeartsUI();
+    if (Fn.syncHandheldChrome) Fn.syncHandheldChrome();
     S.particles = [];
     S.rings = [];
     S.speedTrail = [];
     S.cutscene = null;
+    S.victoryCutscene = null;
+    const mcReset = document.getElementById('menu-card');
+    if (mcReset) mcReset.classList.remove('mode-won');
 
     document.body.classList.remove('chaos-mode');
     gameWrapper.classList.remove('chaos-mode');
@@ -591,10 +792,14 @@
   }
 
   function startGame() {
+    S.loadedFromSave = false;
+    S.activeSaveId = null;
+    S.saveRunClaimed = null;
     resetGame();
     S.state = 'playing';
     if (Fn.resetArtifactRunState) Fn.resetArtifactRunState();
     if (Fn.renderArtifactsHud) Fn.renderArtifactsHud();
+    if (Fn.refreshSaveUi) Fn.refreshSaveUi();
     overlayEl.classList.add('hidden');
     pauseBtn.classList.remove('hidden');
     if (Fn.hideTipSticker) Fn.hideTipSticker();
@@ -607,6 +812,7 @@
     if (next === S.isPaused) return;
 
     S.isPaused = next;
+    if (window.SnakeAudio.setDogMusicPaused) window.SnakeAudio.setDogMusicPaused(S.isPaused);
     if (S.isPaused) {
       S.pauseStartedAt = performance.now();
       pauseOverlay.classList.remove('hidden');
@@ -635,29 +841,52 @@
     S.minosEvent = null;
     S.eyeEvent = null;
     S.twinsEvent = null;
+    S.pvzEvent = null;
+    S.jcEvent = null;
+    S.homelanderEvent = null;
     S.deathNote = null;
+    S.shadowCloneEvent = null;
+    S.sniperEvent = null;
+    S.midasEvent = null;
+    S.midasDeath = null;
     S.rainbowApple = null;
     S.redEntryBolt = null;
     S.redGauntlet = null;
     S.redGauntlet2 = null;
     S.redGauntlet3 = null;
     S.redGauntlet4 = null;
-    const hadDefeatedBoss = Boolean(S.snakeBoss && S.snakeBoss.subState === 'phase3_dissolve');
-    const hadRiskPact = Boolean(S.riskPactActive);
-    const runSec = S.runStartedAt > 0 ? Math.max(0, Math.floor((getGameNow() - S.runStartedAt) / 1000)) : 0;
+    const hadDefeatedBoss = Boolean(
+      (S.snakeBoss && S.snakeBoss.subState === 'phase3_dissolve') ||
+      (S.victoryCutscene && S.victoryCutscene.hadDefeatedBoss)
+    );
+    const hadDefeatedDog = Boolean(S.victoryCutscene && S.victoryCutscene.hadDefeatedDog);
+    const hadDefeatedDogInfernum = Boolean(S.victoryCutscene && S.victoryCutscene.hadDefeatedDogInfernum);
+    const hadRiskPact = Boolean(S.riskPactActive || (S.victoryCutscene && S.victoryCutscene.hadRiskPact));
+    const endClock = S.victoryCutscene && S.victoryCutscene.runEndAt ? S.victoryCutscene.runEndAt : getGameNow();
+    const runSec = S.runStartedAt > 0 ? Math.max(0, Math.floor((endClock - S.runStartedAt) / 1000)) : 0;
+    S.victoryCutscene = null;
     S.impactFrameUntil = 0;
     S.snakeBoss = null;
+    S.dogBoss = null;
+    if (window.SnakeAudio.stopDogMusic) window.SnakeAudio.stopDogMusic(0.45);
+    S.snake2DefeatedInRun = false;
     S.burnDebuffUntil = 0;
     S.speedPotionUntil = 0;
     S.speedPotionSlotIdx = -1;
+    S.floweySpeedUntil = 0;
+    S.floweySpeedMult = 1;
     S.regenPotionUntil = 0;
     S.chronoPotionUntil = 0;
     S.phantomPotionUntil = 0;
     S.greedPotionUntil = 0;
     S.fireResistUntil = 0;
+    S.cosmiliteAegisUntil = 0;
+    S.cosmiliteAuraTickAt = 0;
     S.rewindTotemUntil = 0;
     S.rewindAnchor = null;
     S.randomSpeedBoostUntil = 0;
+    S.floweySpeedUntil = 0;
+    S.floweySpeedMult = 1;
     S.goldenHearts = 0;
     S.riskPactActive = false;
     S.goldenShield = false;
@@ -669,6 +898,9 @@
     Fn.syncBossHUD();
     S.tetrisEvent = null;
     S.paintEvent = null;
+    S.glitchEvent = null;
+    S.wormEvent = null;
+    S.captchaEvent = null;
     S.randomEffect = null;
     S.nextRandomEffectAt = 0;
     S.nextEffectScore = 5;
@@ -702,35 +934,46 @@
     S.healProgress = 0;
     S.healCombo = 1;
     updateHeartsUI();
+    updateMobileControlsVisibility();
 
     if (!S.isPractice && S.profile) {
       S.profile.totalRuns = (S.profile.totalRuns || 0) + 1;
       S.profile.totalPlaySec = (S.profile.totalPlaySec || 0) + runSec;
       S.profile.bestCombo = Math.max(S.profile.bestCombo || 1, S.runMaxCombo || 1);
-      if (won && hadDefeatedBoss) {
+      if (won && hadDefeatedBoss && !S.sandboxAdminUsed) {
+        const allowSaveWinLoot = !S.loadedFromSave || !Fn.consumeSaveDupeBossWin || Fn.consumeSaveDupeBossWin();
         S.profile.wins = (S.profile.wins || 0) + 1;
-        Fn.tryDropIngredient('crimson_scale', CANVAS_W / 2, CANVAS_H / 2, 1.0);
-        if (S.settings.difficulty === 'pain' || S.settings.difficulty === 'hell') {
-          Fn.tryDropIngredient('rainbow_scale', CANVAS_W / 2 + 24, CANVAS_H / 2, 1.0);
+        if (!S.loadedFromSave) {
+          if (!Array.isArray(S.profile.wonDifficulties)) S.profile.wonDifficulties = [];
+          const dKey = S.settings && S.settings.difficulty ? S.settings.difficulty : 'normal';
+          if (!S.profile.wonDifficulties.includes(dKey)) S.profile.wonDifficulties.push(dKey);
         }
-        if (Fn.unlockSkin) Fn.unlockSkin('crimson_boss');
-        if (Fn.unlockAchievement) {
-          if (S.settings.difficulty === 'pain') Fn.unlockAchievement('hell_pain');
-          if (S.settings.difficulty === 'hell') Fn.unlockAchievement('hell_hell');
+        if (allowSaveWinLoot) {
+          Fn.tryDropIngredient('crimson_scale', CANVAS_W / 2, CANVAS_H / 2, 1.0);
+          if (S.settings.difficulty === 'pain' || S.settings.difficulty === 'hell') {
+            Fn.tryDropIngredient('rainbow_scale', CANVAS_W / 2 + 24, CANVAS_H / 2, 1.0);
+          }
+          if (Fn.grantEddi) Fn.grantEddi(3500);
+          if (hadRiskPact) {
+            S.profile.permMaxHearts = 4;
+            if (S.alchemy && S.alchemy.maxSlots < 4) {
+              S.alchemy.maxSlots = 4;
+              Fn.normalizeAlchemyLoadout();
+              Fn.saveAlchemy();
+              Fn.renderHudPotions();
+            }
+          }
         }
-        if (hadRiskPact) {
-          S.profile.permMaxHearts = 4;
-          if (S.alchemy && S.alchemy.maxSlots < 4) {
-            S.alchemy.maxSlots = 4;
-            Fn.normalizeAlchemyLoadout();
-            Fn.saveAlchemy();
-            Fn.renderHudPotions();
+        if (!S.loadedFromSave) {
+          if (Fn.unlockSkin) Fn.unlockSkin('crimson_boss');
+          if (Fn.unlockAchievement) {
+            if (S.settings.difficulty === 'pain') Fn.unlockAchievement('hell_pain');
+            if (S.settings.difficulty === 'hell') Fn.unlockAchievement('hell_hell');
           }
         }
         if (Fn.recordStageClear) {
           ['boss_p1', 'boss_p2', 'boss_p3_1', 'boss_p3_2', 'boss_p3_3'].forEach((id) => Fn.recordStageClear(id));
         }
-        if (Fn.grantEddi) Fn.grantEddi(3500);
       }
       if (!S.isPractice && !won && Fn.recordStageDeath) {
         Fn.recordStageDeath(S.lastDamageSource || 'Стена арены');
@@ -740,8 +983,9 @@
     }
     if (Fn.renderArtifactsHud) Fn.renderArtifactsHud();
     if (Fn.syncEventHudBar) Fn.syncEventHudBar(getWorldNow());
+    if (Fn.refreshSaveUi) Fn.refreshSaveUi();
 
-    if (!S.isPractice && S.score > S.bestScore) {
+    if (!S.isPractice && !S.sandboxAdminUsed && !S.loadedFromSave && S.score > S.bestScore) {
       S.bestScore = S.score;
       localStorage.setItem(STORAGE_BEST_KEY, String(S.bestScore));
       bestScoreEl.textContent = String(S.bestScore);
@@ -755,35 +999,53 @@
     }
 
     overlayTitleEl.textContent = won
-      ? hadDefeatedBoss
-        ? 'ЗМЕЯ 2 ПОВЕРЖЕНА!'
-        : 'ПОБЕДА!'
+      ? hadDefeatedDog
+        ? (hadDefeatedDogInfernum ? '🐉 DoG ИНФЕРНУМ ПОВЕРЖЕН!' : '🐉 ПОЖИРАТЕЛЬ БОГОВ ПОВЕРЖЕН!')
+        : hadDefeatedBoss
+          ? '🏆 ЗМЕЯ 2 ПОВЕРЖЕНА!'
+          : '🏆 ПОБЕДА!'
       : 'GAME OVER';
     finalScoreEl.textContent = String(S.score);
     finalBestEl.textContent = String(S.bestScore);
     if (finalTimeEl && Fn.formatDuration) finalTimeEl.textContent = Fn.formatDuration(runSec);
     if (finalComboEl) finalComboEl.textContent = `×${(S.runMaxCombo || 1).toFixed(1)}`;
     if (runSummaryKillerEl) {
+      const diffLbl = getDifficulty().label;
+      const saveNote = S.loadedFromSave ? ' · ⭐ SAVE (без хардкорных ачивок)' : '';
       runSummaryKillerEl.textContent = won
-        ? (hadRiskPact ? 'ПАКТ РИСКА ВЫПОЛНЕН!' : S.isPractice ? 'ПРАКТИКА ЗАВЕРШЕНА' : 'ФИНАЛ ПРОЙДЕН!')
-        : `Причина: ${S.lastDamageSource || 'Стена арены'}`;
+        ? (hadRiskPact
+            ? `☠ ПАКТ РИСКА ВЫПОЛНЕН · ${diffLbl}!${saveNote}`
+            : S.isPractice
+              ? `ПРАКТИКА ЗАВЕРШЕНА · ${diffLbl}`
+              : `⚔ ФИНАЛ ПРОЙДЕН · ${diffLbl}!${saveNote}`)
+        : `Причина: ${S.lastDamageSource || 'Стена арены'}${saveNote}`;
       runSummaryKillerEl.classList.remove('hidden');
     }
     if (runSummaryMetaEl) runSummaryMetaEl.classList.remove('hidden');
     if (runLootLineEl) {
       const lootEntries = Object.entries(S.runLoot || {});
-      if (lootEntries.length > 0) {
-        const text = lootEntries
+      const bonusParts = [];
+      if (won && hadDefeatedBoss && !S.isPractice) {
+        bonusParts.push(hadDefeatedDog ? '€$ +15 000' : '€$ +3 500');
+        if (hadRiskPact) bonusParts.push('4-е ❤️ и слот открыты');
+      }
+      if (lootEntries.length > 0 || bonusParts.length > 0) {
+        const lootText = lootEntries
           .map(([id, qty]) => `${INGREDIENTS[id] ? INGREDIENTS[id].name : id} ×${qty}`)
           .join(' · ');
-        runLootLineEl.textContent = `Добыто: ${text}`;
+        const combined = [lootText, ...bonusParts].filter(Boolean).join(' · ');
+        runLootLineEl.textContent = `${won ? 'Награда' : 'Добыто'}: ${combined}`;
         runLootLineEl.classList.remove('hidden');
       } else {
         runLootLineEl.classList.add('hidden');
       }
     }
     const mc = document.getElementById('menu-card');
-    if (mc) { mc.classList.remove('mode-idle'); mc.classList.add('mode-summary'); }
+    if (mc) {
+      mc.classList.remove('mode-idle');
+      mc.classList.add('mode-summary');
+      mc.classList.toggle('mode-won', Boolean(won));
+    }
     if (overlayMenuBtn) overlayMenuBtn.classList.remove('hidden');
     overlayStatsEl.classList.remove('hidden');
     if (menuSnackBannerEl) menuSnackBannerEl.classList.add('hidden');
@@ -799,10 +1061,12 @@
 
   function queueDirection(newDir) {
     if (S.state !== 'playing') return;
+    if (Fn.isBoxStealthActive && Fn.isBoxStealthActive(getGameNow())) return;
     if (S.minesweeper && S.minesweeper.phase === 'intro') return;
     if (S.timeStop && S.timeStop.phase === 'frozen') return;
     if (S.randomEffect && S.randomEffect.kind === 'fake_apples') return;
     if (S.bossMinigame) return;
+    if (S.dogBoss && S.dogBoss.intro) return;
     if (
       !(Fn.isInRickPocketArena && Fn.isInRickPocketArena()) &&
       S.snakeBoss &&
@@ -1017,6 +1281,84 @@
     }
   }
 
+  function startVictoryCutscene(now, vx, vy, opts = null) {
+    const hadRiskPact = Boolean(S.riskPactActive);
+    const hadDefeatedDog = Boolean(opts && opts.hadDefeatedDog);
+    const hadDefeatedDogInfernum = Boolean(opts && opts.hadDefeatedDogInfernum);
+    S.state = 'victory_cutscene';
+    S.snakeBoss = null;
+    S.burnDebuffUntil = 0;
+    S.victoryCutscene = {
+      startTime: now,
+      runEndAt: now,
+      duration: 4600,
+      ax: vx,
+      ay: vy,
+      nextFireworkAt: now + 620,
+      fanfarePlayed: false,
+      hadDefeatedBoss: true,
+      hadDefeatedDog,
+      hadDefeatedDogInfernum,
+      hadRiskPact,
+    };
+    S.impactFrameUntil = now + 150;
+    S.flashColor = hadDefeatedDog ? '#c084fc' : '#ffffff';
+    S.flashAlpha = 0.88;
+    S.shakeIntensity = 18;
+    pauseBtn.classList.add('hidden');
+    eventTimerBadge.classList.add('hidden');
+    boardFrame.classList.add('cutscene-active');
+    Fn.syncBossHUD();
+    if (Fn.syncEventHudBar) Fn.syncEventHudBar(getWorldNow());
+    updateMobileControlsVisibility();
+    if (Fn.syncHandheldChrome) Fn.syncHandheldChrome();
+    spawnRing(vx, vy, hadDefeatedDog ? '#c084fc' : '#ffd60a', 82);
+    spawnRing(vx, vy, '#00e5ff', 60);
+    spawnParticles(vx, vy, hadDefeatedDog ? '#c084fc' : '#ffd60a', 36, 290, 4.8);
+    spawnParticles(vx, vy, '#ff1e8a', 26, 240, 4.2);
+    window.SnakeAudio.playBossPowerUp();
+    window.SnakeAudio.playMinecraftApple();
+    if (window.SnakeAudio.playRainbowSurge) window.SnakeAudio.playRainbowSurge();
+    showEventToast(
+      hadDefeatedDog ? '🐉 ПОБЕДА НАД ПОЖИРАТЕЛЕМ БОГОВ!' : '🌈 ФИНАЛЬНАЯ ПОБЕДА!',
+      hadDefeatedDog ? 'Космический бог пал на Синей арене!' : 'Змея 2 повержена навсегда!',
+      hadDefeatedDog ? '#c084fc' : '#ffd60a'
+    );
+  }
+
+  function updateVictoryCutscene(now) {
+    const vc = S.victoryCutscene;
+    if (!vc) return;
+    const elapsed = now - vc.startTime;
+
+    if (elapsed >= 1650 && !vc.fanfarePlayed) {
+      vc.fanfarePlayed = true;
+      if (window.SnakeAudio.playVictoryFanfare) window.SnakeAudio.playVictoryFanfare();
+    }
+
+    if (elapsed >= 550 && elapsed < vc.duration - 450 && now >= vc.nextFireworkAt) {
+      const mobile = Boolean(S.isTouchPerfMode);
+      vc.nextFireworkAt = now + (mobile ? 430 : 300);
+      const axMin = vc.hadDefeatedDog ? BOSS_XMIN : FINAL_XMIN;
+      const axMax = vc.hadDefeatedDog ? BOSS_XMAX : FINAL_XMAX;
+      const ayMin = vc.hadDefeatedDog ? BOSS_YMIN : FINAL_YMIN;
+      const ayMax = vc.hadDefeatedDog ? BOSS_YMAX : FINAL_YMAX;
+      const fx = (axMin + 3 + Math.random() * Math.max(6, axMax - axMin - 9)) * S.cellSize;
+      const fy = (ayMin + 3 + Math.random() * Math.max(6, ayMax - ayMin - 6)) * S.cellSize;
+      const colors = ['#ffd60a', '#00e5ff', '#ff2a85', '#30d158', '#bf5af2', '#ff9500'];
+      const col1 = colors[Math.floor(Math.random() * colors.length)];
+      const col2 = colors[Math.floor(Math.random() * colors.length)];
+      spawnRing(fx, fy, col1, mobile ? 50 : 66);
+      spawnParticles(fx, fy, col1, mobile ? 12 : 22, 210, 3.8);
+      spawnParticles(fx, fy, col2, mobile ? 8 : 14, 160, 3.2);
+      if (window.SnakeAudio.playFireworkPop) window.SnakeAudio.playFireworkPop();
+    }
+
+    if (elapsed >= vc.duration) {
+      endGame(true);
+    }
+  }
+
   function isInMain(x, y) {
     return x >= 0 && x < S.cols && y >= 0 && y < S.rows;
   }
@@ -1050,13 +1392,18 @@
 
   function isCellWalkable(x, y) {
     if (!S.chaosMode) return isInMain(x, y);
+    // Во время боя с Пожирателем Богов оба выхода из Синей арены запечатаны
+    if (S.dogBoss) return isInBoss(x, y);
     if (isInMain(x, y)) return true;
-    if (S.mainDoorOpen && (isInRedCorridor(x, y) || isInSurvive(x, y))) return true;
+    if (S.mainDoorOpen && (isInRedCorridor(x, y) || isInSurvive(x, y))) {
+      if (S.currentRoom === 'survive' && !S.surviveDoorOpen && isInRedCorridor(x, y)) return false;
+      return true;
+    }
     if (S.surviveDoorOpen && (isInBlueCorridor(x, y) || isInBoss(x, y))) {
-      if (S.snakeBoss && S.snake.length > 0 && isInBoss(S.snake[0].x, S.snake[0].y) && isInBlueCorridor(x, y)) {
+      if ((S.snakeBoss || S.snake2DefeatedInRun) && S.snake.length > 0 && isInBoss(S.snake[0].x, S.snake[0].y) && isInBlueCorridor(x, y)) {
         return false;
       }
-      if (S.escapeDoorOpen && S.snake.length > 0 && (isInEscapeCorridor(S.snake[0].x, S.snake[0].y) || isInFinalArena(S.snake[0].x, S.snake[0].y)) && isInBoss(x, y)) {
+      if (!S.snake2DefeatedInRun && S.escapeDoorOpen && S.snake.length > 0 && (isInEscapeCorridor(S.snake[0].x, S.snake[0].y) || isInFinalArena(S.snake[0].x, S.snake[0].y)) && isInBoss(x, y)) {
         return x >= BOSS_XMAX - 2;
       }
       return true;
@@ -1080,6 +1427,11 @@
   }
 
   function step(now) {
+    if (Fn.isBoxStealthActive && Fn.isBoxStealthActive(now)) {
+      S.prevSnake = S.snake.map((seg) => ({ ...seg }));
+      S.inputQueue = [];
+      return;
+    }
     if (S.inputQueue.length > 0) {
       S.dir = S.inputQueue.shift();
       window.SnakeAudio.playTurn();
@@ -1244,6 +1596,29 @@
     // Не позволяем игроку проходить сквозь тело Красной Змеи на фазах без тарана (или обрабатываем зажим Фазы 2)!
     if (
       !inPocket &&
+      S.dogBoss &&
+      S.dogBoss.victoryApple &&
+      nextHead.x === S.dogBoss.victoryApple.x &&
+      nextHead.y === S.dogBoss.victoryApple.y
+    ) {
+      const vx = (S.dogBoss.victoryApple.x + 0.5) * S.cellSize;
+      const vy = (S.dogBoss.victoryApple.y + 0.5) * S.cellSize;
+      const wasInf = Boolean(S.dogBoss.wasInfernum);
+      const hadRisk = Boolean(S.dogBoss.hadRiskOnVictory || S.riskPactActive);
+      S.dogBoss = null;
+      if (Fn.getEffectiveTickMs) S.tickMs = Fn.getEffectiveTickMs();
+      S.score += 100;
+      scoreEl.textContent = String(S.score);
+      startVictoryCutscene(getGameNow(), vx, vy, {
+        hadDefeatedDog: true,
+        hadDefeatedDogInfernum: wasInf,
+      });
+      if (S.victoryCutscene) S.victoryCutscene.hadRiskPact = hadRisk;
+      return;
+    }
+
+    if (
+      !inPocket &&
       S.snakeBoss &&
       (S.snakeBoss.subState === 'prologue' ||
         S.snakeBoss.subState === 'phase1' ||
@@ -1392,6 +1767,29 @@
 
     if (
       !inPocket &&
+      S.dogBoss &&
+      S.dogBoss.victoryApple &&
+      nextHead.x === S.dogBoss.victoryApple.x &&
+      nextHead.y === S.dogBoss.victoryApple.y
+    ) {
+      const vx = (S.dogBoss.victoryApple.x + 0.5) * S.cellSize;
+      const vy = (S.dogBoss.victoryApple.y + 0.5) * S.cellSize;
+      const wasInf = Boolean(S.dogBoss.wasInfernum);
+      const hadRisk = Boolean(S.dogBoss.hadRiskOnVictory || S.riskPactActive);
+      S.dogBoss = null;
+      if (Fn.getEffectiveTickMs) S.tickMs = Fn.getEffectiveTickMs();
+      S.score += 100;
+      scoreEl.textContent = String(S.score);
+      startVictoryCutscene(getGameNow(), vx, vy, {
+        hadDefeatedDog: true,
+        hadDefeatedDogInfernum: wasInf,
+      });
+      if (S.victoryCutscene) S.victoryCutscene.hadRiskPact = hadRisk;
+      return;
+    }
+
+    if (
+      !inPocket &&
       S.snakeBoss &&
       S.snakeBoss.subState === 'phase3_dissolve' &&
       S.snakeBoss.p3 &&
@@ -1404,16 +1802,7 @@
       S.snakeBoss.p3.victoryApple = null;
       S.score += 50;
       scoreEl.textContent = String(S.score);
-      S.flashColor = '#ffffff';
-      S.flashAlpha = 0.85;
-      S.shakeIntensity = 18;
-      spawnRing(vx, vy, '#ffd60a', 72);
-      spawnRing(vx, vy, '#00e5ff', 54);
-      spawnParticles(vx, vy, '#ffd60a', 36, 280, 4.8);
-      spawnParticles(vx, vy, '#ff1e8a', 26, 240, 4.2);
-      window.SnakeAudio.playBossPowerUp();
-      window.SnakeAudio.playMinecraftApple();
-      endGame(true);
+      startVictoryCutscene(getGameNow(), vx, vy);
       return;
     }
 
@@ -1437,7 +1826,7 @@
       S.score += getDifficulty().applePoints * ptsMult;
       scoreEl.textContent = String(S.score);
       if (S.score >= 25 && Fn.unlockSkin) Fn.unlockSkin('cyber');
-      if (!S.isPractice && S.score > S.bestScore) {
+      if (!S.isPractice && !S.sandboxAdminUsed && S.score > S.bestScore) {
         S.bestScore = S.score;
         bestScoreEl.textContent = String(S.bestScore);
         localStorage.setItem(STORAGE_BEST_KEY, String(S.bestScore));
@@ -1472,7 +1861,7 @@
       if (S.timeStop) S.timeStop.ateApple = true;
       scoreEl.textContent = String(S.score);
       if (S.score >= 25 && Fn.unlockSkin) Fn.unlockSkin('cyber');
-      if (!S.isPractice && S.score > S.bestScore) {
+      if (!S.isPractice && !S.sandboxAdminUsed && S.score > S.bestScore) {
         S.bestScore = S.score;
         bestScoreEl.textContent = String(S.bestScore);
         localStorage.setItem(STORAGE_BEST_KEY, String(S.bestScore));
@@ -1508,22 +1897,22 @@
           );
 
           // Эффекты могут наслаиваться друг на друга (но не дублируют сами себя)
-          if (type.id === 'red' && !S.minesweeper && !S.tetrisEvent && !S.paintEvent) {
+          if (type.id === 'red' && !S.minesweeper && !S.tetrisEvent && !S.paintEvent && !S.glitchEvent && !S.wormEvent && !S.captchaEvent) {
             Fn.startRedEvent(wNow, hard3x);
-          } else if (type.id === 'gold' && !S.timeStop && !S.deathNote) {
-            // Тайм-стоп использует реальное игровое время (now), Тетрадь — worldNow
-            if (S.goldAttackBag.length === 0) {
-              S.goldAttackBag = ['timestop', 'deathnote'];
-              if (Math.random() < 0.5) S.goldAttackBag.reverse();
-            }
-            const gKind = S.goldAttackBag.pop();
-            if (gKind === 'timestop') Fn.startTimeStopEvent(now, hard3x);
-            else Fn.startDeathNoteEvent(wNow, hard3x);
+          } else if (
+            type.id === 'gold' &&
+            !S.timeStop &&
+            !S.deathNote &&
+            !S.shadowCloneEvent &&
+            !S.sniperEvent &&
+            !S.midasEvent
+          ) {
+            Fn.startGoldEvent(now, hard3x, wNow);
           } else if (type.id === 'purple' && !S.disaster) {
             Fn.startDisasterEvent(wNow, hard3x);
           } else if (type.id === 'emerald' && !S.greenEvent) {
             Fn.startGreenCataclysm(wNow, hard3x);
-          } else if (type.id === 'blue' && !S.sansEvent && !S.minosEvent && !S.eyeEvent && !S.twinsEvent) {
+          } else if (type.id === 'blue' && !S.sansEvent && !S.minosEvent && !S.eyeEvent && !S.twinsEvent && !S.pvzEvent && !S.jcEvent && !S.homelanderEvent) {
             Fn.startBlueReferenceEvent(wNow, hard3x);
           }
         }
@@ -1571,8 +1960,7 @@
 
     // Проверка подбора Золотого яблока из Minecraft
     if (S.mcGoldenApple && nextHead.x === S.mcGoldenApple.x && nextHead.y === S.mcGoldenApple.y) {
-      S.hearts = Math.min(getMaxHearts(), S.hearts + 1);
-      updateHeartsUI();
+      healPlayerHearts(1);
       S.hasPortalGun = true;
       const gx = (S.mcGoldenApple.x + 0.5) * S.cellSize;
       const gy = (S.mcGoldenApple.y + 0.5) * S.cellSize;
@@ -1587,7 +1975,7 @@
   }
 
   function updateAppleTeleports(now) {
-    if (!S.chaosMode || S.state !== 'playing' || S.minesweeper || S.timeStop || S.disaster || S.greenEvent || S.sansEvent || S.minosEvent || S.eyeEvent || S.deathNote || S.tetrisEvent || S.paintEvent) return;
+    if (!S.chaosMode || S.state !== 'playing' || S.minesweeper || S.timeStop || S.disaster || S.greenEvent || S.sansEvent || S.minosEvent || S.eyeEvent || S.homelanderEvent || S.deathNote || S.shadowCloneEvent || S.sniperEvent || S.midasEvent || S.tetrisEvent || S.paintEvent) return;
 
     S.apples.forEach((apple) => {
       if (now >= apple.teleportAt) {
@@ -1717,14 +2105,20 @@
       );
     }
 
-    // Таймер выживания (2 минуты)
+    // Таймер выживания (2 минуты, заморожен пока не съедено радужное яблоко и не идёт фаза)
     if (S.currentRoom === 'survive' && S.surviveTimer) {
+      const survivePhaseActive = Boolean(S.redGauntlet || S.redGauntlet2 || S.redGauntlet3 || S.redGauntlet4);
+      if (typeof S.surviveTimer.lastNow !== 'number') S.surviveTimer.lastNow = now;
+      if (!survivePhaseActive) {
+        S.surviveTimer.startTime += Math.max(0, now - S.surviveTimer.lastNow);
+      }
+      S.surviveTimer.lastNow = now;
       const remMs = Math.max(0, S.surviveTimer.duration - (now - S.surviveTimer.startTime));
       const totalSec = Math.ceil(remMs / 1000);
       const mm = Math.floor(totalSec / 60);
       const ss = String(totalSec % 60).padStart(2, '0');
       if (remMs > 0) {
-        eventTimerBadge.textContent = `⏱️ ${mm}:${ss}`;
+        eventTimerBadge.textContent = `${survivePhaseActive ? '⏱️' : '⏸️'} ${mm}:${ss}`;
       } else if (!S.surviveDoorOpen && !S.redGauntlet4) {
         S.surviveDoorOpen = true;
         for (let dy = 13; dy <= 16; dy++) {
@@ -1742,7 +2136,7 @@
     }
 
     // Игрок физически заполз в синюю арену BOSS!
-    if (S.currentRoom !== 'boss' && !S.snakeBoss && isInBoss(head.x, head.y)) {
+    if (S.currentRoom !== 'boss' && !S.dogBoss && (!S.snakeBoss || S.snake2DefeatedInRun) && isInBoss(head.x, head.y)) {
       S.currentRoom = 'boss';
       S.surviveTimer = null;
       S.rainbowApple = null;
@@ -1751,14 +2145,20 @@
       S.redGauntlet2 = null;
       S.redGauntlet3 = null;
       S.redGauntlet4 = null;
-      phaseBadge.textContent = '🟦 БОСС-АРЕНА';
-      eventTimerBadge.classList.add('hidden');
-      Fn.startSnakeBossIntro(now);
+      if (S.snake2DefeatedInRun) {
+        phaseBadge.textContent = '🐛 АРЕНА DoG';
+        eventTimerBadge.classList.add('hidden');
+        showEventToast('🐛 СИНЯЯ АРЕНА ОТКРЫТА', 'Активируй Cosmic Worm или поставь ⭐ SAVE!', '#c084fc');
+      } else {
+        phaseBadge.textContent = '🟦 БОСС-АРЕНА';
+        eventTimerBadge.classList.add('hidden');
+        Fn.startSnakeBossIntro(now);
+      }
     }
 
-    if (S.escapeDoorOpen && S.currentRoom !== 'escape' && S.currentRoom !== 'final' && isInEscapeCorridor(head.x, head.y)) {
+    if (S.escapeDoorOpen && S.currentRoom !== 'escape' && (S.currentRoom !== 'final' || S.snake2DefeatedInRun) && isInEscapeCorridor(head.x, head.y)) {
       S.currentRoom = 'escape';
-      phaseBadge.textContent = '🌀 ПОГОНЯ · 3.2';
+      phaseBadge.textContent = S.snake2DefeatedInRun ? '🌀 ПУТЬ К DoG' : '🌀 ПОГОНЯ · 3.2';
     }
 
     if (S.finalDoorOpen && S.currentRoom !== 'final' && isInFinalArena(head.x, head.y)) {
@@ -1913,6 +2313,11 @@
       ctx.fillText('▲ ВЫХОД ▲', 16.5 * S.cellSize, 14);
     }
 
+    if (S.currentRoom === 'survive' && !S.surviveDoorOpen) {
+      ctx.fillStyle = `rgba(255, 59, 48, ${0.7 + pulse * 0.25})`;
+      ctx.fillRect(53 * S.cellSize, -4, 3 * S.cellSize, 8);
+    }
+
     if (!S.surviveDoorOpen) {
       // Закрытая стена справа SURVIVE (x:71, y:13..16)
       ctx.fillStyle = `rgba(0, 199, 255, ${0.7 + pulse * 0.25})`;
@@ -2032,6 +2437,12 @@
       ctx.arc(throneX, throneY, S.cellSize * 2.6, 0, Math.PI * 2);
       ctx.stroke();
 
+      if (S.snake2DefeatedInRun && !S.dogBoss) {
+        ctx.fillStyle = `rgba(192, 132, 252, ${0.65 + pulse * 0.3})`;
+        ctx.font = 'bold 12px "Chakra Petch", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText('◀ К БОССУ DoG', (FINAL_XMIN - 0.5) * S.cellSize, 15.2 * S.cellSize);
+      }
       if (S.finalSealed) {
         ctx.fillStyle = `rgba(255, 42, 85, ${0.65 + pulse * 0.25})`;
         ctx.fillRect(fx - 3, ESCAPE_YMIN * S.cellSize, 6, (ESCAPE_YMAX - ESCAPE_YMIN + 1) * S.cellSize);
@@ -2041,6 +2452,15 @@
         ctx.textAlign = 'left';
         ctx.fillText('◀ ФИНАЛ', (FINAL_XMIN + 0.6) * S.cellSize, 15.2 * S.cellSize);
       }
+      ctx.restore();
+    }
+
+    // Запечатанные барьеры Синей арены во время боя с Пожирателем Богов (работают даже если Финал ещё не открывался)
+    if (S.dogBoss) {
+      ctx.save();
+      ctx.fillStyle = `rgba(192, 132, 252, ${0.7 + pulse * 0.28})`;
+      ctx.fillRect(BOSS_XMIN * S.cellSize - 3, 13 * S.cellSize, 6, 4 * S.cellSize);
+      ctx.fillRect((BOSS_XMAX + 1) * S.cellSize - 3, ESCAPE_YMIN * S.cellSize, 6, (ESCAPE_YMAX - ESCAPE_YMIN + 1) * S.cellSize);
       ctx.restore();
     }
 
@@ -2058,6 +2478,7 @@
     const isMinigameLock = Boolean(S.bossMinigame) || now < S.minigameResumeFreezeUntil;
     const isBossCutscene = Boolean(
       isMinigameLock ||
+      (S.dogBoss && S.dogBoss.intro) ||
       (S.snakeBoss &&
         (S.snakeBoss.subState === 'intro' ||
           S.snakeBoss.subState === 'rainbow_cutscene' ||
@@ -2075,12 +2496,27 @@
     );
     const isWorldStand = Boolean(Fn.isTheWorldActive && Fn.isTheWorldActive(now));
     const isRisk = Boolean(S.riskPactActive);
+    const isDiceTurbo = Boolean(S.artRun && now < (S.artRun.diceTurboUntil || 0));
+    const diceEnemyMult = S.artRun && now < (S.artRun.diceEnemySpeedUntil || 0) ? (S.artRun.diceEnemySpeedMult || 1) : 1;
+    const isSwoonFreeze = Boolean(S.artRun && now < (S.artRun.swoonFreezeUntil || 0));
+    const isJcHoldSlow = Boolean(
+      S.artRun && S.artRun.weaponHold && S.artRun.weaponHold.id === 'yamato' && S.artRun.weaponHold.slowActive
+    );
+    const isSwoonSlow = Boolean(S.artRun && now < (S.artRun.swoonSlowUntil || 0));
     let worldDt = dt;
     let actualWorldAdvanceDt = 0;
-    if (S.state === 'playing' && !S.isPaused && (isTimeFrozen || isMinigameLock || isWorldStand || isSandyIntro)) {
+    if (S.state === 'playing' && !S.isPaused && (isTimeFrozen || isMinigameLock || isWorldStand || isSandyIntro || isSwoonFreeze)) {
       S.totalTimeStopFrozenMs += dt * 1000;
     } else if (S.state === 'playing' && !S.isPaused) {
-      const pace = (isChrono ? 0.55 : 1) * (isSandy ? 0.4 : 1) * (isRisk ? 1.35 : 1);
+      const pace =
+        (isChrono ? 0.55 : 1) *
+        (isSandy ? 0.4 : 1) *
+        (isRisk ? 1.35 : 1) *
+        (isDiceTurbo ? 3 : 1) *
+        diceEnemyMult *
+        (isJcHoldSlow ? 0.42 : 1) *
+        (isSwoonSlow ? 0.8 : 1) *
+        (U.isCosmiliteAegisActive && U.isCosmiliteAegisActive(now) ? 0.75 : 1);
       if (pace !== 1) {
         S.totalTimeStopFrozenMs += dt * 1000 * (1 - pace);
         worldDt = dt * pace;
@@ -2090,15 +2526,24 @@
     const worldNow = now - S.totalTimeStopFrozenMs;
 
     const isMinesweeperIntro = Boolean(S.minesweeper && S.minesweeper.phase === 'intro');
+    const isBsodFreeze = Boolean(S.wormEvent && worldNow < S.wormEvent.bsodUntil);
+    const isMidasDying = Boolean(S.midasDeath);
     const isFrozen =
       S.isPaused ||
       isMinesweeperIntro ||
+      isBsodFreeze ||
+      isMidasDying ||
+      isSwoonFreeze ||
       isTimeFrozen ||
       isFakeCutscene ||
       isBossCutscene ||
       isSandyIntro;
 
     if (S.state === 'playing' && !S.isPaused) {
+      if (S.midasDeath && now - S.midasDeath.startTime >= S.midasDeath.duration) {
+        S.midasDeath = null;
+        endGame(false);
+      }
       if ((isMinigameLock || isFrozen) && S.portalBoostUntil > now) {
         S.portalBoostUntil += dt * 1000;
       }
@@ -2143,6 +2588,11 @@
         Fn.renderHudPotions(now);
         showEventToast('⌛ Эффект закончился', 'Жаростойкость рассеялась', '#38bdf8');
       } else if (S.fireResistUntil > 0) anyTimedPotion = true;
+      if (S.cosmiliteAegisUntil > 0 && now >= S.cosmiliteAegisUntil) {
+        S.cosmiliteAegisUntil = 0;
+        Fn.renderHudPotions(now);
+        showEventToast('⌛ Эффект закончился', 'Космолитовый Эликсир рассеялся', '#c084fc');
+      } else if (S.cosmiliteAegisUntil > 0) anyTimedPotion = true;
       if (S.rewindTotemUntil > 0 && now >= S.rewindTotemUntil) {
         S.rewindTotemUntil = 0;
         S.rewindAnchor = null;
@@ -2154,6 +2604,11 @@
         S.tickMs = getEffectiveTickMs();
         Fn.renderHudPotions(now);
       } else if (S.randomSpeedBoostUntil > 0) anyTimedPotion = true;
+      if (S.floweySpeedUntil > 0 && now >= S.floweySpeedUntil) {
+        S.floweySpeedUntil = 0;
+        S.floweySpeedMult = 1;
+        S.tickMs = getEffectiveTickMs();
+      }
       if (anyTimedPotion || S.riskPactActive || S.goldenShield || S.goldenHearts > 0) {
         Fn.updatePotionHudTimers(now);
       }
@@ -2173,9 +2628,12 @@
           if (
             S.state !== 'playing' ||
             (S.minesweeper && S.minesweeper.phase === 'intro') ||
+            (S.wormEvent && worldNow < S.wormEvent.bsodUntil) ||
+            Boolean(S.midasDeath) ||
             (S.timeStop && S.timeStop.phase === 'frozen') ||
             (S.randomEffect && S.randomEffect.kind === 'fake_apples') ||
             Boolean(S.bossMinigame) ||
+            Boolean(S.dogBoss && S.dogBoss.intro) ||
             now < S.minigameResumeFreezeUntil ||
             (S.snakeBoss &&
               (S.snakeBoss.subState === 'intro' ||
@@ -2213,7 +2671,7 @@
       }
 
       // Во время остановки времени Дио, катсцены фальшивых яблок, интро Сапёра, интро Сандевистана или карманной арены Рика внешние опасности замирают!
-      if (!isTimeFrozen && !isMinigameFrozenNow && !inPocketLoop && !isSandyIntro) {
+      if (!isTimeFrozen && !isMinigameFrozenNow && !inPocketLoop && !isSandyIntro && !isMidasDying) {
         if (isMinesweeperIntro) {
           Fn.updateMinesweeper(worldNow);
         } else {
@@ -2228,32 +2686,56 @@
             S.snakeBoss.bossTimeBonusMs = (S.snakeBoss.bossTimeBonusMs || 0) + (bossDt - actualWorldAdvanceDt) * 1000;
           }
           Fn.updateSnakeBoss(U.getBossNow(), bossDt);
+          if (Fn.updateDogBoss) Fn.updateDogBoss(worldNow, worldDt);
+          if (S.dogBoss) S.tickMs = getEffectiveTickMs();
           Fn.updateRandomEffect(worldNow, worldDt);
           if (!isFakeCutscene) {
             updateAppleTeleports(worldNow);
             Fn.updateMinesweeper(worldNow);
-            Fn.updateDisaster(worldNow);
+            Fn.updateDisaster(worldNow, worldDt);
             Fn.updateGreenCataclysm(worldNow);
             Fn.updateSansEvent(worldNow);
             Fn.updateMinosEvent(worldNow, worldDt);
             Fn.updateEyeEvent(worldNow, worldDt);
             Fn.updateTwinsEvent(worldNow, worldDt);
+            Fn.updatePvzEvent(worldNow, worldDt);
+            Fn.updateJudgementCutEvent(worldNow, worldDt);
+            Fn.updateHomelanderEvent(worldNow, worldDt);
             Fn.updateDeathNote(worldNow);
+            Fn.updateShadowCloneEvent(worldNow, worldDt);
+            Fn.updateSniperEvent(worldNow, worldDt);
+            Fn.updateMidasEvent(worldNow);
             Fn.updateTetrisEvent(worldNow);
             Fn.updatePaintEvent(worldNow);
+            Fn.updateGlitchEvent(worldNow);
+            Fn.updateWormEvent(worldNow);
+            Fn.updateCaptchaEvent(worldNow);
             Fn.checkRandomEffectTrigger(worldNow);
+            if (
+              S.sansEvent &&
+              S.disaster &&
+              S.disaster.kind === 'flowey' &&
+              S.redGauntlet4 &&
+              (!S.redGauntlet4.room || S.redGauntlet4.room === S.currentRoom) &&
+              Fn.unlockAchievement
+            ) {
+              Fn.unlockAchievement('welcome_underground');
+            }
           }
         }
       }
     } else if (S.state === 'cutscene' && S.cutscene) {
       updateCutscene(now);
+    } else if (S.state === 'victory_cutscene' && S.victoryCutscene) {
+      updateVictoryCutscene(now);
     }
 
     updateEffects(dt);
     Fn.updateCamera(dt);
 
+    const isBoxed = Boolean(Fn.isBoxStealthActive && Fn.isBoxStealthActive(now));
     const progress =
-      S.state === 'playing' && !isFrozen
+      S.state === 'playing' && !isFrozen && !isBoxed
         ? clamp((now - S.lastTickTime) / S.tickMs, 0, 1)
         : 1;
 
@@ -2273,6 +2755,7 @@
       if (Fn.drawArtifactsBehindSnake) Fn.drawArtifactsBehindSnake(progress, worldNow);
       Fn.drawSnake(progress, worldNow);
       if (Fn.drawArtifactsEffects) Fn.drawArtifactsEffects(worldNow, progress);
+      if (Fn.drawCaptchaOverlay) Fn.drawCaptchaOverlay(worldNow);
       Fn.drawEffects();
     } else {
       Fn.drawBoard(worldNow);
@@ -2281,27 +2764,41 @@
       Fn.drawRedArenaStage3Ground(worldNow);
       Fn.drawRedArenaStage4Ground(worldNow);
       Fn.drawSnakeBossGround(bossNow);
+      if (Fn.drawDogBossGround) Fn.drawDogBossGround(worldNow);
       Fn.drawTetrisAndPaint(worldNow);
+      if (Fn.drawCaptchaGround) Fn.drawCaptchaGround(worldNow);
+      if (Fn.drawGlitchPixels) Fn.drawGlitchPixels(worldNow);
+      if (Fn.drawPvzGround) Fn.drawPvzGround(worldNow);
+      if (Fn.drawJudgementCutGround) Fn.drawJudgementCutGround(worldNow);
       Fn.drawDisasterGround(worldNow);
       Fn.drawGreenCataclysmGround(worldNow);
+      if (Fn.drawMidasTrail) Fn.drawMidasTrail(worldNow);
       Fn.drawRandomEffectGround(worldNow);
       Fn.drawApples(worldNow);
       Fn.drawPortalsAndOrbs(worldNow);
       if (Fn.drawArtifactsBehindSnake) Fn.drawArtifactsBehindSnake(progress, worldNow);
+      if (Fn.drawShadowClone) Fn.drawShadowClone(worldNow);
       Fn.drawSnake(progress, worldNow);
       Fn.drawSnakeBossAir(bossNow);
+      if (Fn.drawDogBossAir) Fn.drawDogBossAir(worldNow);
       Fn.drawDisasterAir(worldNow);
       Fn.drawGreenCataclysmAir(worldNow);
       Fn.drawSansEvent(worldNow);
       Fn.drawMinosEvent(worldNow);
       Fn.drawEyeEvent(worldNow);
       Fn.drawTwinsEvent(worldNow);
+      if (Fn.drawPvzEvent) Fn.drawPvzEvent(worldNow);
+      if (Fn.drawHomelanderEvent) Fn.drawHomelanderEvent(worldNow);
+      if (Fn.drawVirusWorm) Fn.drawVirusWorm(worldNow);
+      if (Fn.drawJudgementCutAir) Fn.drawJudgementCutAir(worldNow);
       Fn.drawRedArenaAir(worldNow);
       Fn.drawRedArenaStage3Air(worldNow);
       Fn.drawRedArenaStage4(worldNow);
       Fn.drawDeathNote(worldNow, progress);
+      if (Fn.drawSniperEvent) Fn.drawSniperEvent(worldNow);
       Fn.drawRandomEffectAir(worldNow);
       if (Fn.drawArtifactsEffects) Fn.drawArtifactsEffects(worldNow, progress);
+      if (Fn.drawCaptchaOverlay) Fn.drawCaptchaOverlay(worldNow);
       Fn.drawEffects();
       Fn.drawTimeStopOverlayAndKnives(now);
       Fn.drawRedArenaStage2(worldNow);
@@ -2309,11 +2806,27 @@
 
     ctx.restore();
 
+    // HUD-полоса и реплики Пожирателя Богов в экранных координатах
+    if (Fn.drawDogBossHud) Fn.drawDogBossHud(worldNow);
+
+    if (mobileDashBtn && S.dogBoss && !S.dogBoss.defeated && !mobileDashBtn.classList.contains('hidden')) {
+      const remMs = Math.max(0, (S.dogBoss.playerDashCdUntil || 0) - now);
+      const nextText = remMs > 0 ? `⚡ ${(remMs / 1000).toFixed(1)}с` : '⚡ Рывок';
+      if (mobileDashBtn.textContent !== nextText) mobileDashBtn.textContent = nextText;
+      mobileDashBtn.classList.toggle('cooldown', remMs > 0);
+    }
+
     // Пост-обработка киберпсихоза (разрывы кадра, двоение, виньетка, сбои)
     if (Fn.drawCyberpsychosisPostProcess) Fn.drawCyberpsychosisPostProcess(now);
 
+    // Синий экран смерти (BSOD) при касании червя-вируса
+    if (Fn.drawBsodOverlay) Fn.drawBsodOverlay(worldNow);
+
     // Pizza Tower заставка перед 1 фазой Красной змеи
     if (Fn.drawBossPizzaIntro) Fn.drawBossPizzaIntro(worldNow);
+
+    // Победный заголовок и золотое сияние поверх катсцены победы
+    if (Fn.drawVictoryCutsceneOverlay) Fn.drawVictoryCutsceneOverlay(now);
 
     // Импакт-фрейм (инверсия цветов на 125 мс)
     if (now < S.impactFrameUntil) {
@@ -2358,7 +2871,23 @@
   function updateMobileControlsVisibility() {
     const mode = S.settings.mobileControls;
     const showDpad = mode === 'dpad';
-    mobileControlsEl.classList.toggle('hidden', !showDpad);
+    const dogDashActive = Boolean(
+      S.state === 'playing' &&
+      S.dogBoss &&
+      !S.dogBoss.defeated &&
+      mode !== 'off' &&
+      (S.isTouchPerfMode || showDpad)
+    );
+    mobileControlsEl.classList.toggle('hidden', !showDpad && !dogDashActive);
+    mobileControlsEl.classList.toggle('dash-only-mode', !showDpad && dogDashActive);
+    if (mobileDashBtn) {
+      mobileDashBtn.classList.toggle('hidden', !dogDashActive);
+      if (dogDashActive) {
+        const remMs = Math.max(0, (S.dogBoss.playerDashCdUntil || 0) - getGameNow());
+        mobileDashBtn.textContent = remMs > 0 ? `⚡ ${(remMs / 1000).toFixed(1)}с` : '⚡ Рывок';
+        mobileDashBtn.classList.toggle('cooldown', remMs > 0);
+      }
+    }
     if (document.body && document.body.classList) {
       document.body.classList.toggle('mobile-swipe-mode', mode === 'swipe');
       document.body.classList.toggle('mobile-off-mode', mode === 'off');
@@ -2386,18 +2915,31 @@
       btn.disabled = inRun;
       btn.classList.toggle('locked', inRun);
     });
-    difficultyDescEl.textContent = inRun ? `🔒 Во время игры менять нельзя · ${diff.desc}` : diff.desc;
+    difficultyDescEl.textContent = inRun
+      ? `${S.loadedFromSave ? '⭐ SAVE: сложность зафиксирована · ' : '🔒 Во время игры менять нельзя · '}${diff.desc}`
+      : diff.desc;
 
     mobileModeGrid.querySelectorAll('.seg-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.mobile === S.settings.mobileControls);
     });
 
     toggleGlowEl.checked = S.settings.glowEffects;
+    if (toggleLowPerfEl) toggleLowPerfEl.checked = Boolean(S.settings.lowPerfMode);
     toggleShakeEl.checked = S.settings.screenShake;
     toggleSoundEl.checked = S.settings.soundEnabled;
+    if (toggleMusicEl) toggleMusicEl.checked = S.settings.musicEnabled !== false;
     if (toggleCrtEl) toggleCrtEl.checked = S.settings.crtScanlines !== false;
-    if (volumeSliderEl) volumeSliderEl.value = String(Math.round((S.settings.sfxVolume ?? 0.85) * 100));
-    if (volumeValEl) volumeValEl.textContent = `${Math.round((S.settings.sfxVolume ?? 0.85) * 100)}%`;
+    S.isTouchPerfMode = Boolean(S.settings.lowPerfMode) || Boolean(
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+      window.innerWidth <= 920 ||
+      navigator.maxTouchPoints > 0
+    );
+    if (document.body) document.body.classList.toggle('low-perf-mode', Boolean(S.settings.lowPerfMode));
+    const volPct = Math.max(0, Math.min(100, Math.round((S.settings.sfxVolume ?? 0.85) * 100)));
+    if (volumeSliderEl) volumeSliderEl.value = String(volPct);
+    if (volumeValEl) volumeValEl.textContent = `${volPct}%`;
+    if (volumeMinusBtn) volumeMinusBtn.disabled = volPct <= 0;
+    if (volumePlusBtn) volumePlusBtn.disabled = volPct >= 100;
     const zoomPct = Math.max(70, Math.min(130, Math.round((S.settings.zoom ?? 100) / 10) * 10));
     if (zoomValEl) zoomValEl.textContent = `${zoomPct}%`;
     if (zoomMinusBtn) zoomMinusBtn.disabled = zoomPct <= 70;
@@ -2418,8 +2960,9 @@
     }
 
     window.SnakeAudio.setEnabled(S.settings.soundEnabled);
+    if (window.SnakeAudio.setMusicEnabled) window.SnakeAudio.setMusicEnabled(S.settings.musicEnabled !== false);
     if (window.SnakeAudio.setVolume) window.SnakeAudio.setVolume(S.settings.sfxVolume ?? 0.85);
-    soundBtn.classList.toggle('muted', !S.settings.soundEnabled);
+    if (soundBtn) soundBtn.classList.toggle('muted', !S.settings.soundEnabled);
 
     if (Fn.renderKeybindsGrid) Fn.renderKeybindsGrid();
     if (Fn.renderHudPotions) Fn.renderHudPotions(getGameNow());
@@ -2455,7 +2998,14 @@
     S.minosEvent = null;
     S.eyeEvent = null;
     S.twinsEvent = null;
+    S.pvzEvent = null;
+    S.jcEvent = null;
+    S.homelanderEvent = null;
     S.deathNote = null;
+    S.shadowCloneEvent = null;
+    S.sniperEvent = null;
+    S.midasEvent = null;
+    S.midasDeath = null;
     S.rainbowApple = null;
     S.redEntryBolt = null;
     S.redGauntlet = null;
@@ -2470,6 +3020,8 @@
     S.burnDebuffUntil = 0;
     S.speedPotionUntil = 0;
     S.speedPotionSlotIdx = -1;
+    S.floweySpeedUntil = 0;
+    S.floweySpeedMult = 1;
     S.worldDrops = [];
     S.tickMs = getEffectiveTickMs();
     Fn.renderHudPotions(getWorldNow());
@@ -2477,8 +3029,12 @@
     Fn.closeBossMinigame();
     Fn.syncBossHUD();
     if (Fn.syncEventHudBar) Fn.syncEventHudBar(getWorldNow());
+    updateMobileControlsVisibility();
     S.tetrisEvent = null;
     S.paintEvent = null;
+    S.glitchEvent = null;
+    S.wormEvent = null;
+    S.captchaEvent = null;
     S.randomEffect = null;
     boardFrame.classList.remove('cutscene-active');
     eventTimerBadge.classList.add('hidden');
@@ -2494,7 +3050,7 @@
       S.snake.push({ ...tail });
       S.prevSnake.push({ ...tail });
     }
-    if (S.score > S.bestScore) {
+    if (!S.isPractice && !S.sandboxAdminUsed && S.score > S.bestScore) {
       S.bestScore = S.score;
       bestScoreEl.textContent = String(S.bestScore);
       localStorage.setItem(STORAGE_BEST_KEY, String(S.bestScore));
@@ -2508,23 +3064,106 @@
     }
   }
 
+  let pinBuffer = '';
+
+  function renderAdminPinUi() {
+    if (DOM.adminPinDisplayEl) {
+      const slots = [0, 1, 2, 3].map((i) => (i < pinBuffer.length ? pinBuffer[i] : '_'));
+      DOM.adminPinDisplayEl.textContent = slots.join(' ');
+    }
+  }
+
+  function openAdminPanel(isSandbox) {
+    S.adminIsSandbox = Boolean(isSandbox);
+    if (isSandbox) {
+      S.sandboxAdminUsed = true;
+      adminPanel.classList.add('admin-restricted');
+      if (DOM.adminPanelTitleEl) DOM.adminPanelTitleEl.textContent = 'SANDBOX // ADMIN';
+    } else {
+      S.adminUnlocked = true;
+      adminPanel.classList.remove('admin-restricted');
+      if (DOM.adminPanelTitleEl) DOM.adminPanelTitleEl.textContent = 'ADMIN // DEV';
+    }
+    adminPanel.classList.remove('hidden');
+    if (Fn.syncHandheldChrome) Fn.syncHandheldChrome();
+  }
+
+  function openAdminPinPrompt() {
+    pinBuffer = '';
+    if (DOM.adminPinErrEl) DOM.adminPinErrEl.textContent = '';
+    if (DOM.adminPinDisplayEl) DOM.adminPinDisplayEl.classList.remove('shake');
+    renderAdminPinUi();
+    if (DOM.adminPinOverlayEl) DOM.adminPinOverlayEl.classList.remove('hidden');
+  }
+
+  function closeAdminPinPrompt() {
+    pinBuffer = '';
+    if (DOM.adminPinOverlayEl) DOM.adminPinOverlayEl.classList.add('hidden');
+  }
+
+  function submitAdminPinDigit(key) {
+    if (!DOM.adminPinOverlayEl || DOM.adminPinOverlayEl.classList.contains('hidden')) return;
+    if (key === 'back') {
+      pinBuffer = pinBuffer.slice(0, -1);
+      if (DOM.adminPinErrEl) DOM.adminPinErrEl.textContent = '';
+      renderAdminPinUi();
+      return;
+    }
+    if (key === 'ok') {
+      if (pinBuffer === '3961') {
+        S.devAdminAuthed = true;
+        closeAdminPinPrompt();
+        openAdminPanel(false);
+        if (window.SnakeAudio.playAdminPin) window.SnakeAudio.playAdminPin(true);
+        showEventToast('🔓 ADMIN // DEV', 'Секретная панель активирована!', '#e0aaff');
+      } else {
+        if (window.SnakeAudio.playAdminPin) window.SnakeAudio.playAdminPin(false);
+        if (DOM.adminPinErrEl) DOM.adminPinErrEl.textContent = 'НЕВЕРНЫЙ КОД ДОСТУПА';
+        if (DOM.adminPinDisplayEl) DOM.adminPinDisplayEl.classList.add('shake');
+        pinBuffer = '';
+        renderAdminPinUi();
+      }
+      return;
+    }
+    if (/^[0-9]$/.test(key) && pinBuffer.length < 4) {
+      pinBuffer += key;
+      if (DOM.adminPinErrEl) DOM.adminPinErrEl.textContent = '';
+      if (DOM.adminPinDisplayEl) DOM.adminPinDisplayEl.classList.remove('shake');
+      renderAdminPinUi();
+      if (pinBuffer.length === 4) {
+        submitAdminPinDigit('ok');
+      }
+    }
+  }
+
   window.addEventListener('keydown', (e) => {
     const key = e.key;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(key)) {
       e.preventDefault();
     }
 
-    // Проверка Кода Konami в меню или на паузе
+    if (DOM.adminPinOverlayEl && !DOM.adminPinOverlayEl.classList.contains('hidden')) {
+      if (key === 'Escape') { closeAdminPinPrompt(); return; }
+      if (key === 'Backspace') { submitAdminPinDigit('back'); return; }
+      if (key === 'Enter') { submitAdminPinDigit('ok'); return; }
+      if (/^[0-9]$/.test(key)) { submitAdminPinDigit(key); return; }
+      return;
+    }
+
+    // Проверка Кода Konami в меню или на паузе -> требует PIN 3961!
     if (S.state === 'idle' || S.state === 'gameover' || S.state === 'won' || S.isPaused) {
       const nk = normalizeKonamiKey(e);
       if (nk === KONAMI_SEQ[S.konamiPos]) {
         S.konamiPos++;
         if (S.konamiPos === KONAMI_SEQ.length) {
           S.konamiPos = 0;
-          S.adminUnlocked = true;
-          adminPanel.classList.remove('hidden');
-          window.SnakeAudio.playMinecraftApple();
-          showEventToast('🔓 ADMIN // DEV', 'Секретная панель активирована!', '#e0aaff');
+          if (S.devAdminAuthed) {
+            openAdminPanel(false);
+            window.SnakeAudio.playMinecraftApple();
+            showEventToast('🔓 ADMIN // DEV', 'Секретная панель активирована!', '#e0aaff');
+          } else {
+            openAdminPinPrompt();
+          }
         }
       } else {
         S.konamiPos = nk === KONAMI_SEQ[0] ? 1 : 0;
@@ -2607,16 +3246,25 @@
     const art1Key = (kb.art1 || 'f').toLowerCase();
     const art2Key = (kb.art2 || 'e').toLowerCase();
     const art3Key = (kb.art3 || 'q').toLowerCase();
+    const triggerArtifactSlotKey = (slotIdx) => {
+      const id = S.artifacts && S.artifacts.equipped ? S.artifacts.equipped[slotIdx] : null;
+      if (id && Fn.isWeaponArtifactId && Fn.isWeaponArtifactId(id)) {
+        if (e.repeat) return;
+        if (Fn.handleWeaponSlotKeyDown) Fn.handleWeaponSlotKeyDown(slotIdx);
+      } else if (Fn.useArtifactSlot) {
+        Fn.useArtifactSlot(slotIdx);
+      }
+    };
     if (lowKey === art1Key || e.code === 'KeyF' || lowKey === 'а') {
-      if (Fn.useArtifactSlot) Fn.useArtifactSlot(0);
+      triggerArtifactSlotKey(0);
       return;
     }
     if (lowKey === art2Key || e.code === 'KeyE' || lowKey === 'у') {
-      if (Fn.useArtifactSlot) Fn.useArtifactSlot(1);
+      triggerArtifactSlotKey(1);
       return;
     }
     if (lowKey === art3Key || e.code === 'KeyQ' || lowKey === 'й') {
-      if (Fn.useArtifactSlot) Fn.useArtifactSlot(2);
+      triggerArtifactSlotKey(2);
       return;
     }
     if (lowKey === 'g' || e.code === 'KeyG' || lowKey === 'п') {
@@ -2628,6 +3276,18 @@
 
     // Игнорируем автоповтор зажатой клавиши для точных поворотов
     if (e.repeat) return;
+
+    if (S.bossMinigame && !S.isPaused) {
+      if (S.bossMinigame.onKey && S.bossMinigame.onKey(e)) {
+        e.preventDefault();
+        return;
+      }
+      if ((key === ' ' || key === 'Enter') && S.bossMinigame.onSpace) {
+        e.preventDefault();
+        S.bossMinigame.onSpace();
+        return;
+      }
+    }
 
     if (key === kb.up || lowKey === (kb.up || '').toLowerCase() || e.code === 'KeyW') {
       queueDirection({ x: 0, y: -1 });
@@ -2643,6 +3303,12 @@
     }
     if (key === kb.right || lowKey === (kb.right || '').toLowerCase() || e.code === 'KeyD') {
       queueDirection({ x: 1, y: 0 });
+      return;
+    }
+
+    if (key === 'Shift' && S.state === 'playing' && S.dogBoss && !S.dogBoss.defeated && !S.bossMinigame) {
+      e.preventDefault();
+      if (Fn.triggerDogPlayerDash) Fn.triggerDogPlayerDash();
       return;
     }
 
@@ -2676,9 +3342,18 @@
         queueDirection({ x: 1, y: 0 });
         break;
       case ' ':
+        if (S.state === 'playing' && S.dogBoss && !S.dogBoss.defeated && !S.bossMinigame) {
+          e.preventDefault();
+          if (Fn.triggerDogPlayerDash) Fn.triggerDogPlayerDash();
+          break;
+        }
       case 'Enter':
         if (S.bossMinigame && S.bossMinigame.onSpace && !S.isPaused) {
           S.bossMinigame.onSpace();
+          break;
+        }
+        if (S.state === 'victory_cutscene' && S.victoryCutscene && getGameNow() - S.victoryCutscene.startTime >= 2200) {
+          endGame(true);
           break;
         }
         if (S.state === 'idle' || S.state === 'gameover' || S.state === 'won') {
@@ -2686,6 +3361,49 @@
         }
         break;
     }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const kb = (S.settings && S.settings.keybinds) || DEFAULT_KEYBINDS;
+    const lowKey = String(e.key || '').toLowerCase();
+    if (lowKey === (kb.art1 || 'f').toLowerCase() || e.code === 'KeyF' || lowKey === 'а') {
+      if (Fn.handleWeaponSlotKeyUp) Fn.handleWeaponSlotKeyUp(0);
+    } else if (lowKey === (kb.art2 || 'e').toLowerCase() || e.code === 'KeyE' || lowKey === 'у') {
+      if (Fn.handleWeaponSlotKeyUp) Fn.handleWeaponSlotKeyUp(1);
+    } else if (lowKey === (kb.art3 || 'q').toLowerCase() || e.code === 'KeyQ' || lowKey === 'й') {
+      if (Fn.handleWeaponSlotKeyUp) Fn.handleWeaponSlotKeyUp(2);
+    }
+  });
+
+  let lastTouchInputAt = 0;
+
+  canvas.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || S.state !== 'playing' || S.isPaused || S.bossMinigame) return;
+    if (Date.now() - lastTouchInputAt < 700) return;
+    const rect = canvas.getBoundingClientRect();
+    const pt = {
+      x: ((e.clientX - rect.left) / rect.width) * CANVAS_W,
+      y: ((e.clientY - rect.top) / rect.height) * CANVAS_H,
+    };
+    if (S.dogBoss && !S.dogBoss.defeated && pt.x >= 14 && pt.x <= 150 && pt.y >= CANVAS_H - 36 && pt.y <= CANVAS_H - 12) {
+      if (Fn.triggerDogPlayerDash) Fn.triggerDogPlayerDash();
+      return;
+    }
+    S.mousePos = pt;
+    if (Fn.getSelectedWeaponSlot && Fn.getSelectedWeaponSlot(true) >= 0 && Fn.beginWeaponInput) {
+      const wp = Fn.screenToWorldPx ? Fn.screenToWorldPx(pt.x, pt.y) : pt;
+      Fn.beginWeaponInput('mouse', null, wp);
+    }
+  });
+
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 0 && Fn.releaseWeaponInput) {
+      Fn.releaseWeaponInput('mouse');
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    if (Fn.releaseWeaponInput) Fn.releaseWeaponInput('all');
   });
 
   canvas.addEventListener('mousemove', (e) => {
@@ -2712,6 +3430,7 @@
   document.addEventListener(
     'touchstart',
     (e) => {
+      lastTouchInputAt = Date.now();
       if (e.touches.length === 0 || !isSwipeSurfaceTarget(e.target)) return;
       const t = e.touches[0];
       S.touchStart = { x: t.clientX, y: t.clientY };
@@ -2843,13 +3562,23 @@
   }
 
   window.addEventListener('resize', () => {
-    S.isTouchPerfMode = Boolean(
+    S.isTouchPerfMode = Boolean(S.settings.lowPerfMode) || Boolean(
       (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
       window.innerWidth <= 920 ||
       navigator.maxTouchPoints > 0
     );
     updateMobileControlsVisibility();
   });
+
+  if (mobileDashBtn) {
+    mobileDashBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (S.state === 'playing' && S.dogBoss && !S.dogBoss.defeated && Fn.triggerDogPlayerDash) {
+        Fn.triggerDogPlayerDash();
+      }
+      mobileDashBtn.blur();
+    });
+  }
 
   mobilePauseBtn.addEventListener('click', () => {
     if (S.state === 'playing' || S.state === 'cutscene') {
@@ -2916,6 +3645,22 @@
     syncSettingsUI();
   });
 
+  if (toggleMusicEl) {
+    toggleMusicEl.addEventListener('change', () => {
+      S.settings.musicEnabled = toggleMusicEl.checked;
+      saveSettings();
+      syncSettingsUI();
+    });
+  }
+
+  if (toggleLowPerfEl) {
+    toggleLowPerfEl.addEventListener('change', () => {
+      S.settings.lowPerfMode = toggleLowPerfEl.checked;
+      saveSettings();
+      syncSettingsUI();
+    });
+  }
+
   if (toggleCrtEl) {
     toggleCrtEl.addEventListener('change', () => {
       S.settings.crtScanlines = toggleCrtEl.checked;
@@ -2924,11 +3669,40 @@
     });
   }
 
-  if (volumeSliderEl) {
-    volumeSliderEl.addEventListener('input', () => {
-      S.settings.sfxVolume = clamp(Number(volumeSliderEl.value) / 100, 0, 1);
-      saveSettings();
-      syncSettingsUI();
+  const applyVolumeStep = (nextPct) => {
+    const clampedPct = clamp(Math.round(nextPct / 5) * 5, 0, 100);
+    S.settings.sfxVolume = clampedPct / 100;
+    saveSettings();
+    syncSettingsUI();
+    if (window.SnakeAudio.playUiClick) window.SnakeAudio.playUiClick();
+  };
+
+  if (volumeMinusBtn) {
+    volumeMinusBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      applyVolumeStep(Math.round((S.settings.sfxVolume ?? 0.85) * 100) - 5);
+      volumeMinusBtn.blur();
+    });
+  }
+
+  if (volumePlusBtn) {
+    volumePlusBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      applyVolumeStep(Math.round((S.settings.sfxVolume ?? 0.85) * 100) + 5);
+      volumePlusBtn.blur();
+    });
+  }
+
+  if (volumeValEl) {
+    volumeValEl.addEventListener('click', () => {
+      applyVolumeStep(85);
+    });
+  }
+
+  if (boardFrame) {
+    boardFrame.addEventListener('scroll', () => {
+      if (boardFrame.scrollTop !== 0) boardFrame.scrollTop = 0;
+      if (boardFrame.scrollLeft !== 0) boardFrame.scrollLeft = 0;
     });
   }
 
@@ -2980,7 +3754,7 @@
     resetGame();
     pauseOverlay.classList.add('hidden');
     const mc = document.getElementById('menu-card');
-    if (mc) { mc.classList.add('mode-idle'); mc.classList.remove('mode-summary'); }
+    if (mc) { mc.classList.add('mode-idle'); mc.classList.remove('mode-summary', 'mode-won'); }
     overlayStatsEl.classList.add('hidden');
     if (runSummaryMetaEl) runSummaryMetaEl.classList.add('hidden');
     if (runSummaryKillerEl) runSummaryKillerEl.classList.add('hidden');
@@ -2991,6 +3765,7 @@
     playBtn.textContent = '▶ START ЗАБЕГ';
     overlayEl.classList.remove('hidden');
     if (Fn.syncHandheldChrome) Fn.syncHandheldChrome();
+    if (Fn.refreshSaveUi) Fn.refreshSaveUi();
   };
 
   if (pauseRestartBtn) pauseRestartBtn.addEventListener('click', startGame);
@@ -3033,6 +3808,18 @@
   syncSettingsUI();
 
   playBtn.addEventListener('click', startGame);
+  if (DOM.loadSaveBtn) {
+    DOM.loadSaveBtn.addEventListener('click', () => {
+      if (Fn.loadSavePoint) Fn.loadSavePoint();
+      DOM.loadSaveBtn.blur();
+    });
+  }
+  if (DOM.pauseLoadSaveBtn) {
+    DOM.pauseLoadSaveBtn.addEventListener('click', () => {
+      if (Fn.loadSavePoint) Fn.loadSavePoint();
+      DOM.pauseLoadSaveBtn.blur();
+    });
+  }
   pauseBtn.addEventListener('click', () => {
     togglePause();
     pauseBtn.blur();
@@ -3042,15 +3829,47 @@
     resumeBtn.blur();
   });
 
-  soundBtn.addEventListener('click', () => {
-    S.settings.soundEnabled = !S.settings.soundEnabled;
-    saveSettings();
-    syncSettingsUI();
-    soundBtn.blur();
-  });
+  if (soundBtn) {
+    soundBtn.addEventListener('click', () => {
+      S.settings.soundEnabled = !S.settings.soundEnabled;
+      saveSettings();
+      syncSettingsUI();
+      soundBtn.blur();
+    });
+  }
+
+  if (DOM.hwAdminBtn) {
+    DOM.hwAdminBtn.addEventListener('click', () => {
+      if (!S.artifacts || !S.artifacts.owned || !S.artifacts.owned.includes('admin_access')) return;
+      const isOpen = !adminPanel.classList.contains('hidden');
+      if (isOpen && S.adminIsSandbox) {
+        adminPanel.classList.add('hidden');
+      } else {
+        openAdminPanel(true);
+        showEventToast('🛠 ПЕСОЧНИЦА АКТИВНА', 'Огонёк POWER погас · ачивки и дропы отключены в этом забеге', '#f59e0b');
+      }
+      if (window.SnakeAudio.playUiClick) window.SnakeAudio.playUiClick();
+      if (Fn.syncHandheldChrome) Fn.syncHandheldChrome();
+      DOM.hwAdminBtn.blur();
+    });
+  }
+  if (DOM.adminPinCancelBtn) {
+    DOM.adminPinCancelBtn.addEventListener('click', closeAdminPinPrompt);
+  }
+  if (DOM.adminPinOverlayEl) {
+    DOM.adminPinOverlayEl.addEventListener('click', (e) => {
+      if (e.target === DOM.adminPinOverlayEl) {
+        closeAdminPinPrompt();
+        return;
+      }
+      const pBtn = e.target.closest('[data-pin-key]');
+      if (pBtn) submitAdminPinDigit(pBtn.dataset.pinKey);
+    });
+  }
 
   adminCloseBtn.addEventListener('click', () => {
     adminPanel.classList.add('hidden');
+    if (Fn.syncHandheldChrome) Fn.syncHandheldChrome();
   });
 
   adminPanel.addEventListener('click', (e) => {
@@ -3058,6 +3877,12 @@
     if (!btn) return;
     btn.blur();
     const action = btn.dataset.adm;
+    if (S.adminIsSandbox) {
+      S.sandboxAdminUsed = true;
+      if (action === 'add1' || action === 'add5' || action === 'portal' || action.startsWith('adm_')) {
+        return;
+      }
+    }
     const now = getGameNow();
 
     if (S.state !== 'playing' && action !== 'god' && action !== 'clear') {
@@ -3067,13 +3892,13 @@
     if (action === 'add1') adminAddPoints(1);
     else if (action === 'add5') adminAddPoints(5);
     else if (action === 'heal') {
-      S.hearts = MAX_HEARTS;
-      updateHeartsUI();
+      healPlayerHp(getMaxHp());
       window.SnakeAudio.playMinecraftApple();
     } else if (action === 'god') {
       S.godMode = !S.godMode;
       admGodBtn.textContent = `Бессмертие: ${S.godMode ? 'ON' : 'OFF'}`;
       admGodBtn.classList.toggle('active', S.godMode);
+      if (S.adminIsSandbox && S.godMode) S.sandboxAdminUsed = true;
     } else if (action === 'portal') {
       S.hasPortalGun = true;
       window.SnakeAudio.playMinecraftApple();
@@ -3103,14 +3928,33 @@
       if (action === 'ev_red') Fn.startMinesweeperEvent(now, false);
       else if (action === 'ev_tetris') Fn.startTetrisEvent(now, false);
       else if (action === 'ev_paint') Fn.startPaintEvent(now, false);
+      else if (action === 'ev_glitch') Fn.startGlitchEvent(now, false);
+      else if (action === 'ev_worm') Fn.startWormEvent(now, false);
+      else if (action === 'ev_captcha') Fn.startCaptchaEvent(now, false);
       else if (action === 'ev_gold') Fn.startTimeStopEvent(now, false);
       else if (action === 'ev_deathnote') Fn.startDeathNoteEvent(now, false);
+      else if (action === 'ev_shadow') Fn.startShadowCloneEvent(now, false);
+      else if (action === 'ev_sniper') Fn.startSniperEvent(now, false);
+      else if (action === 'ev_midas') Fn.startMidasEvent(now, false);
       else if (action === 'ev_purple') Fn.startDisasterEvent(now, false);
+      else if (action === 'ev_blackhole') {
+        S.disasterBag = ['black_hole'];
+        Fn.startDisasterEvent(now, false);
+      } else if (action === 'ev_rift') {
+        S.disasterBag = ['rift'];
+        Fn.startDisasterEvent(now, false);
+      } else if (action === 'ev_flowey') {
+        S.disasterBag = ['flowey'];
+        Fn.startDisasterEvent(now, false);
+      }
       else if (action === 'ev_green') Fn.startGreenCataclysm(now, false);
       else if (action === 'ev_sans') Fn.startSansEvent(now, false);
       else if (action === 'ev_minos') Fn.startMinosEvent(now, false);
       else if (action === 'ev_eye') Fn.startEyeEvent(now, false);
       else if (action === 'ev_twins') Fn.startTwinsEvent(now, false);
+      else if (action === 'ev_pvz') Fn.startPvzEvent(getWorldNow(), false);
+      else if (action === 'ev_jc') Fn.startJudgementCutEvent(getWorldNow(), false);
+      else if (action === 'ev_homelander') Fn.startHomelanderEvent(getWorldNow(), false);
       else if (action === 'ev_mc') Fn.spawnMinecraftGoldenApple(now);
       else {
         const fxMap = {
@@ -3236,21 +4080,61 @@
       Fn.updateAlchemyReadyBadge();
       Fn.renderHudPotions();
       if (craftOverlayEl && !craftOverlayEl.classList.contains('hidden')) Fn.renderCraftModal();
-      showEventToast('⚡ +ВСЕ ЗЕЛЬЯ', '+1 каждого из 7 зелий добавлено в сумку!', '#00e5ff');
+      showEventToast('⚡ +ВСЕ ЗЕЛЬЯ', `+1 каждого из ${POTION_RECIPES.length} зелий добавлено в сумку!`, '#00e5ff');
+    } else if (action === 'adm_dog_spawn') {
+      const wNow = getWorldNow();
+      if (!S.chaosMode) {
+        expandArenaToChaos(now);
+        S.boardPurpleMix = 1;
+      }
+      clearActiveEventsForAdmin();
+      S.apples = [];
+      S.snakeBoss = null;
+      S.dogBoss = null;
+      S.mainDoorOpen = true;
+      S.surviveDoorOpen = true;
+      S.snake2DefeatedInRun = true;
+      S.surviveTimer = null;
+      S.currentRoom = 'boss';
+      const len = Math.max(4, S.snake.length);
+      S.dir = { x: 1, y: 0 };
+      S.snake = Array.from({ length: len }, (_, i) => ({ x: 103 - i, y: 15 }));
+      S.prevSnake = S.snake.map((s) => ({ ...s }));
+      S.inputQueue = [];
+      S.camX = clamp((103 + 0.5) * S.cellSize, 84 * S.cellSize + CANVAS_W / 2, 124 * S.cellSize - CANVAS_W / 2);
+      S.camY = 15 * S.cellSize;
+      phaseBadge.textContent = '🐉 DoG';
+      eventTimerBadge.classList.add('hidden');
+      if (Fn.startDogBoss) Fn.startDogBoss(getGameNow(), wNow);
     } else if (action === 'adm_art_all') {
       if (S.artifacts) {
-        ['sandevistan', 'feedbacker', 'rick_portal', 'sapper_shovel'].forEach((id) => {
+        [
+          'sandevistan',
+          'feedbacker',
+          'rick_portal',
+          'sapper_shovel',
+          'cardboard_box',
+          'dice_d6',
+          'admin_access',
+          'yamato',
+          'black_shard',
+          'crowbar',
+          'gaster_blaster',
+          'save_star',
+          'cosmic_worm',
+        ].forEach((id) => {
           if (!S.artifacts.owned.includes(id)) S.artifacts.owned.push(id);
         });
         S.artifacts.consumables.compound_v = (S.artifacts.consumables.compound_v || 0) + 2;
         S.artifacts.consumables.stand_arrow = (S.artifacts.consumables.stand_arrow || 0) + 2;
         if (!S.artifacts.equipped.some(Boolean)) {
-          S.artifacts.equipped = ['sandevistan', 'feedbacker', 'rick_portal'];
+          S.artifacts.equipped = ['yamato', 'black_shard', 'gaster_blaster'];
         }
         if (Fn.saveArtifacts) Fn.saveArtifacts();
         if (Fn.renderArtifactsHud) Fn.renderArtifactsHud();
+        if (Fn.syncHandheldChrome) Fn.syncHandheldChrome();
         if (artifactsOverlayEl && !artifactsOverlayEl.classList.contains('hidden') && Fn.renderArtifactsModal) Fn.renderArtifactsModal();
-        showEventToast('🗿 +ВСЕ АРТЕФАКТЫ', 'Открыты все 6 артефактов (+2 V и +2 Стрелы)!', '#facc15');
+        showEventToast('🗿 +ВСЕ АРТЕФАКТЫ', 'Открыты все 14 артефактов (+2 V и +2 Стрелы)!', '#facc15');
       }
     } else if (action === 'adm_eddi') {
       if (S.artifacts) {
@@ -3279,7 +4163,8 @@
   });
 
   resetGame();
+  if (Fn.refreshSaveUi) Fn.refreshSaveUi();
   requestAnimationFrame(loop);
 
-  Object.assign(Fn, { getEffectiveTickMs, showEventToast, spawnParticles, spawnRing, getFreeCells, randomTeleportDelay, spawnClassicApple, spawnChaosApple, updateHeartsUI, getActiveThreatCount, triggerHealAction, applyPlayerBurn, checkNearMissDodges, updateHealing, damagePlayer, resetGame, startGame, togglePause, endGame, winGame, queueDirection, generateLightningBolt, startCutscene, expandArenaToChaos, updateCutscene, isInMain, isInRedCorridor, isInSurvive, isInBlueCorridor, isInBoss, isInEscapeCorridor, isInFinalArena, isCellWalkable, getRoomBounds, step, updateAppleTeleports, updateEffects, updateRoomProgression, ensureExtraRoomsCache, drawWorldMap, loop, normalizeKonamiKey, getCanvasCoordsFromTouch, isMobileControlsActive, updateMobileControlsVisibility, syncSettingsUI, openSettings, closeSettings, clearActiveEventsForAdmin, adminAddPoints });
+  Object.assign(Fn, { getEffectiveTickMs, showEventToast, spawnParticles, spawnRing, getFreeCells, randomTeleportDelay, spawnClassicApple, spawnChaosApple, updateHeartsUI, healPlayerHp, healPlayerHearts, syncHeartsFromHp, getActiveThreatCount, triggerHealAction, applyPlayerBurn, checkNearMissDodges, updateHealing, triggerRewindTotemSave, damagePlayer, resetGame, startGame, togglePause, endGame, winGame, startVictoryCutscene, updateVictoryCutscene, queueDirection, generateLightningBolt, startCutscene, expandArenaToChaos, updateCutscene, isInMain, isInRedCorridor, isInSurvive, isInBlueCorridor, isInBoss, isInEscapeCorridor, isInFinalArena, isCellWalkable, getRoomBounds, step, updateAppleTeleports, updateEffects, updateRoomProgression, ensureExtraRoomsCache, drawWorldMap, loop, normalizeKonamiKey, getCanvasCoordsFromTouch, isMobileControlsActive, updateMobileControlsVisibility, syncSettingsUI, openSettings, closeSettings, clearActiveEventsForAdmin, adminAddPoints });
 })(window.SnakeApp);

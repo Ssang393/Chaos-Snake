@@ -2,6 +2,7 @@
 window.SnakeAudio = (() => {
   let audioCtx = null;
   let enabled = true;
+  let musicEnabled = true;
   let masterVolume = 0.85;
 
   function ensureCtx() {
@@ -93,16 +94,139 @@ window.SnakeAudio = (() => {
     }
   }
 
+  // ===== ОРИГИНАЛЬНАЯ МУЗЫКА БОЯ С ДОГОМ (SCOURGE OF THE UNIVERSE -> UNIVERSAL COLLAPSE) =====
+  const DOG_MUSIC_BASE_VOL = 0.62;
+  const dogMusic = {
+    active: false,
+    paused: false,
+    stage: 'phase1',
+    deck1: null,
+    deck2: null,
+    vol1: 0,
+    vol2: 0,
+    target1: 0,
+    target2: 0,
+    rate1: 1.4,
+    rate2: 1.4,
+    timer: null,
+    lastTickMs: 0,
+    stopTimeout: null,
+  };
+
+  function getDogDeckAudio(slot) {
+    const key = slot === 1 ? 'deck1' : 'deck2';
+    if (dogMusic[key]) return dogMusic[key];
+    if (typeof Audio !== 'function') return null;
+    try {
+      const a = new Audio(slot === 1 ? 'assets/music/dog_phase1.ogg' : 'assets/music/dog_phase2.ogg');
+      a.loop = true;
+      a.preload = 'auto';
+      a.volume = 0;
+      dogMusic[key] = a;
+      return a;
+    } catch {
+      return null;
+    }
+  }
+
+  function preloadDogDecks() {
+    const d1 = getDogDeckAudio(1);
+    const d2 = getDogDeckAudio(2);
+    try { if (d1) d1.load(); } catch {}
+    try { if (d2) d2.load(); } catch {}
+  }
+
+  function applyDogDeckVolume(a, relVol) {
+    if (!a) return;
+    const v = enabled && musicEnabled && dogMusic.active && !dogMusic.paused
+      ? Math.max(0, Math.min(1, relVol * DOG_MUSIC_BASE_VOL * masterVolume))
+      : 0;
+    try { a.volume = v; } catch {}
+  }
+
+  function safePlayDeck(a) {
+    if (!a || !enabled || !musicEnabled || dogMusic.paused) return;
+    try {
+      if (a.paused) {
+        const p = a.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch {}
+  }
+
+  function ensureDogTimer() {
+    if (dogMusic.timer) return;
+    dogMusic.lastTickMs = Date.now();
+    dogMusic.timer = setInterval(() => {
+      const now = Date.now();
+      const dt = Math.min(0.1, Math.max(0.005, (now - dogMusic.lastTickMs) / 1000));
+      dogMusic.lastTickMs = now;
+
+      const step1 = dogMusic.rate1 * dt;
+      if (Math.abs(dogMusic.vol1 - dogMusic.target1) <= step1) dogMusic.vol1 = dogMusic.target1;
+      else dogMusic.vol1 += Math.sign(dogMusic.target1 - dogMusic.vol1) * step1;
+
+      const step2 = dogMusic.rate2 * dt;
+      if (Math.abs(dogMusic.vol2 - dogMusic.target2) <= step2) dogMusic.vol2 = dogMusic.target2;
+      else dogMusic.vol2 += Math.sign(dogMusic.target2 - dogMusic.vol2) * step2;
+
+      applyDogDeckVolume(dogMusic.deck1, dogMusic.vol1);
+      applyDogDeckVolume(dogMusic.deck2, dogMusic.vol2);
+
+      if (dogMusic.deck1 && dogMusic.target1 <= 0 && dogMusic.vol1 <= 0.001) {
+        try { if (!dogMusic.deck1.paused) dogMusic.deck1.pause(); } catch {}
+      }
+      if (dogMusic.deck2 && dogMusic.target2 <= 0 && dogMusic.vol2 <= 0.001) {
+        try { if (!dogMusic.deck2.paused) dogMusic.deck2.pause(); } catch {}
+      }
+
+      if (!dogMusic.active && dogMusic.vol1 <= 0.001 && dogMusic.vol2 <= 0.001) {
+        if (dogMusic.deck1) try { dogMusic.deck1.pause(); dogMusic.deck1.currentTime = 0; } catch {}
+        if (dogMusic.deck2) try { dogMusic.deck2.pause(); dogMusic.deck2.currentTime = 0; } catch {}
+        clearInterval(dogMusic.timer);
+        dogMusic.timer = null;
+      }
+    }, 25);
+  }
+
+  function syncDogMusicGain() {
+    applyDogDeckVolume(dogMusic.deck1, dogMusic.vol1);
+    applyDogDeckVolume(dogMusic.deck2, dogMusic.vol2);
+  }
+
   return {
     setEnabled(val) {
       enabled = Boolean(val);
+      if (!enabled) {
+        if (dogMusic.deck1) try { dogMusic.deck1.pause(); } catch {}
+        if (dogMusic.deck2) try { dogMusic.deck2.pause(); } catch {}
+      } else if (musicEnabled && dogMusic.active && !dogMusic.paused) {
+        if (dogMusic.target1 > 0) safePlayDeck(dogMusic.deck1);
+        if (dogMusic.target2 > 0) safePlayDeck(dogMusic.deck2);
+      }
+      syncDogMusicGain();
     },
     isEnabled() {
       return enabled;
     },
+    setMusicEnabled(val) {
+      musicEnabled = Boolean(val);
+      if (!musicEnabled) {
+        if (dogMusic.deck1) try { dogMusic.deck1.pause(); } catch {}
+        if (dogMusic.deck2) try { dogMusic.deck2.pause(); } catch {}
+      } else if (enabled && dogMusic.active && !dogMusic.paused) {
+        if (dogMusic.target1 > 0) safePlayDeck(dogMusic.deck1);
+        if (dogMusic.target2 > 0) safePlayDeck(dogMusic.deck2);
+      }
+      syncDogMusicGain();
+    },
+    isMusicEnabled() {
+      return musicEnabled;
+    },
     setVolume(val) {
       const num = Number(val);
       masterVolume = Number.isFinite(num) ? Math.max(0, Math.min(1, num)) : 0.85;
+      syncDogMusicGain();
     },
     getVolume() {
       return masterVolume;
@@ -350,6 +474,162 @@ window.SnakeAudio = (() => {
       playTone(1650, 0.09, 'sine', 0.06, 920);
       playNoise(0.08, 0.08, 4200);
     },
+    playBlackHoleOpen() {
+      playTone(68, 0.7, 'sine', 0.2, 42, 0);
+      playTone(136, 0.65, 'triangle', 0.11, 210, 0.05);
+      playNoise(0.55, 0.12, 520, 0);
+    },
+    playBlackHolePull() {
+      playTone(190, 0.26, 'sawtooth', 0.09, 64, 0);
+      playTone(340, 0.24, 'sine', 0.09, 110, 0.02);
+      playNoise(0.24, 0.11, 900, 0);
+    },
+    playBlackHoleExplode() {
+      playTone(110, 0.52, 'sawtooth', 0.18, 30, 0);
+      playTone(540, 0.34, 'sine', 0.12, 160, 0.01);
+      playNoise(0.45, 0.24, 2400, 0);
+    },
+    playRiftWarn() {
+      playTone(72, 0.45, 'sawtooth', 0.12, 54, 0);
+      playNoise(0.42, 0.14, 380, 0);
+    },
+    playRiftCrack() {
+      playNoise(0.32, 0.24, 1600, 0);
+      playTone(130, 0.38, 'sawtooth', 0.18, 36, 0);
+      playTone(420, 0.12, 'square', 0.09, 95, 0.02);
+    },
+    playRockImpact() {
+      playNoise(0.14, 0.15, 780, 0);
+      playTone(115, 0.13, 'triangle', 0.13, 44, 0);
+    },
+    playFloweyAppear() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        playTone(f, 0.11, 'square', 0.08, null, i * 0.065);
+      });
+    },
+    playFloweyLaugh() {
+      for (let i = 0; i < 6; i++) {
+        playTone(i % 2 === 0 ? 520 : 340, 0.07, 'square', 0.1, i % 2 === 0 ? 440 : 280, i * 0.075);
+      }
+    },
+    playFloweyPellet() {
+      playTone(760, 0.08, 'square', 0.07, 480, 0);
+    },
+    playFloweyBuff() {
+      playTone(659.25, 0.09, 'triangle', 0.1, null, 0);
+      playTone(880, 0.12, 'triangle', 0.11, null, 0.06);
+      playTone(1174.66, 0.16, 'sine', 0.1, null, 0.12);
+    },
+    playFloweyPoison() {
+      playNoise(0.18, 0.16, 1500, 0);
+      playTone(185, 0.2, 'sawtooth', 0.13, 72, 0);
+    },
+    playPvzStart() {
+      playTone(110, 0.45, 'sawtooth', 0.12, 82, 0);
+      playTone(146.83, 0.42, 'triangle', 0.11, 110, 0.12);
+      playNoise(0.35, 0.11, 600, 0.05);
+    },
+    playPvzGroan() {
+      playTone(125 + Math.random() * 25, 0.28, 'sawtooth', 0.07, 88, 0);
+    },
+    playPvzMower() {
+      playNoise(0.45, 0.22, 1100, 0);
+      playTone(95, 0.12, 'sawtooth', 0.14, 180, 0);
+      playTone(180, 0.38, 'sawtooth', 0.12, 230, 0.1);
+    },
+    playPvzSplat() {
+      playNoise(0.1, 0.14, 1800, 0);
+      playTone(260, 0.09, 'square', 0.09, 95, 0);
+    },
+    playJcSlow() {
+      playTone(220, 0.65, 'sine', 0.16, 48, 0);
+      playTone(1950, 0.28, 'triangle', 0.08, 860, 0.04);
+      playNoise(0.35, 0.13, 1800, 0);
+    },
+    playJcSlash() {
+      playSfxFile('jc_slash.mp3', 0.72, () => {
+        playNoise(0.07, 0.14, 4800, 0);
+        playTone(1680 + Math.random() * 420, 0.09, 'sawtooth', 0.08, 420, 0);
+        playTone(2900, 0.07, 'sine', 0.06, 1400, 0.01);
+      });
+    },
+    playJcShatter() {
+      playSfxFile('jc_shatter.mp3', 0.92, () => {
+        playTone(2100, 0.08, 'square', 0.11, 3200, 0);
+        playNoise(0.42, 0.28, 5200, 0.04);
+        playTone(92, 0.52, 'sawtooth', 0.2, 28, 0.04);
+        playTone(1450, 0.22, 'triangle', 0.1, 520, 0.06);
+      });
+    },
+    playGlitchWarn() {
+      playNoise(0.11, 0.11, 3800, 0);
+      playTone(840, 0.06, 'square', 0.06, 1320, 0);
+      playTone(420, 0.06, 'sawtooth', 0.06, 260, 0.05);
+    },
+    playGlitchLock() {
+      playNoise(0.09, 0.15, 2100, 0);
+      playTone(190, 0.11, 'square', 0.1, 95, 0);
+    },
+    playWormMove(glitched = false) {
+      if (glitched) {
+        playNoise(0.05, 0.08, 3400, 0);
+        playTone(620 + Math.random() * 480, 0.04, 'square', 0.06, 180, 0);
+      } else {
+        playTone(135, 0.045, 'square', 0.04, 95, 0);
+      }
+    },
+    playBsodError() {
+      // Резкий системный краш Windows + зависший цифровой гул памяти BSOD
+      playTone(880, 0.12, 'triangle', 0.16, 875, 0);
+      playTone(587.33, 0.14, 'square', 0.13, 584, 0.01);
+      playTone(220, 0.22, 'sawtooth', 0.16, 212, 0.09);
+      playNoise(0.18, 0.24, 3800, 0);
+      playTone(60, 0.65, 'sawtooth', 0.18, 58, 0.12);
+      playTone(120, 0.55, 'square', 0.11, 118, 0.14);
+      playNoise(0.45, 0.15, 1400, 0.2);
+    },
+    playCaptchaClick() {
+      playTone(920, 0.045, 'sine', 0.09, 1380, 0);
+      playTone(1560, 0.055, 'triangle', 0.06, 1780, 0.025);
+    },
+    playCaptchaSuccess() {
+      playTone(660, 0.09, 'sine', 0.11, 660, 0);
+      playTone(880, 0.09, 'sine', 0.11, 880, 0.08);
+      playTone(1174.66, 0.18, 'triangle', 0.12, 1180, 0.16);
+    },
+    playCaptchaFail() {
+      playTone(280, 0.16, 'sawtooth', 0.14, 180, 0);
+      playTone(170, 0.28, 'square', 0.12, 110, 0.13);
+      playNoise(0.18, 0.14, 1600, 0.05);
+    },
+    playShadowEmerge() {
+      playNoise(0.32, 0.13, 620, 0);
+      playTone(145, 0.38, 'triangle', 0.11, 58, 0);
+      playTone(92, 0.42, 'sine', 0.12, 42, 0.05);
+    },
+    playSniperLock() {
+      playTone(1480, 0.045, 'sine', 0.075, 1680, 0);
+      playTone(2150, 0.055, 'triangle', 0.06, 2240, 0.045);
+    },
+    playSniperShot(kind = 'standard') {
+      if (kind === 'railgun') {
+        playTone(2400, 0.12, 'sawtooth', 0.12, 420, 0);
+        playTone(980, 0.24, 'square', 0.1, 180, 0.02);
+        playNoise(0.16, 0.2, 4400, 0);
+      } else {
+        playNoise(0.14, 0.22, 3200, 0);
+        playTone(460, 0.09, 'sawtooth', 0.13, 85, 0);
+        playTone(135, 0.16, 'triangle', 0.12, 48, 0.01);
+      }
+    },
+    playMidasTouch() {
+      // Кристально-металлический звон обращения в золото
+      playTone(1046.5, 0.18, 'triangle', 0.14, 1046.5, 0);
+      playTone(1318.5, 0.22, 'sine', 0.13, 1318.5, 0.05);
+      playTone(1567.98, 0.28, 'triangle', 0.12, 1560, 0.1);
+      playTone(2093, 0.45, 'sine', 0.11, 2080, 0.14);
+      playTone(140, 0.55, 'sawtooth', 0.13, 55, 0);
+    },
     // Грозовой шторм: резкий разряд + раскат грома
     playStormStrike() {
       playNoise(0.55, 0.28, 1900, 0);
@@ -485,36 +765,16 @@ window.SnakeAudio = (() => {
     },
     // Рокочущий Рыцарь (оригинальные SFX из Deltarune)
     playKnightRoar() {
-      if (!enabled) return;
-      try {
-        const a = new Audio('assets/sfx/knight_roar.mp3');
-        a.volume = 0.65;
-        a.play().catch(() => {});
-      } catch {}
+      playSfxFile('knight_roar.mp3', 0.72);
     },
     playKnightVacuum() {
-      if (!enabled) return;
-      try {
-        const a = new Audio('assets/sfx/knight_vacuum.mp3');
-        a.volume = 0.6;
-        a.play().catch(() => {});
-      } catch {}
+      playSfxFile('knight_vacuum.mp3', 0.68);
     },
     playKnightCut() {
-      if (!enabled) return;
-      try {
-        const a = new Audio('assets/sfx/knight_cut.mp3');
-        a.volume = 0.75;
-        a.play().catch(() => {});
-      } catch {}
+      playSfxFile('knight_cut.mp3', 0.8);
     },
     playKnightSwoon() {
-      if (!enabled) return;
-      try {
-        const a = new Audio('assets/sfx/knight_swoon.mp3');
-        a.volume = 0.7;
-        a.play().catch(() => {});
-      } catch {}
+      playSfxFile('knight_swoon.mp3', 0.78);
     },
     // Босс ЗМЕЯ 2: пролом стены, столкновение, усиление, мечи, лазеры и треск оболочки
     playBossWallBreak() {
@@ -712,11 +972,47 @@ window.SnakeAudio = (() => {
     },
     playLaserEyes() {
       // Реальный звук лазерных глаз Хоумлендера (The Boys)
-      playSfxFile('homelander_laser.mp3', 0.85, () => {
+      playSfxFile('homelander_laser.wav', 0.85, () => {
         playTone(168, 0.58, 'sawtooth', 0.12, 138, 0);
         playTone(520, 0.52, 'square', 0.05, 440, 0.02);
         playNoise(0.55, 0.15, 3400, 0);
       });
+    },
+    playHomelanderLand() {
+      playNoise(0.32, 0.24, 900, 0);
+      playTone(110, 0.34, 'sawtooth', 0.18, 36, 0);
+      playTone(220, 0.14, 'triangle', 0.1, 68, 0.02);
+    },
+    playHomelanderPunch() {
+      playNoise(0.06, 0.14, 2400, 0);
+      playTone(240 + Math.random() * 60, 0.06, 'sawtooth', 0.1, 80, 0);
+    },
+    playHomelanderHeavyCharge() {
+      playTone(140, 0.45, 'sawtooth', 0.12, 540, 0);
+      playTone(280, 0.45, 'sine', 0.08, 920, 0.05);
+      playNoise(0.25, 0.08, 1800, 0.1);
+    },
+    playHomelanderHeavyBoom() {
+      playNoise(0.52, 0.28, 1600, 0);
+      playTone(130, 0.48, 'sawtooth', 0.2, 32, 0);
+      playTone(720, 0.18, 'square', 0.1, 140, 0.02);
+    },
+    playHomelanderKick() {
+      playNoise(0.16, 0.16, 3200, 0);
+      playTone(380, 0.14, 'triangle', 0.11, 120, 0);
+    },
+    playHomelanderFlex() {
+      playTone(523.25, 0.1, 'triangle', 0.09, 659.25, 0);
+      playTone(783.99, 0.16, 'sine', 0.09, 1046.5, 0.06);
+    },
+    playHomelanderHurt() {
+      playNoise(0.18, 0.22, 2200, 0);
+      playTone(320, 0.22, 'sawtooth', 0.15, 95, 0);
+    },
+    playHomelanderDefeat() {
+      playNoise(0.55, 0.26, 1500, 0);
+      playTone(240, 0.55, 'sawtooth', 0.17, 45, 0);
+      playTone(440, 0.35, 'triangle', 0.1, 110, 0.08);
     },
     playSonicScream() {
       playTone(1120, 0.36, 'sawtooth', 0.14, 190, 0);
@@ -766,6 +1062,278 @@ window.SnakeAudio = (() => {
           playTone(f, 0.34, 'sine', 0.11, f * 1.07, i * 0.055);
         });
       });
+    },
+    playRainbowSurge() {
+      [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, i) => {
+        playTone(f, 0.28, 'sine', 0.085, f * 1.08, i * 0.065);
+      });
+    },
+    playFireworkPop() {
+      playNoise(0.16, 0.14, 3400, 0);
+      const base = 720 + Math.random() * 520;
+      playTone(base, 0.14, 'triangle', 0.075, base * 1.45, 0);
+      playTone(base * 1.5, 0.18, 'sine', 0.055, base * 0.9, 0.04);
+    },
+    playVictoryFanfare() {
+      const chords = [
+        [523.25, 659.25, 783.99],
+        [587.33, 739.99, 880.0],
+        [659.25, 783.99, 987.77],
+        [783.99, 987.77, 1174.66],
+        [1046.5, 1318.5, 1567.98],
+      ];
+      chords.forEach((chord, idx) => {
+        const delay = idx * 0.14;
+        const dur = idx === chords.length - 1 ? 0.75 : 0.22;
+        chord.forEach((freq, j) => {
+          playTone(freq, dur, j === 0 ? 'triangle' : 'sine', j === 0 ? 0.095 : 0.07, null, delay);
+        });
+      });
+    },
+    playBoxEquip() {
+      playNoise(0.11, 0.16, 1100, 0);
+      playTone(190, 0.08, 'triangle', 0.1, 120, 0);
+      playTone(320, 0.07, 'sine', 0.06, 210, 0.04);
+    },
+    playMgsAlert() {
+      // Фирменный MGS «!» алерт при выходе из коробки (или внешний sfx-файл, если добавят)
+      playSfxFile('mgs_alert.mp3', 0.85, () => {
+        playTone(1046.5, 0.14, 'sawtooth', 0.16, 1174.66, 0);
+        playTone(1567.98, 0.26, 'square', 0.13, 1480, 0.015);
+        playTone(523.25, 0.24, 'sawtooth', 0.14, 493.88, 0);
+        playNoise(0.12, 0.14, 3400, 0);
+      });
+    },
+    playDiceThrow() {
+      playNoise(0.16, 0.14, 2200, 0);
+      playTone(280, 0.14, 'triangle', 0.08, 620, 0);
+      playTone(460, 0.07, 'square', 0.045, 340, 0.09);
+    },
+    playDiceResult(roll) {
+      if (roll === 6) {
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+          playTone(f, 0.26, 'triangle', 0.11, f * 1.03, i * 0.055);
+        });
+      } else if (roll === 1) {
+        playNoise(0.32, 0.24, 1400, 0);
+        playTone(145, 0.45, 'sawtooth', 0.18, 42, 0);
+        playTone(207.65, 0.42, 'square', 0.1, 68, 0.03);
+      } else {
+        playTone(440, 0.11, 'triangle', 0.08, 554.37, 0);
+        playTone(659.25, 0.16, 'sine', 0.075, 740, 0.06);
+      }
+    },
+    playAdminPin(ok) {
+      if (ok) {
+        [659.25, 880, 1318.5].forEach((f, i) => playTone(f, 0.12, 'triangle', 0.08, null, i * 0.05));
+      } else {
+        playTone(185, 0.16, 'sawtooth', 0.11, 130, 0);
+        playTone(140, 0.18, 'square', 0.09, 95, 0.08);
+      }
+    },
+    // ===== ЗВУКИ БОЕВЫХ ОРУЖИЙ-АРТЕФАКТОВ (ПАЧКА 2) =====
+    playYamatoHold() {
+      playTone(230, 0.55, 'sine', 0.11, 64, 0);
+      playTone(1880, 0.3, 'triangle', 0.05, 940, 0.03);
+    },
+    playYamatoSlash() {
+      playSfxFile('jc_slash.mp3', 0.76, () => {
+        playNoise(0.08, 0.16, 4800, 0);
+        playTone(1740, 0.09, 'sawtooth', 0.09, 440, 0);
+      });
+    },
+    playYamatoJudgementCut() {
+      playSfxFile('jc_shatter.mp3', 0.92, () => {
+        playNoise(0.42, 0.28, 5200, 0.02);
+        playTone(110, 0.5, 'sawtooth', 0.18, 32, 0.04);
+      });
+      playSfxFile('jc_slash.mp3', 0.65);
+    },
+    playBlackShardCut() {
+      playNoise(0.04, 0.09, 5200, 0);
+      playTone(1420 + Math.random() * 280, 0.045, 'sawtooth', 0.065, 580, 0);
+    },
+    playBlackShardSwoon() {
+      playSfxFile('knight_swoon.mp3', 0.88, () => {
+        playNoise(0.35, 0.24, 3400, 0);
+        playTone(90, 0.55, 'sawtooth', 0.2, 28, 0);
+      });
+      playSfxFile('knight_cut.mp3', 0.8);
+    },
+    playCrowbarHit() {
+      // Реальный звук монтировки из Half-Life
+      playSfxFile('hl_crowbar.mp3', 0.85, () => {
+        playNoise(0.08, 0.18, 2800, 0);
+        playTone(620, 0.11, 'triangle', 0.12, 210, 0);
+      });
+    },
+    playPlayerGasterBlaster() {
+      playTone(220, 0.12, 'sawtooth', 0.07, 680, 0);
+      playNoise(0.34, 0.24, 2600, 0.11);
+      playTone(135, 0.34, 'sawtooth', 0.15, 42, 0.11);
+      playTone(460, 0.24, 'square', 0.07, 115, 0.11);
+    },
+    playSavePoint() {
+      playSfxFile('savepoint.mp3', 0.85, () => {
+        [659.25, 783.99, 987.77, 1318.5].forEach((f, i) => playTone(f, 0.16, 'triangle', 0.09, null, i * 0.045));
+      });
+    },
+    playRespawn() {
+      let idx = 0;
+      try {
+        idx = Number(localStorage.getItem('snake_respawn_alt') || 0) ? 1 : 0;
+        localStorage.setItem('snake_respawn_alt', String(1 - idx));
+      } catch {}
+      const file = idx === 0 ? 'Respawn.MP3' : 'Respawn2.MP3';
+      playSfxFile(file, 0.88, () => {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.22, 'sine', 0.11, f * 1.02, i * 0.06));
+      });
+    },
+    playWeaponCrit() {
+      playTone(1174.66, 0.09, 'triangle', 0.13, 1760, 0);
+      playTone(1760, 0.14, 'sine', 0.11, 2349.32, 0.03);
+      playNoise(0.05, 0.1, 6200, 0);
+    },
+    playDogSpawn() {
+      playSfxFile('dog_spawn.ogg', 0.9, () => {
+        playTone(110, 0.85, 'sawtooth', 0.2, 42, 0);
+        playNoise(0.45, 0.24, 1800, 0);
+      });
+    },
+    playDogAttack() {
+      playSfxFile('dog_attack.ogg', 0.72, () => {
+        playNoise(0.14, 0.18, 2600, 0);
+        playTone(290, 0.18, 'sawtooth', 0.12, 95, 0);
+      });
+    },
+    playDogLaserWarn() {
+      playSfxFile('dog_laser_warn.ogg', 0.65, () => {
+        playTone(880, 0.16, 'sine', 0.08, 1320, 0);
+      });
+    },
+    playDogLaserLight() {
+      playSfxFile('dog_laser_light.ogg', 0.7, () => {
+        playTone(540, 0.22, 'sawtooth', 0.11, 220, 0);
+      });
+    },
+    playDogLaserBig() {
+      playSfxFile('dog_laser_big.ogg', 0.88, () => {
+        playNoise(0.32, 0.25, 3200, 0);
+        playTone(140, 0.42, 'sawtooth', 0.18, 55, 0);
+      });
+    },
+    playDogRiftBuild() {
+      playSfxFile('dog_rift_build.ogg', 0.72, () => {
+        playTone(240, 0.35, 'triangle', 0.09, 640, 0);
+      });
+    },
+    playDogRiftOpen() {
+      playSfxFile('dog_rift_open.ogg', 0.86, () => {
+        playNoise(0.28, 0.22, 3400, 0);
+        playTone(180, 0.35, 'sawtooth', 0.16, 48, 0);
+      });
+    },
+    startDogMusic(stage = 'phase1') {
+      if (dogMusic.stopTimeout) {
+        clearTimeout(dogMusic.stopTimeout);
+        dogMusic.stopTimeout = null;
+      }
+      preloadDogDecks();
+      dogMusic.active = true;
+      dogMusic.paused = false;
+      dogMusic.stage = '';
+      dogMusic.vol1 = 0;
+      dogMusic.vol2 = 0;
+      if (dogMusic.deck1) try { dogMusic.deck1.currentTime = 0; } catch {}
+      if (dogMusic.deck2) try { dogMusic.deck2.currentTime = 0; } catch {}
+      ensureDogTimer();
+      this.setDogMusicStage(stage);
+    },
+    setDogMusicStage(stage) {
+      if (!dogMusic.active) {
+        this.startDogMusic(stage);
+        return;
+      }
+      const prev = dogMusic.stage;
+      if (prev === stage) return;
+      dogMusic.stage = stage;
+
+      const d1 = getDogDeckAudio(1);
+      const d2 = getDogDeckAudio(2);
+      ensureDogTimer();
+
+      if (stage === 'phase1') {
+        if (d1) {
+          try { if (d1.paused) d1.currentTime = 0; } catch {}
+          dogMusic.target1 = 1;
+          dogMusic.rate1 = 1.6;
+          safePlayDeck(d1);
+        }
+        dogMusic.target2 = 0;
+        dogMusic.rate2 = 2.0;
+        syncDogMusicGain();
+        return;
+      }
+
+      if (stage === 'transition') {
+        if (prev === 'phase1' || !prev) {
+          // Ф1 -> Ф2: плавно глушим Scourge of the Universe и запускаем вступление Universal Collapse (ровно 7.75с до дропа!)
+          dogMusic.target1 = 0;
+          dogMusic.rate1 = 1.15;
+          if (d2) {
+            try { d2.currentTime = 0; } catch {}
+            dogMusic.vol2 = Math.max(dogMusic.vol2, 0.25);
+            dogMusic.target2 = 1;
+            dogMusic.rate2 = 3.0;
+            safePlayDeck(d2);
+          }
+        } else {
+          // Ф2 -> Ф3 / Ф3 -> Ф4: приглушаем Universal Collapse на время прыжка в портал
+          if (d2) {
+            dogMusic.target2 = 0.42;
+            dogMusic.rate2 = 1.8;
+            safePlayDeck(d2);
+          }
+        }
+        syncDogMusicGain();
+        return;
+      }
+
+      // phase2 / phase3 / phase4 — Universal Collapse на полную мощность!
+      dogMusic.target1 = 0;
+      dogMusic.rate1 = 1.8;
+      if (d2) {
+        const wasPlaying = d2 && !d2.paused && d2.currentTime > 0.3;
+        if (!wasPlaying && prev !== 'transition') {
+          // Если включили сразу Ф2+, прыгаем ближе к дропу Universal Collapse
+          try { d2.currentTime = 7.75; } catch {}
+        }
+        dogMusic.target2 = 1;
+        dogMusic.rate2 = 4.0;
+        safePlayDeck(d2);
+      }
+      syncDogMusicGain();
+    },
+    setDogMusicPaused(paused) {
+      dogMusic.paused = Boolean(paused);
+      if (dogMusic.paused) {
+        if (dogMusic.deck1) try { dogMusic.deck1.pause(); } catch {}
+        if (dogMusic.deck2) try { dogMusic.deck2.pause(); } catch {}
+      } else if (dogMusic.active && enabled) {
+        if (dogMusic.target1 > 0) safePlayDeck(dogMusic.deck1);
+        if (dogMusic.target2 > 0) safePlayDeck(dogMusic.deck2);
+      }
+      syncDogMusicGain();
+    },
+    stopDogMusic(fadeSec = 0.9) {
+      if (!dogMusic.active) return;
+      dogMusic.active = false;
+      const rate = 1 / Math.max(0.2, fadeSec);
+      dogMusic.target1 = 0;
+      dogMusic.target2 = 0;
+      dogMusic.rate1 = rate;
+      dogMusic.rate2 = rate;
+      ensureDogTimer();
     },
   };
 })();

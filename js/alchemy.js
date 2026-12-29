@@ -126,6 +126,8 @@
         return `<svg viewBox="0 0 32 32" fill="none"><path d="M16 4l9 6-3 14-6 4-6-4-3-14 9-6z" fill="#be123c" stroke="${s}" stroke-width="1.8"/><path d="M16 8l5 4-5 12-5-12 5-4z" fill="#fb7185" opacity="0.7"/></svg>`;
       case 'rainbow_scale':
         return `<svg viewBox="0 0 32 32" fill="none"><defs><linearGradient id="rb${inkTheme ? 'i' : 'd'}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff3b30"/><stop offset="33%" stop-color="#ffd60a"/><stop offset="66%" stop-color="#30d158"/><stop offset="100%" stop-color="#8b5cf6"/></linearGradient></defs><path d="M16 4l9 6-3 14-6 4-6-4-3-14 9-6z" fill="url(#rb${inkTheme ? 'i' : 'd'})" stroke="${s}" stroke-width="1.8"/></svg>`;
+      case 'cosmilite_bar':
+        return `<img class="ing-sprite-icon is-pixel" src="assets/cosmilite_bar.png" alt="Космолитовый слиток" style="width:24px;height:24px;object-fit:contain;image-rendering:pixelated;" draggable="false"/>`;
 
       case 'fire_resist':
         return flaskSvg('#0284c7', '#e0f2fe', '<polygon points="16,12 20,16 18,21 14,21 12,16" fill="__ACC__"/>', inkTheme);
@@ -141,6 +143,8 @@
         return flaskSvg('#db2777', '#fde047', '<text x="16" y="20.5" text-anchor="middle" font-size="10" font-weight="900" fill="__ACC__">?</text>', inkTheme);
       case 'risk_potion':
         return flaskSvg('#be123c', '#ffe4e6', '<path d="M13 13.5l6 6M19 13.5l-6 6" stroke="__ACC__" stroke-width="2.2" stroke-linecap="round"/>', inkTheme);
+      case 'cosmilite_aegis':
+        return flaskSvg('#9333ea', '#38bdf8', '<polygon points="16,11 20,16 16,21 12,16" fill="__ACC__"/>', inkTheme);
       default:
         return '';
     }
@@ -196,6 +200,9 @@
     if (isSpeedPotionActive(now)) {
       const rem = Math.max(S.speedPotionUntil, S.randomSpeedBoostUntil) - now;
       pills.push({ cls: 'buff-speed', text: `⚡ СКОРОСТЬ ${Math.ceil(rem / 1000)}с` });
+    }
+    if (U.isCosmiliteAegisActive && U.isCosmiliteAegisActive(now)) {
+      pills.push({ cls: 'buff-shield', text: `🔥 ЭГИДА ${Math.ceil((S.cosmiliteAegisUntil - now) / 1000)}с` });
     }
     if (S.riskPactActive) pills.push({ cls: 'buff-risk', text: '☠ ПАКТ РИСКА ×1.35' });
 
@@ -405,10 +412,14 @@
   }
 
   function tryDropIngredient(ingId, wx, wy, chance) {
-    if (S.isPractice) return false;
+    if (S.isPractice || S.sandboxAdminUsed) return false;
     const ing = INGREDIENTS[ingId];
     const finalChance = Math.min(1, chance * getDifficultyDropMult());
     if (!ing || Math.random() > finalChance) return false;
+    if (Fn.consumeSaveDupeDrop && !Fn.consumeSaveDupeDrop(ingId)) {
+      Fn.showEventToast('🔒 Защита от дюпа', `Ресурс «${ing.name}» уже получен в этом SAVE`, '#94a3b8');
+      return false;
+    }
     S.alchemy.ingredients[ingId] = (S.alchemy.ingredients[ingId] || 0) + 1;
     S.runLoot[ingId] = (S.runLoot[ingId] || 0) + 1;
     saveAlchemy();
@@ -459,7 +470,8 @@
       Fn.showEventToast('🎲 Коктель Рандома!', 'Санс + 1 Золотое ❤️ и Фокус (8 с)!', '#facc15');
     } else if (roll < 0.88) {
       // Средний: Глаз Ктулху + +1 ❤️ и Жаростойкость
-      S.hearts = Math.min(maxH, S.hearts + 1);
+      if (Fn.healPlayerHearts) Fn.healPlayerHearts(1);
+      else S.hearts = Math.min(maxH, S.hearts + 1);
       S.fireResistUntil = gNow + 18000;
       S.burnDebuffUntil = 0;
       if (!S.eyeEvent && Fn.startEyeEvent) Fn.startEyeEvent(wNow, false);
@@ -518,7 +530,8 @@
       Fn.showEventToast('🧊 Жаростойкость!', '18 с иммунитета к огню и Ожогу!', '#38bdf8');
     } else if (pid === 'phoenix_elixir') {
       const maxH = getMaxHearts();
-      S.hearts = Math.min(maxH, S.hearts + 1);
+      if (Fn.healPlayerHearts) Fn.healPlayerHearts(1);
+      else S.hearts = Math.min(maxH, S.hearts + 1);
       S.goldenHearts = (S.goldenHearts || 0) + 1;
       S.invulnUntil = Math.max(S.invulnUntil, wNow + 3000);
       Fn.updateHeartsUI();
@@ -572,6 +585,17 @@
       Fn.spawnRing(hx, hy, '#be123c', S.cellSize * 3.6);
       window.SnakeAudio.playLightning();
       Fn.showEventToast('☠ Пакт Риска', 'Достоин ли ты принять испытания ради высшей награды?!', '#be123c');
+    } else if (pid === 'cosmilite_aegis') {
+      S.goldenHearts = (S.goldenHearts || 0) + 3;
+      S.cosmiliteAegisUntil = Math.max(S.cosmiliteAegisUntil || 0, gNow + rec.durationMs);
+      S.cosmiliteAuraTickAt = gNow;
+      Fn.updateHeartsUI();
+      S.flashColor = '#f97316';
+      S.flashAlpha = 0.36;
+      Fn.spawnParticles(hx, hy, '#f97316', 24, 200, 3.8);
+      Fn.spawnRing(hx, hy, '#c084fc', S.cellSize * 3.4);
+      window.SnakeAudio.playPotionDrink();
+      Fn.showEventToast('🔥 Космолитовый Эликсир!', '+3 Золотых ❤️, −33% урона и Инферно-аура на 15 с!', '#f97316');
     }
 
     renderHudPotions(gNow);

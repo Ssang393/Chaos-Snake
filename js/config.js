@@ -14,6 +14,7 @@
   const STORAGE_ALCHEMY_KEY = 'snake_alchemy_v1';
   const STORAGE_PROFILE_KEY = 'snake_chaos_profile_v1';
   const STORAGE_ARTIFACTS_KEY = 'snake_chaos_artifacts_v1';
+  const STORAGE_SAVE_KEY = 'snake_chaos_save_v1';
 
   const DIFFICULTIES = {
     ultra_easy: {
@@ -354,6 +355,15 @@
       glow: '#fde68a',
       rarity: 'legendary',
     },
+    cosmilite_bar: {
+      id: 'cosmilite_bar',
+      name: 'Космолитовый слиток',
+      source: 'Секретный босс Devourer of Gods · 100%',
+      spoilerReq: ['boss_p1'],
+      color: '#c084fc',
+      glow: '#38bdf8',
+      rarity: 'legendary',
+    },
   };
 
   const ARTIFACTS = [
@@ -418,6 +428,114 @@
       desc: 'Дает стенд, колоть себя незнакомой стрелой кажется странной идеей!',
       obtainText: '1 Остановившаяся стрелка + 1 Загадочный материал',
       cost: { stopped_hand: 1, mystery_mat: 1 },
+    },
+    {
+      id: 'cardboard_box',
+      name: 'Картонная Коробка',
+      ref: 'Metal Gear Solid',
+      type: 'active',
+      rarity: 'epic',
+      desc: 'На 4.5 с полностью прячет змейку: нельзя двигаться, а прицельные атаки летят наугад. При выходе — MGS-алерт «!» (КД 12 с).',
+      obtainText: '4 Страницы Тетради + 2 Флажка сапёра + 10 000 Эдди',
+      cost: { deathnote_page: 4, sapper_flag: 2 },
+      costEddi: 10000,
+    },
+    {
+      id: 'dice_d6',
+      name: 'Кубик D6',
+      ref: 'The Binding of Isaac',
+      type: 'active',
+      rarity: 'epic',
+      desc: 'Бросает кубик на арену (КД 25 с). На каждой арене свои эффекты: 2–5 переролл/бафф-дебафф, 6 — спасение, 1 — подстава!',
+      obtainText: 'Ачивка «Еб%нный рот этого казино» + 6 Фишек рандома + 1 Коктейль Рандома + 77 777 Эдди',
+      reqAch: 'casino_mouth',
+      cost: { random_chip: 6 },
+      costPotions: { random_cocktail: 1 },
+      costEddi: 77777,
+    },
+    {
+      id: 'admin_access',
+      name: 'Admin Access',
+      ref: 'Аксессуар · Песочница',
+      type: 'accessory',
+      rarity: 'legendary',
+      desc: 'Добавляет кнопку песочницы на корпус консоли.(ачивки отключаются).',
+      obtainText: '420 Предохранителей + 1 000 000 Эдди',
+      cost: { detonator_fuse: 420 },
+      costEddi: 1000000,
+    },
+    {
+      id: 'yamato',
+      name: 'Ямато',
+      ref: 'Devil May Cry 5',
+      type: 'active',
+      rarity: 'legendary',
+      isWeapon: true,
+      hasHoldUlt: true,
+      desc: 'Серьезный разрез(6 ур., КД 0.8 с, крит 12%). Зажатие замедляет время → Judgement Cut End(60 ур., КД 25 с).',
+      obtainText: '1 Тёмный кристалл + 2 Красные чешуйки + 1 Багровая чешуя + 50 Метал. скрапа',
+      cost: { dark_crystal: 1, red_scale: 2, crimson_scale: 1, metal_scrap: 50 },
+    },
+    {
+      id: 'black_shard',
+      name: 'Чёрный осколок',
+      ref: 'Deltarune',
+      type: 'active',
+      rarity: 'legendary',
+      isWeapon: true,
+      hasHoldUlt: true,
+      desc: 'Средние частые резы (2 ур., КД 0.2 с, крит 1%). Зажатие → SWOON(100 ур. и −20% скорость врагов на 20 с, КД 60 с).',
+      obtainText: '10 Тёмных кристаллов + 100 000 Эдди',
+      cost: { dark_crystal: 10 },
+      costEddi: 100000,
+    },
+    {
+      id: 'crowbar',
+      name: 'Монтировка',
+      ref: 'Half-Life 2',
+      type: 'passive',
+      rarity: 'epic',
+      isWeapon: true,
+      isAutoWeapon: true,
+      desc: 'True melee: если держаться рядом с врагом, сама колотит каждые 0.65 с на 10 урона (крит 7%).',
+      obtainText: 'Ачивка «Excuse me sir!» + 33 Метал. скрапа',
+      reqAch: 'excuse_me_sir',
+      cost: { metal_scrap: 33 },
+    },
+    {
+      id: 'gaster_blaster',
+      name: 'Гастер-бластер',
+      ref: 'Undertale',
+      type: 'active',
+      rarity: 'epic',
+      isWeapon: true,
+      desc: 'Залп до 4 бластеров через всю арену (по 3 ур., крит 4% + снос снарядов, 1 заряд / 0.95 с). Слабее ближнего боя, но бьёт откуда угодно.',
+      obtainText: 'Ачивка «Stronger than You.» + 50 Костяной пыли + 1 Тёмный кристалл',
+      reqAch: 'stronger_than_you',
+      cost: { bone_dust: 50, dark_crystal: 1 },
+    },
+    {
+      id: 'save_star',
+      name: 'Звезда SAVE',
+      ref: 'Undertale · Determination',
+      type: 'active',
+      rarity: 'legendary',
+      reqNormalPlusWin: true,
+      desc: 'Ставит точку сохранения \и даёт возвращаться в неё сколько угодно раз. Не работает в катсценах, на боссах и секретных боссах. Загрузка блокирует хардкорные ачивки и дюп.',
+      obtainText: 'Победа на Нормально+ · 3 Багровые чешуи · 5 Красных · 5 Тёмных крист. · 5 Стрелок · 10 Золотых крошек · 300 000 Эдди',
+      cost: { crimson_scale: 3, red_scale: 5, dark_crystal: 5, stopped_hand: 5, golden_crumb: 10 },
+      costEddi: 300000,
+    },
+    {
+      id: 'cosmic_worm',
+      name: 'Космический Червь',
+      ref: 'Terraria Calamity',
+      type: 'active',
+      rarity: 'legendary',
+      desc: 'Призыв... Активируется только на Синей арене после победы над Змеёй 2 (не ешь победное яблоко!).',
+      obtainText: '2 Радужных чешуи · 10 Тёмных кристаллов · 5 Багровых · 5 Красных чешуек · 142 Предохранителя · 142 000 Эдди',
+      cost: { rainbow_scale: 2, dark_crystal: 10, crimson_scale: 5, red_scale: 5, detonator_fuse: 142 },
+      costEddi: 142000,
     },
   ];
 
@@ -491,6 +609,17 @@
       accent: '#fda4af',
       cost: { deathnote_page: 1, dark_crystal: 1, crimson_scale: 1 },
       isRisk: true,
+    },
+    {
+      id: 'cosmilite_aegis',
+      name: 'Космолитовый Эликсир',
+      effectDesc: '+3 Золотых ❤️, −33% всего урона и Инферно-аура (−25% скорость боссов/врагов, 5 ур./с) на 15 с',
+      safeDesc: 'Мощный космический эликсир защиты и инферно-ауры',
+      spoilerReq: ['dog'],
+      durationMs: 15000,
+      color: '#a855f7',
+      accent: '#38bdf8',
+      cost: { cosmilite_bar: 1, dark_crystal: 1, ash: 1 },
     },
   ];
 
@@ -726,6 +855,36 @@
       title: 'Лох не мамонт',
       desc: 'Мамонт не лох тоже',
     },
+    {
+      id: 'welcome_underground',
+      tier: 'plain',
+      rarity: 'legendary',
+      title: 'Welcome To the Underground',
+      desc: 'How was the fall?',
+    },
+    {
+      id: 'excuse_me_sir',
+      tier: 'plain',
+      rarity: 'epic',
+      title: 'Excuse me sir!',
+      desc: 'Хомлендер Монтировка Победа',
+    },
+    {
+      id: 'dog_slayer',
+      tier: 'reward',
+      rarity: 'legendary',
+      title: 'A God Does Not Fear Death',
+      desc: 'Победить кого-то сильнее самих богов',
+      spoilerReq: ['boss_p1'],
+    },
+    {
+      id: 'dog_infernum',
+      tier: 'reward',
+      rarity: 'legendary',
+      title: 'Infernal Devourer',
+      desc: 'Победить Пожирателя богов на сложности Ад',
+      spoilerReq: ['boss_p1'],
+    },
   ];
 
   const PRACTICE_TARGETS = [
@@ -741,6 +900,7 @@
     { id: 'boss_p2', icon: '❓', name: 'Змея 2 · Фаза 2', lockedLabel: 'Финал · ???' },
     { id: 'boss_p3_1', icon: '🔥', name: 'Змея 2 · Таран', lockedLabel: 'Финал · ???' },
     { id: 'boss_p3_3', icon: '🦴', name: 'Змея 2 · Финал', lockedLabel: 'Финал · ???' },
+    { id: 'dog', icon: '🐉', name: 'Пожиратель Богов', lockedLabel: 'Секрет · ???' },
   ];
 
   const BESTIARY_ENTRIES = [
@@ -749,9 +909,9 @@
       cat: 'Арена 1',
       lockedCat: 'Арена 1',
       reqSeen: ['red_apple'],
-      name: 'Красное яблоко (Сапёр / Тетрис / Paint)',
+      name: 'Красное яблоко (Сапёр / Тетрис / Paint / Пиксели / Червь)',
       tag: 'СОБЫТИЕ',
-      desc: 'Случайным образом запускает мины Сапёра, падающие блоки Тетриса или чёрные стены MS Paint, которые можно стирать курсором.',
+      desc: 'Запускает мины Сапёра, блоки Тетриса, стены MS Paint, битые пиксели или медленного червя-вируса с BSOD.',
       drop: 'Порох сапёра — 18% (Сапёр)',
     },
     {
@@ -771,7 +931,7 @@
       reqSeen: ['purple_green'],
       name: 'Фиолетовое / Зелёное яблоко',
       tag: 'БЕДСТВИЕ',
-      desc: 'Фиолетовое вызывает шторм, метеориты, лазеры или шипы. Зелёное запускает Катаклизм с огненными полосами и падением половины поля.',
+      desc: 'Фиолетовое вызывает шторм, метеориты, лазеры, шипы, чёрную дыру, разлом или Флауи. Зелёное запускает Катаклизм с огненными полосами и падением половины поля.',
       drop: 'Сгусток молнии — 15% · Огненное ядро — 20%',
     },
     {
@@ -793,6 +953,26 @@
       tag: 'ТЕРРАРИЯ',
       desc: 'Глаз бьётся о стены. Близнецы (Спазматизм + Ретинайзер) появляются на фальшивках и сложности АД: Ретинайзер получает урон от своих рикошетов.',
       drop: 'Сетчатка глаза — 50% (Близнецы 70%)',
+    },
+    {
+      id: 'pvz',
+      cat: 'Боссы 1',
+      lockedCat: 'Секрет',
+      reqSeen: ['pvz'],
+      name: 'Plants vs. Zombies',
+      tag: 'ОТСЫЛКИ',
+      desc: 'Зомби маршируют по 5 дорожкам справа налево, а газонокосилки у левого края сносят целые ряды. Косилки не трогают игрока!',
+      drop: 'Очки и эдди за уворот',
+    },
+    {
+      id: 'judgement_cut',
+      cat: 'Боссы 1',
+      lockedCat: 'Секрет',
+      reqSeen: ['judgement_cut'],
+      name: 'Final Judgement Cut (DMC5)',
+      tag: 'ОТСЫЛКИ',
+      desc: 'Время замедляется, всё сереет, а по арене ложатся разрезы Ямато. Отрезанные сегменты хвоста падают как твёрдые препятствия!',
+      drop: 'Тёмный кристалл — 35%',
     },
     {
       id: 'gauntlet_12',
@@ -834,6 +1014,16 @@
       desc: 'Фаза 1: дуэль за яблоки и мечи. Фаза 2: ожоги, выжженный центр 24×24, телекинез и 8 «?»-миниигр. Фаза 3: таран, побег и финальный буллет-хелл.',
       drop: 'Красная чешуйка (1→2) · Фишка рандома (35%) · Багровая чешуя (победа) · Радужная чешуя (БОЛЬ/АД)',
     },
+    {
+      id: 'dog',
+      cat: 'Секрет',
+      lockedCat: '???',
+      reqSeen: ['dog'],
+      name: 'Devourer of Gods (Пожиратель Богов)',
+      tag: 'СЕКРЕТНЫЙ БОСС',
+      desc: 'Призывается Космическим Червём на Синей арене после победы над Змеёй 2. Бей в голову и хвост (тело режет урон; лазер Хоумлендера плавит броню!). На 65% уходит в разлом Ф2, на 25% выпускает гигантский луч и серии Вихрей.',
+      drop: 'Космолитовый слиток — 100% · 15 000 €$',
+    },
   ];
 
   const DEFAULT_KEYBINDS = {
@@ -863,15 +1053,15 @@
   ];
 
   const STAGE_TIPS = {
-    'Стена арены': 'Не жми поворот вплотную к краю заранее — используй очередь из 2 клавиш или свари Зелье скорости.',
-    'Свой хвост': 'Закладывай широкие петли по периметру и оставляй коридор выхода. Призрачная вуаль спасает от хвоста!',
-    'Сапёр': 'Смотри на цифры вокруг клеток: 1–2 рядом означают край мины. После взрыва есть шанс дропа Пороха.',
-    'Тетрис': 'Держись в верхней половине поля — нижние 2 ряда скоро полностью заполнятся падающими блоками.',
-    'MS Paint': 'Не жди, пока чёрные стены отрежут угол — просто води курсором или пальцем, чтобы стирать их на ходу.',
+    'Стена арены': 'Жми поворот чуть заранее или получи портальную пушку из зеленого яблока',
+    'Свой хвост': 'Единственное что нельзя покороить никакими артефактами это твой собвственный хвост!',
+    'Сапёр': 'Старайся придерживаться безопастных клеток, держись подальше от цифр и бомб',
+    'Тетрис': 'Смотри наверх!.',
+    'MS Paint': 'Не давай себя окружить стирай линии своим же курсором(пальцем).',
     'Тайм-стоп': 'Во время остановки времени запоминай линии ножей и заранее отойди с траектории бетоноукладчика.',
-    'Тетрадь Смерти': 'Избегай подсвеченных клеток и не останавливайся на одном месте дольше пары секунд.',
-    'Внезапное бедствие': 'При молниях и метеоритах постоянно меняй вектор — не ходи по прямой через центр.',
-    'Зелёный катаклизм': 'Смотри на предупреждающие полосы: сначала уйди с обрушивающейся половины поля.',
+    'Тетрадь Смерти': 'Подбирай фальшивые имена и скрой свое настоящее!',
+    'Внезапное бедствие': 'Чтобы не умирать не теряй хп)',
+    'Зелёный катаклизм': 'не стой на месте будь на чеку!.',
     'Санс': 'В волне костей ищи просвет заранее, а от гастер-бластеров уходи перпендикулярно лучу.',
     'Минос Прайм': 'От рывков Миноса уходи вбок, а не назад — взрыв JUDGEMENT накрывает большой круг вокруг цели.',
     'Глаз Ктулху': 'Двигайся вдоль стен арены: Глаз сам будет влетать в них при рывках и терять ХП.',
@@ -881,10 +1071,12 @@
     'Реакторы и Орбиталка (Этап 3)': 'Не тяни с кнопкой детонатора: сначала добеги до неё через промежуток между огненными полосами.',
     'Рокочущий Рыцарь (Этап 4)': 'Двигайся короткими дугами, чтобы не запереть себя. Во 2-й части звёзды летят обратно — держи центр свободным!',
     'Змея 2 (Фаза 1)': 'Собирай серые яблоки по краям и сразу убегай, когда босс спавнит меч или лазер.',
-    'Змея 2 (Фаза 2)': 'Центр 24×24 выжигается — бегай по внешнему кольцу. Побеждай в «?»-миниигре, потом зажимай босса!',
-    'Змея 2 (Таран)': 'Чтобы сломать таран, подставься у реактора — лазер босса должен попасть именно в него.',
-    'Змея 2 (Погоня)': 'Не стой на месте в коридоре: собирай «?»-шары, чтобы сбить скорость и управление Змеи 2.',
-    'Змея 2 (Финальный шторм)': 'Береги Хроно-флакон и Призрачную вуаль на последние 25% стамины босса — там самые плотные волны!',
+    'Змея 2 (Фаза 2)': 'Центр 24×24 выжигается - бегай по внешнему кольцу. Побеждай в «?»-миниигре, потом бей босса!',
+    'Змея 2 (Таран)': 'Чтобы сломать таран, подставься у детонатора — лазер босса должен попасть именно в него.',
+    'Змея 2 (Погоня)': 'Не стой на месте в коридоре: собирай «?»-шары, чтобы сбить скорость и управление Красной Змеи.',
+    'Змея 2 (Финальный шторм)': 'Чем меньше стамины у Красной змеи тем отчаянее она будет пытаться убить тебя!',
+    'Пожиратель Богов': 'Целься в голову или хвост — броня тела режет урон! На бирюзовой фазе следи за крутыми поворотами, в лазерной уходи из сетки, на 65% и 25% берегись колец из портала.',
+    'Пожиратель Богов (Инфернум)': 'Не стой перед порталами — вылет идёт с серией рывков! Парируй голову Feedbacker-ом и плавь броню лазером Хоумлендера.',
   };
 
   const bestScoreEl = document.getElementById('best-score');
@@ -895,13 +1087,22 @@
   const finalScoreEl = document.getElementById('final-score');
   const finalBestEl = document.getElementById('final-best');
   const playBtn = document.getElementById('play-btn');
+  const loadSaveBtn = document.getElementById('load-save-btn');
+  const loadSaveMetaEl = document.getElementById('load-save-meta');
   const soundBtn = document.getElementById('sound-btn');
   const pauseBtn = document.getElementById('pause-btn');
   const pauseOverlay = document.getElementById('pause-overlay');
   const resumeBtn = document.getElementById('resume-btn');
+  const pauseLoadSaveBtn = document.getElementById('pause-load-save-btn');
   const adminPanel = document.getElementById('admin-panel');
+  const adminPanelTitleEl = document.getElementById('admin-panel-title');
   const adminCloseBtn = document.getElementById('admin-close-btn');
   const admGodBtn = document.getElementById('adm-god-btn');
+  const hwAdminBtn = document.getElementById('hw-admin-btn');
+  const adminPinOverlayEl = document.getElementById('admin-pin-overlay');
+  const adminPinDisplayEl = document.getElementById('admin-pin-display');
+  const adminPinErrEl = document.getElementById('admin-pin-err');
+  const adminPinCancelBtn = document.getElementById('admin-pin-cancel');
   const diffBadgeEl = document.getElementById('diff-badge');
   const settingsBtn = document.getElementById('settings-btn');
   const settingsOverlay = document.getElementById('settings-overlay');
@@ -938,6 +1139,7 @@
   const toggleSoundEl = document.getElementById('toggle-sound');
   const mobileControlsEl = document.getElementById('mobile-controls');
   const mobileContextHintEl = document.getElementById('mobile-context-hint');
+  const mobileDashBtn = document.getElementById('mobile-dash-btn');
   const mobilePauseBtn = document.getElementById('mobile-pause-btn');
 
   // Элементы нижнего ХУДа босса «ЗМЕЯ 2»
@@ -1025,11 +1227,15 @@
   const runLootLineEl = document.getElementById('run-loot-line');
   const overlayMenuBtn = document.getElementById('overlay-menu-btn');
   const volumeSliderEl = document.getElementById('volume-slider');
+  const volumeMinusBtn = document.getElementById('volume-minus-btn');
+  const volumePlusBtn = document.getElementById('volume-plus-btn');
   const volumeValEl = document.getElementById('volume-val');
   const zoomMinusBtn = document.getElementById('zoom-minus-btn');
   const zoomPlusBtn = document.getElementById('zoom-plus-btn');
   const zoomValEl = document.getElementById('zoom-val');
   const toggleCrtEl = document.getElementById('toggle-crt');
+  const toggleLowPerfEl = document.getElementById('toggle-low-perf');
+  const toggleMusicEl = document.getElementById('toggle-music');
   const keybindsGridEl = document.getElementById('keybinds-grid');
   const keybindsResetBtn = document.getElementById('keybinds-reset-btn');
   const themeGridEl = document.getElementById('theme-grid');
@@ -1078,6 +1284,29 @@
   const SPRITES = {
     sans: new Image(),
     gasterBlaster: new Image(),
+    playerGasterBlaster: new Image(),
+    crowbar: new Image(),
+    swoonFrame: new Image(),
+    saveStar: new Image(),
+    cosmicWorm: new Image(),
+    cosmiliteBar: new Image(),
+    dogHeadP1: new Image(),
+    dogHeadP1GlowCyan: new Image(),
+    dogHeadP1GlowPurple: new Image(),
+    dogBodyP1: new Image(),
+    dogBodyP1Glow: new Image(),
+    dogTailP1: new Image(),
+    dogTailP1GlowCyan: new Image(),
+    dogTailP1GlowPurple: new Image(),
+    dogHeadP2: new Image(),
+    dogHeadP2GlowCyan: new Image(),
+    dogHeadP2GlowPurple: new Image(),
+    dogBodyP2: new Image(),
+    dogBodyP2GlowCyan: new Image(),
+    dogBodyP2GlowPurple: new Image(),
+    dogTailP2: new Image(),
+    dogTailP2GlowCyan: new Image(),
+    dogTailP2GlowPurple: new Image(),
     minos: new Image(),
     minosKick: new Image(),
     minosCharge: new Image(),
@@ -1095,9 +1324,46 @@
     ptTitleCard: new Image(),
     ptPlayerSil: new Image(),
     ptBossSil: new Image(),
+    floweyOverworld: new Image(),
+    floweyEvil0: new Image(),
+    floweyEvil1: new Image(),
+    flowerGoodHeal: new Image(),
+    flowerGoodSpeed: new Image(),
+    flowerBadGrey: new Image(),
+    pvzZombieSheet: new Image(),
+    pvzConeSheet: new Image(),
+    pvzBucketSheet: new Image(),
+    pvzFootballSheet: new Image(),
+    pvzLawnmower: new Image(),
+    homelanderSheet: new Image(),
+    captchaMotos: Array.from({ length: 10 }, () => new Image()),
+    captchaDecoys: Array.from({ length: 12 }, () => new Image()),
   };
   SPRITES.sans.src = 'assets/sans.png';
   SPRITES.gasterBlaster.src = 'assets/gaster_blaster.png';
+  SPRITES.playerGasterBlaster.src = 'assets/weapon_gaster_blaster.png';
+  SPRITES.crowbar.src = 'assets/weapon_crowbar.png';
+  SPRITES.swoonFrame.src = 'assets/swoon_frame.png';
+  SPRITES.saveStar.src = 'assets/artifact_save_star.png';
+  SPRITES.cosmicWorm.src = 'assets/cosmic_worm.png';
+  SPRITES.cosmiliteBar.src = 'assets/cosmilite_bar.png';
+  SPRITES.dogHeadP1.src = 'assets/dog_head_p1.png';
+  SPRITES.dogHeadP1GlowCyan.src = 'assets/dog_head_p1_glow_cyan.png';
+  SPRITES.dogHeadP1GlowPurple.src = 'assets/dog_head_p1_glow_purple.png';
+  SPRITES.dogBodyP1.src = 'assets/dog_body_p1.png';
+  SPRITES.dogBodyP1Glow.src = 'assets/dog_body_p1_glow.png';
+  SPRITES.dogTailP1.src = 'assets/dog_tail_p1.png';
+  SPRITES.dogTailP1GlowCyan.src = 'assets/dog_tail_p1_glow_cyan.png';
+  SPRITES.dogTailP1GlowPurple.src = 'assets/dog_tail_p1_glow_purple.png';
+  SPRITES.dogHeadP2.src = 'assets/dog_head_p2.png';
+  SPRITES.dogHeadP2GlowCyan.src = 'assets/dog_head_p2_glow_cyan.png';
+  SPRITES.dogHeadP2GlowPurple.src = 'assets/dog_head_p2_glow_purple.png';
+  SPRITES.dogBodyP2.src = 'assets/dog_body_p2.png';
+  SPRITES.dogBodyP2GlowCyan.src = 'assets/dog_body_p2_glow_cyan.png';
+  SPRITES.dogBodyP2GlowPurple.src = 'assets/dog_body_p2_glow_purple.png';
+  SPRITES.dogTailP2.src = 'assets/dog_tail_p2.png';
+  SPRITES.dogTailP2GlowCyan.src = 'assets/dog_tail_p2_glow_cyan.png';
+  SPRITES.dogTailP2GlowPurple.src = 'assets/dog_tail_p2_glow_purple.png';
   SPRITES.minos.src = 'assets/minos_prime.png';
   SPRITES.minosKick.src = 'assets/minos_kick.png';
   SPRITES.minosCharge.src = 'assets/minos_charge.png';
@@ -1115,6 +1381,24 @@
   SPRITES.ptTitleCard.src = 'assets/pt_titlecard.jpg';
   SPRITES.ptPlayerSil.src = 'assets/pt_player_sil.png';
   SPRITES.ptBossSil.src = 'assets/pt_boss_sil.png';
+  SPRITES.floweyOverworld.src = 'assets/flowey_overworld.png';
+  SPRITES.floweyEvil0.src = 'assets/flowey_evil_0.png';
+  SPRITES.floweyEvil1.src = 'assets/flowey_evil_1.png';
+  SPRITES.flowerGoodHeal.src = 'assets/flower_good_heal.png';
+  SPRITES.flowerGoodSpeed.src = 'assets/flower_good_speed.png';
+  SPRITES.flowerBadGrey.src = 'assets/flower_bad_grey.png';
+  SPRITES.pvzZombieSheet.src = 'assets/pvz_zombie_sheet.png';
+  SPRITES.pvzConeSheet.src = 'assets/pvz_cone_sheet.png';
+  SPRITES.pvzBucketSheet.src = 'assets/pvz_bucket_sheet.png';
+  SPRITES.pvzFootballSheet.src = 'assets/pvz_football_sheet.png';
+  SPRITES.pvzLawnmower.src = 'assets/pvz_lawnmower.png';
+  SPRITES.homelanderSheet.src = 'assets/homelander_atlas.png';
+  SPRITES.captchaMotos.forEach((img, idx) => {
+    img.src = `assets/captcha_moto_${idx}.png`;
+  });
+  SPRITES.captchaDecoys.forEach((img, idx) => {
+    img.src = `assets/captcha_decoy_${idx}.png`;
+  });
 
   const S = {
     settings: null,
@@ -1128,9 +1412,13 @@
     greedPotionUntil: 0,
     fireResistUntil: 0,
     rewindTotemUntil: 0,
+    floweySpeedUntil: 0,
+    floweySpeedMult: 1,
     rewindAnchor: null,
     randomSpeedBoostUntil: 0,
     goldenHearts: 0,
+    cosmiliteAegisUntil: 0,
+    cosmiliteAuraTickAt: 0,
     riskPactActive: false,
     goldenShield: false,
     runStartedAt: 0,
@@ -1167,6 +1455,7 @@
     flashColor: '#ffffff',
     boardPurpleMix: 0,
     hearts: MAX_HEARTS,
+    hp: 100,
     invulnUntil: 0,
     healProgress: 0,
     healCombo: 1,
@@ -1189,11 +1478,21 @@
     minosEvent: null,
     eyeEvent: null,
     twinsEvent: null,
+    pvzEvent: null,
+    jcEvent: null,
+    homelanderEvent: null,
     blueBossBag: [],
     deathNote: null,
+    shadowCloneEvent: null,
+    sniperEvent: null,
+    midasEvent: null,
+    midasDeath: null,
     goldAttackBag: [],
     tetrisEvent: null,
     paintEvent: null,
+    glitchEvent: null,
+    wormEvent: null,
+    captchaEvent: null,
     redAttackBag: [],
     mousePos: null,
     randomEffect: null,
@@ -1228,9 +1527,13 @@
     pauseStartedAt: 0,
     godMode: false,
     adminUnlocked: false,
+    devAdminAuthed: false,
+    sandboxAdminUsed: false,
+    adminIsSandbox: false,
     adminSpeedMult: 1,
     konamiPos: 0,
     cutscene: null,
+    victoryCutscene: null,
   };
 
   bestScoreEl.textContent = String(S.bestScore);
@@ -1241,8 +1544,10 @@
       difficulty: 'normal',
       mobileControls: defaultMobile, // 'dpad' | 'swipe' | 'off'
       glowEffects: true,
+      lowPerfMode: false,
       screenShake: true,
       soundEnabled: true,
+      musicEnabled: true,
       sfxVolume: 0.85,
       zoom: 100,
       crtScanlines: true,
@@ -1271,8 +1576,10 @@
         difficulty: DIFFICULTIES[parsed.difficulty] ? parsed.difficulty : 'normal',
         mobileControls: mc,
         glowEffects: parsed.glowEffects !== false,
+        lowPerfMode: parsed.lowPerfMode === true,
         screenShake: parsed.screenShake !== false,
         soundEnabled: parsed.soundEnabled !== false,
+        musicEnabled: parsed.musicEnabled !== false,
         sfxVolume: Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 0.85,
         zoom: Number.isFinite(zm) ? Math.max(70, Math.min(130, Math.round(zm / 5) * 5)) : 100,
         crtScanlines: parsed.crtScanlines !== false,
@@ -1364,8 +1671,16 @@
     return now < S.greedPotionUntil;
   }
 
+  function isCosmiliteAegisActive(now = getGameNow()) {
+    return now < (S.cosmiliteAegisUntil || 0);
+  }
+
   function getMaxHearts() {
     return S.profile && S.profile.permMaxHearts === 4 ? 4 : MAX_HEARTS;
+  }
+
+  function getMaxHp() {
+    return getMaxHearts() === 4 ? 133 : 100;
   }
 
   function getDifficultyDropMult() {
@@ -1418,13 +1733,13 @@
   S.settings = loadSettings();
 
   const C = {
-    BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, CLASSIC_TICK_MS, CHAOS_TICK_MS, STORAGE_BEST_KEY, STORAGE_SETTINGS_KEY, STORAGE_ALCHEMY_KEY, STORAGE_PROFILE_KEY, STORAGE_ARTIFACTS_KEY, DIFFICULTIES, APPLE_TYPES, GREEN_BOARD, PURPLE_BOARD, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, FROZEN_BOARD, canvas, ctx, INGREDIENTS, POTION_RECIPES, ARTIFACTS, SNAKE_SKINS, ACHIEVEMENT_RARITIES, ACHIEVEMENTS, PRACTICE_TARGETS, BESTIARY_ENTRIES, DEFAULT_KEYBINDS, CONSOLE_THEMES, STAGE_TIPS, MAX_HEARTS, BOSS_XMIN, BOSS_XMAX, BOSS_YMIN, BOSS_YMAX, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_CENTER_XMIN, BOSS_CENTER_XMAX, BOSS_CENTER_YMIN, BOSS_CENTER_YMAX, GRAY_APPLE_TYPE, SPRITES,
+    BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, CLASSIC_TICK_MS, CHAOS_TICK_MS, STORAGE_BEST_KEY, STORAGE_SETTINGS_KEY, STORAGE_ALCHEMY_KEY, STORAGE_PROFILE_KEY, STORAGE_ARTIFACTS_KEY, STORAGE_SAVE_KEY, DIFFICULTIES, APPLE_TYPES, GREEN_BOARD, PURPLE_BOARD, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, FROZEN_BOARD, canvas, ctx, INGREDIENTS, POTION_RECIPES, ARTIFACTS, SNAKE_SKINS, ACHIEVEMENT_RARITIES, ACHIEVEMENTS, PRACTICE_TARGETS, BESTIARY_ENTRIES, DEFAULT_KEYBINDS, CONSOLE_THEMES, STAGE_TIPS, MAX_HEARTS, BOSS_XMIN, BOSS_XMAX, BOSS_YMIN, BOSS_YMAX, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_CENTER_XMIN, BOSS_CENTER_XMAX, BOSS_CENTER_YMIN, BOSS_CENTER_YMAX, GRAY_APPLE_TYPE, SPRITES,
   };
   const DOM = {
-    gameWrapper, boardFrame, phaseBadge, potionHudBarEl, eventTimerBadge, heartsDisplay, scoreEl, bestScoreEl, overlayEl, overlayTitleEl, overlayStatsEl, overlayHintEl, finalScoreEl, finalBestEl, playBtn, soundBtn, pauseBtn, pauseOverlay, resumeBtn, adminPanel, adminCloseBtn, admGodBtn, diffBadgeEl, settingsBtn, settingsOverlay, settingsCloseBtn, settingsDoneBtn, overlaySettingsBtn, overlayCraftBtn, craftReadyPillEl, craftOverlayEl, craftCloseBtn, craftIngredientsListEl, craftRecipesListEl, craftLoadoutSlotsEl, craftCauldronStatusEl, craftSlotsCounterEl, craftTabRecipesBtn, craftTabBagBtn, craftLeftRecipesView, craftLeftBagView, craftBagFullEl, craftFilterAvailBtn, craftPrevPageBtn, craftNextPageBtn, craftPageNumEl, craftIngHintEl, craftDetailNumEl, craftRecipeDetailEl, pauseSettingsBtn, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, mobileControlsEl, mobileContextHintEl, mobilePauseBtn, bossBarEl, bossAppleIconEl, bossScoreEl, bossBestScoreEl, bossHeartsDisplayEl, bossNameBadgeEl, bossPhaseBadgeEl, bossGoalPillEl, bossGoalLabelEl, bossGoalValEl, bossMeterWrapEl, bossMeterLabelEl, bossMeterFillEl, burnBadgeEl, mgOverlayEl, mgTitleEl, mgSubtitleEl, mgTimerEl, mgBodyEl, mgStatusEl, eventToastEl, eventToastDotEl, eventToastTitleEl, eventToastDescEl, healComboBadge, activeBuffsBarEl, stageBadgeEl, powerLedEl, handheldStatusEl, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, bestiaryCloseBtn, bestiaryListEl, bestiaryDetailEl, profileOverlayEl, profileCloseBtn, skinsListEl, achievementsListEl, profileStatsEl, practiceOverlayEl, practiceCloseBtn, practiceGridEl, practiceProgressEl, itemsOverlayEl, itemsCloseBtn, itemsOpenCraftBtn, itemsOpenArtifactsBtn, artifactsOverlayEl, artifactsCloseBtn, artifactsEddiValEl, artifactsRipperBoxEl, artifactsSlotsEl, artifactsGridEl, artifactHudBarEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, volumeSliderEl, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, keybindsGridEl, keybindsResetBtn, themeGridEl, eventHudBarEl, eventHudCatEl, eventHudNameEl, eventHudStatEl, tipStickerEl, tipStickerTitleEl, tipStickerBodyEl, tipStickerMetaEl, tipStickerCloseEl, overlayBestLineEl, overlayWinsLineEl, goldenShieldBadgeEl, riskPactBadgeEl, menuSnackBannerEl,
+    gameWrapper, boardFrame, phaseBadge, potionHudBarEl, eventTimerBadge, heartsDisplay, scoreEl, bestScoreEl, overlayEl, overlayTitleEl, overlayStatsEl, overlayHintEl, finalScoreEl, finalBestEl, playBtn, loadSaveBtn, loadSaveMetaEl, soundBtn, pauseBtn, pauseOverlay, resumeBtn, pauseLoadSaveBtn, adminPanel, adminPanelTitleEl, adminCloseBtn, admGodBtn, hwAdminBtn, adminPinOverlayEl, adminPinDisplayEl, adminPinErrEl, adminPinCancelBtn, diffBadgeEl, settingsBtn, settingsOverlay, settingsCloseBtn, settingsDoneBtn, overlaySettingsBtn, overlayCraftBtn, craftReadyPillEl, craftOverlayEl, craftCloseBtn, craftIngredientsListEl, craftRecipesListEl, craftLoadoutSlotsEl, craftCauldronStatusEl, craftSlotsCounterEl, craftTabRecipesBtn, craftTabBagBtn, craftLeftRecipesView, craftLeftBagView, craftBagFullEl, craftFilterAvailBtn, craftPrevPageBtn, craftNextPageBtn, craftPageNumEl, craftIngHintEl, craftDetailNumEl, craftRecipeDetailEl, pauseSettingsBtn, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, mobileControlsEl, mobileContextHintEl, mobileDashBtn, mobilePauseBtn, bossBarEl, bossAppleIconEl, bossScoreEl, bossBestScoreEl, bossHeartsDisplayEl, bossNameBadgeEl, bossPhaseBadgeEl, bossGoalPillEl, bossGoalLabelEl, bossGoalValEl, bossMeterWrapEl, bossMeterLabelEl, bossMeterFillEl, burnBadgeEl, mgOverlayEl, mgTitleEl, mgSubtitleEl, mgTimerEl, mgBodyEl, mgStatusEl, eventToastEl, eventToastDotEl, eventToastTitleEl, eventToastDescEl, healComboBadge, activeBuffsBarEl, stageBadgeEl, powerLedEl, handheldStatusEl, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, bestiaryCloseBtn, bestiaryListEl, bestiaryDetailEl, profileOverlayEl, profileCloseBtn, skinsListEl, achievementsListEl, profileStatsEl, practiceOverlayEl, practiceCloseBtn, practiceGridEl, practiceProgressEl, itemsOverlayEl, itemsCloseBtn, itemsOpenCraftBtn, itemsOpenArtifactsBtn, artifactsOverlayEl, artifactsCloseBtn, artifactsEddiValEl, artifactsRipperBoxEl, artifactsSlotsEl, artifactsGridEl, artifactHudBarEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, volumeSliderEl, volumeMinusBtn, volumePlusBtn, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, toggleLowPerfEl, toggleMusicEl, keybindsGridEl, keybindsResetBtn, themeGridEl, eventHudBarEl, eventHudCatEl, eventHudNameEl, eventHudStatEl, tipStickerEl, tipStickerTitleEl, tipStickerBodyEl, tipStickerMetaEl, tipStickerCloseEl, overlayBestLineEl, overlayWinsLineEl, goldenShieldBadgeEl, riskPactBadgeEl, menuSnackBannerEl,
   };
   const U = {
-    loadSettings, saveSettings, getDifficulty, setShadow, areApplesMuted, getGameNow, getWorldNow, getBossNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, getMaxHearts, getDifficultyDropMult, lerp, clamp, easeOutCubic, easeInOutCubic, mixRgb, distToSegment, pointToSegmentDist,
+    loadSettings, saveSettings, getDifficulty, setShadow, areApplesMuted, getGameNow, getWorldNow, getBossNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, isCosmiliteAegisActive, getMaxHearts, getMaxHp, getDifficultyDropMult, lerp, clamp, easeOutCubic, easeInOutCubic, mixRgb, distToSegment, pointToSegmentDist,
   };
   const Bake = (() => {
     const cache = new Map();

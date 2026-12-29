@@ -74,6 +74,7 @@
       deathCounts: {},
       seenEvents: [],
       clearedStages: [],
+      wonDifficulties: [],
     };
     try {
       const raw = localStorage.getItem(STORAGE_PROFILE_KEY);
@@ -85,7 +86,8 @@
       const achs = Array.isArray(p.achievements) ? p.achievements.filter((id) => ACHIEVEMENTS.some((a) => a.id === id)) : [];
       const seenSet = new Set(Array.isArray(p.seenEvents) ? p.seenEvents.filter((id) => typeof id === 'string') : []);
       const clearSet = new Set(Array.isArray(p.clearedStages) ? p.clearedStages.filter((id) => typeof id === 'string') : []);
-      // Ретроактивно выдаём заслуженные скины, если они не были сохранены раньше
+      const wonDiffSet = new Set(Array.isArray(p.wonDifficulties) ? p.wonDifficulties.filter((d) => typeof d === 'string') : []);
+      // Ретроактивно выдаём заслуженные скины и сложности, если они не были сохранены раньше
       const addSkin = (sid) => {
         if (SNAKE_SKINS.some((s) => s.id === sid) && !skins.includes(sid)) skins.push(sid);
       };
@@ -96,6 +98,9 @@
         if (Number(localStorage.getItem(C.STORAGE_BEST_KEY) || 0) >= 25) addSkin('cyber');
       } catch {}
       const wins = Math.max(0, Math.floor(Number(p.wins) || 0));
+      if (achs.includes('hell_pain')) wonDiffSet.add('pain');
+      if (achs.includes('hell_hell')) wonDiffSet.add('hell');
+      if (wins > 0 && wonDiffSet.size === 0) wonDiffSet.add('normal');
 
       // Мягкая миграция старых сохранений: если ачивки/победы уже есть — сохраняем доступ
       if (achs.includes('sans_clean')) { seenSet.add('sans'); clearSet.add('sans'); }
@@ -125,6 +130,7 @@
         deathCounts: p.deathCounts && typeof p.deathCounts === 'object' ? { ...p.deathCounts } : {},
         seenEvents: Array.from(seenSet),
         clearedStages: Array.from(clearSet),
+        wonDifficulties: Array.from(wonDiffSet),
       };
     } catch {
       return defaults;
@@ -145,12 +151,17 @@
     return Boolean(S.profile && Array.isArray(S.profile.clearedStages) && S.profile.clearedStages.includes(id));
   }
 
+  function hasNormalPlusWin() {
+    if (!S.profile || !Array.isArray(S.profile.wonDifficulties)) return false;
+    return S.profile.wonDifficulties.some((d) => ['normal', 'hard', 'pain', 'hell'].includes(d));
+  }
+
   function isPracticeUnlocked(target) {
     return isStageCleared(target);
   }
 
   function markEventSeen(id) {
-    if (S.isPractice || !S.profile || !id) return false;
+    if (S.isPractice || S.sandboxAdminUsed || !S.profile || !id) return false;
     if (!Array.isArray(S.profile.seenEvents)) S.profile.seenEvents = [];
     if (S.profile.seenEvents.includes(id)) return false;
     S.profile.seenEvents.push(id);
@@ -159,7 +170,7 @@
   }
 
   function recordStageClear(id, toastLabel = null) {
-    if (S.isPractice || !S.profile || !id) return false;
+    if (S.isPractice || S.sandboxAdminUsed || !S.profile || !id) return false;
     if (!Array.isArray(S.profile.seenEvents)) S.profile.seenEvents = [];
     if (!Array.isArray(S.profile.clearedStages)) S.profile.clearedStages = [];
     let changed = false;
@@ -258,7 +269,7 @@
   }
 
   function unlockSkin(id) {
-    if (S.isPractice || !S.profile) return false;
+    if (S.isPractice || S.sandboxAdminUsed || !S.profile) return false;
     const sk = SNAKE_SKINS.find((s) => s.id === id);
     if (!sk || S.profile.unlockedSkins.includes(id)) return false;
     S.profile.unlockedSkins.push(id);
@@ -275,8 +286,25 @@
     return true;
   }
 
+  const SAVE_BLOCKED_ACHS = new Set([
+    'hell_pain',
+    'hell_hell',
+    'boss_slayer',
+    'risk_champion',
+    'knight_survivor',
+    'reactor_master',
+    'sans_clean',
+    'eye_slayer',
+    'is_that_minos',
+    'terminal_velocity',
+    'rival',
+    'well_well_well',
+    'score_25',
+  ]);
+
   function unlockAchievement(id) {
-    if (S.isPractice || !S.profile) return false;
+    if (S.isPractice || S.sandboxAdminUsed || !S.profile) return false;
+    if (S.loadedFromSave && SAVE_BLOCKED_ACHS.has(id)) return false;
     const ach = ACHIEVEMENTS.find((a) => a.id === id);
     if (!ach || S.profile.achievements.includes(id)) return false;
 
@@ -297,6 +325,9 @@
   }
 
   function getCurrentDamageSource(fallback = 'Стена арены') {
+    if (S.dogBoss) {
+      return S.dogBoss.isInfernum ? 'Пожиратель Богов (Инфернум)' : 'Пожиратель Богов';
+    }
     if (S.snakeBoss) {
       if (S.snakeBoss.subState === 'phase3_3') return 'Змея 2 (Финальный шторм)';
       if (S.snakeBoss.subState === 'phase3_2') return 'Змея 2 (Погоня)';
@@ -309,21 +340,46 @@
     if (S.redGauntlet2) return 'Красная арена (Этап 2)';
     if (S.redGauntlet) return 'Красная арена (Этап 1)';
     if (S.twinsEvent) return 'Близнецы (Террария)';
+    if (S.pvzEvent) return 'Зомби (Plants vs. Zombies)';
+    if (S.jcEvent) return 'Judgement Cut End (Вергилий)';
+    if (S.homelanderEvent) return 'Хоумлендер (The Boys)';
     if (S.eyeEvent) return 'Глаз Ктулху';
     if (S.sansEvent) return 'Санс';
     if (S.minosEvent) return 'Минос Прайм';
     if (S.greenEvent) return 'Зелёный катаклизм';
-    if (S.disaster) return 'Внезапное бедствие';
+    if (S.disaster) {
+      if (S.disaster.kind === 'black_hole') return 'Чёрная дыра';
+      if (S.disaster.kind === 'rift') return 'Разлом землетрясения';
+      if (S.disaster.kind === 'flowey') return 'Флауи (Undertale)';
+      return 'Внезапное бедствие';
+    }
     if (S.timeStop) return 'Тайм-стоп';
     if (S.deathNote) return 'Тетрадь Смерти';
+    if (S.shadowCloneEvent) return 'Теневой клон';
+    if (S.sniperEvent) return 'Снайперский прицел';
+    if (S.midasEvent) return 'След Мидаса';
     if (S.minesweeper) return 'Сапёр';
     if (S.tetrisEvent) return 'Тетрис';
     if (S.paintEvent) return 'MS Paint';
+    if (S.glitchEvent) return 'Битые пиксели';
+    if (S.wormEvent) return 'Червь-вирус (BSOD)';
+    if (S.captchaEvent) return 'Google Капча';
     if (S.randomEffect) return 'Случайный хаос';
     return fallback;
   }
 
   function getActiveEventHudInfo(now = getWorldNow()) {
+    if (S.dogBoss) {
+      const w = S.dogBoss.mainWorm;
+      const mode = S.dogBoss.isInfernum ? 'ИНФЕРНУМ' : 'КАЛАМИТИ';
+      const hpTxt = w ? `${Math.ceil(w.hp)}/${w.maxHp} ХП` : '0';
+      return {
+        cat: 'СЕКРЕТНЫЙ БОСС',
+        name: `DoG · ${mode}`,
+        stat: S.dogBoss.secondWorm && S.dogBoss.secondWorm.hp > 0 ? `×2 ЧЕРВЯ · ${hpTxt}` : hpTxt,
+        color: S.dogBoss.isInfernum ? '#e11d48' : '#9333ea',
+      };
+    }
     if (S.snakeBoss) return null;
     const list = [];
 
@@ -351,6 +407,27 @@
       const rt = S.twinsEvent.ret.alive ? S.twinsEvent.ret.hp : 0;
       list.push({ cat: 'ЯБЛОКО ОТСЫЛОК', name: 'Близнецы', stat: `Спазм: ${sp} · Ретин: ${rt}`, color: '#16a34a' });
     }
+    if (S.pvzEvent) {
+      const rem = Math.max(0, (S.pvzEvent.duration - (getWorldNow() - S.pvzEvent.startTime)) / 1000);
+      list.push({ cat: 'ЯБЛОКО ОТСЫЛОК', name: 'Plants vs. Zombies', stat: `Волна · ${rem.toFixed(1)}с`, color: '#16a34a' });
+    }
+    if (S.jcEvent) {
+      list.push({
+        cat: 'ЯБЛОКО ОТСЫЛОК',
+        name: 'Judgement Cut End',
+        stat: `Волна ${Math.min(S.jcEvent.totalWaves, S.jcEvent.wave + 1)}/${S.jcEvent.totalWaves}`,
+        color: '#38bdf8',
+      });
+    }
+    if (S.homelanderEvent) {
+      const h = S.homelanderEvent;
+      list.push({
+        cat: 'ЯБЛОКО ОТСЫЛОК',
+        name: 'Хоумлендер',
+        stat: h.state === 'flex' ? 'УДАРЬ В ПОЗЕ!' : `HP ${h.hp}/${h.maxHp}`,
+        color: '#ef4444',
+      });
+    }
     if (S.eyeEvent) {
       list.push({ cat: 'ЯБЛОКО ОТСЫЛОК', name: 'Глаз Ктулху', stat: `HP ${S.eyeEvent.hp}/${S.eyeEvent.maxHp}`, color: '#dc2626' });
     }
@@ -362,14 +439,43 @@
       list.push({ cat: 'ЯБЛОКО ОТСЫЛОК', name: 'Минос Прайм', stat: `Атак: ${S.minosEvent.attacksLeft + 1}`, color: '#0891b2' });
     }
     if (S.disaster) {
-      const dMap = { meteors: 'Метеориты', lasers: 'Лазеры', spikes: 'Шипы', storm: 'Гроза', hail: 'Град' };
-      list.push({ cat: 'ФИОЛЕТОВОЕ ЯБЛОКО', name: dMap[S.disaster.kind] || 'Бедствие', stat: 'Уклоняйся!', color: '#9333ea' });
+      const dMap = {
+        meteors: 'Метеориты',
+        lasers: 'Лазеры',
+        spikes: 'Шипы',
+        storm: 'Гроза',
+        hail: 'Град',
+        black_hole: 'Чёрная дыра',
+        rift: 'Разлом',
+        flowey: 'Флауи',
+      };
+      let stat = 'Уклоняйся!';
+      if (S.disaster.kind === 'black_hole') {
+        stat = S.disaster.bhPhase === 'collapse_warn' || S.disaster.bhPhase === 'explode' ? 'Взрыв кольцом!' : 'Держись от воронки!';
+      } else if (S.disaster.kind === 'rift') {
+        stat = `Разлом ${Math.min(S.disaster.totalWaves || 1, (S.disaster.wave || 0) + 1)}/${S.disaster.totalWaves || 1}`;
+      } else if (S.disaster.kind === 'flowey') {
+        stat = 'Дружелюбные пули!';
+      }
+      list.push({ cat: 'ФИОЛЕТОВОЕ ЯБЛОКО', name: dMap[S.disaster.kind] || 'Бедствие', stat, color: '#9333ea' });
     }
     if (S.timeStop) {
       list.push({ cat: 'ЗОЛОТОЕ ЯБЛОКО', name: 'Тайм-стоп', stat: S.timeStop.phase === 'frozen' ? 'Время замерло!' : 'Ножи летят!', color: '#ca8a04' });
     }
     if (S.deathNote) {
       list.push({ cat: 'ЗОЛОТОЕ ЯБЛОКО', name: 'Тетрадь Смерти', stat: 'Не стой на клетке!', color: '#475569' });
+    }
+    if (S.shadowCloneEvent) {
+      const rem = Math.max(0, (S.shadowCloneEvent.duration - (getWorldNow() - S.shadowCloneEvent.startTime)) / 1000);
+      list.push({ cat: 'ЗОЛОТОЕ ЯБЛОКО', name: 'Теневой клон', stat: `Повторяет путь · ${rem.toFixed(1)}с`, color: '#475569' });
+    }
+    if (S.sniperEvent) {
+      const s = S.sniperEvent;
+      list.push({ cat: 'ЗОЛОТОЕ ЯБЛОКО', name: 'Снайпер', stat: `Выстрел ${Math.min(s.totalShots, s.shotsFired + 1)}/${s.totalShots}`, color: '#ca8a04' });
+    }
+    if (S.midasEvent) {
+      const rem = Math.max(0, (S.midasEvent.duration - (getWorldNow() - S.midasEvent.startTime)) / 1000);
+      list.push({ cat: 'ЗОЛОТОЕ ЯБЛОКО', name: 'След Мидаса', stat: `Смертельное золото · ${rem.toFixed(1)}с`, color: '#f59e0b' });
     }
     if (S.minesweeper) {
       list.push({ cat: 'КРАСНОЕ ЯБЛОКО', name: 'Сапёр', stat: 'Избегай мин!', color: '#dc2626' });
@@ -379,6 +485,28 @@
     }
     if (S.paintEvent) {
       list.push({ cat: 'КРАСНОЕ ЯБЛОКО', name: 'MS Paint', stat: 'Стирай стены!', color: '#334155' });
+    }
+    if (S.glitchEvent) {
+      list.push({
+        cat: 'КРАСНОЕ ЯБЛОКО',
+        name: 'Битые пиксели',
+        stat: `Волна ${Math.min(S.glitchEvent.totalWaves, S.glitchEvent.wave + 1)}/${S.glitchEvent.totalWaves}`,
+        color: '#ef4444',
+      });
+    }
+    if (S.wormEvent) {
+      const rem = Math.max(0, (S.wormEvent.duration - (getWorldNow() - S.wormEvent.startTime)) / 1000);
+      list.push({ cat: 'КРАСНОЕ ЯБЛОКО', name: 'Червь-вирус', stat: `BSOD · ${rem.toFixed(1)}с`, color: '#dc2626' });
+    }
+    if (S.captchaEvent) {
+      const c = S.captchaEvent;
+      const rem = c.phase === 'active' ? Math.max(0, (c.durationMs - (getWorldNow() - c.waveStartAt)) / 1000) : 0;
+      list.push({
+        cat: 'КРАСНОЕ ЯБЛОКО',
+        name: 'Google Капча',
+        stat: `Мотоциклы ${c.checkedCount}/${c.totalTargets} · ${rem.toFixed(1)}с`,
+        color: '#1a73e8',
+      });
     }
     if (S.randomEffect) {
       const fMap = { spinner: 'Крутилка', arena_pulse: 'Пульс арены', fake_apples: 'Фальшивки', world_rotate: 'Поворот мира', fog_sonar: 'Туман', pinball: 'Пинбол' };
@@ -405,6 +533,15 @@
     }
     // В остальное время нижняя панель ВСЕГДА видна, чтобы консоль не меняла размер
     eventHudBarEl.classList.remove('hidden');
+    if (S.state === 'victory_cutscene') {
+      if (eventHudCatEl) {
+        eventHudCatEl.textContent = 'ФИНАЛ';
+        eventHudCatEl.style.background = '#d97706';
+      }
+      if (eventHudNameEl) eventHudNameEl.textContent = 'ПОБЕДА!';
+      if (eventHudStatEl) eventHudStatEl.textContent = 'Змея 2 повержена!';
+      return;
+    }
     const info = S.state === 'playing' ? getActiveEventHudInfo(now) : null;
     if (!info) {
       if (eventHudCatEl) {
@@ -473,25 +610,39 @@
       else roomText = 'АРЕНА 2 · ВХОД';
       ledMode = 'red';
     }
-    if (S.currentRoom === 'boss' || S.currentRoom === 'final' || S.snakeBoss) {
+    if (S.dogBoss) {
+      roomText = S.dogBoss.isInfernum ? 'СИНЯЯ · DoG ИНФЕРНУМ' : 'СИНЯЯ · DoG';
+      ledMode = S.dogBoss.isInfernum ? 'red' : 'blue';
+    } else if (S.currentRoom === 'boss' || S.currentRoom === 'final' || S.snakeBoss) {
       if (S.snakeBoss && S.snakeBoss.subState === 'phase3_3') roomText = 'ФИНАЛ · ЗМЕЯ 2';
       else if (S.snakeBoss && S.snakeBoss.subState === 'phase3_2') roomText = 'ПОГОНЯ · 3.2';
       else if (S.snakeBoss && S.snakeBoss.subState === 'phase3_1') roomText = 'ЗМЕЯ 2 · ФАЗА 3.1';
       else if (S.snakeBoss && S.snakeBoss.subState === 'phase2') roomText = 'ЗМЕЯ 2 · ФАЗА 2';
+      else if (S.snake2DefeatedInRun) roomText = 'ПУТЬ К DoG';
       else roomText = 'ЗМЕЯ 2 · ФАЗА 1';
       ledMode = S.currentRoom === 'final' ? 'gold' : 'blue';
     }
-    if (S.state === 'won') {
+    if (S.state === 'won' || S.state === 'victory_cutscene') {
       roomText = 'ПОБЕДА!';
       ledMode = 'gold';
     }
+    if (S.loadedFromSave && (S.state === 'playing' || S.state === 'cutscene')) {
+      roomText = `⭐ SAVE · ${roomText}`;
+    }
 
     if (stageBadgeEl) stageBadgeEl.textContent = roomText;
+    const ledDisabled = Boolean(S.sandboxAdminUsed);
     if (powerLedEl) {
-      powerLedEl.className = 'led-dot led-' + ledMode;
+      powerLedEl.className = 'led-dot led-' + (ledDisabled ? 'off' : ledMode);
+    }
+    if (DOM.hwAdminBtn) {
+      const hasAdminAccess = Boolean(S.artifacts && S.artifacts.owned && S.artifacts.owned.includes('admin_access'));
+      DOM.hwAdminBtn.classList.toggle('hidden', !hasAdminAccess);
+      const isSandboxOpen = Boolean(DOM.adminPanel && !DOM.adminPanel.classList.contains('hidden') && S.adminIsSandbox);
+      DOM.hwAdminBtn.classList.toggle('active', Boolean(S.sandboxAdminUsed || isSandboxOpen));
     }
     if (handheldStatusEl) {
-      const modeLbl = S.isPractice ? 'PRACTICE CART' : S.riskPactActive ? 'RISK PACT ×1.5' : 'CHAOS CART v2.0';
+      const modeLbl = S.isPractice ? 'PRACTICE CART' : S.sandboxAdminUsed ? 'SANDBOX MODE' : S.riskPactActive ? 'RISK PACT ×1.5' : 'CHAOS CART v2.0';
       handheldStatusEl.textContent = modeLbl;
     }
     if (gameWrapper) {
@@ -755,6 +906,19 @@
       else if (target === 'boss_p2') Fn.startBossPhase2Direct(wNow);
       else if (target === 'boss_p3_1') Fn.startBossStage31Direct(wNow);
       else if (target === 'boss_p3_3') Fn.startBossStage33Direct(wNow);
+    } else if (target === 'dog') {
+      S.mainDoorOpen = true;
+      S.surviveDoorOpen = true;
+      S.snake2DefeatedInRun = true;
+      S.currentRoom = 'boss';
+      const len = Math.max(4, S.snake.length);
+      S.dir = { x: 1, y: 0 };
+      S.snake = Array.from({ length: len }, (_, i) => ({ x: 103 - i, y: 15 }));
+      S.prevSnake = S.snake.map((s) => ({ ...s }));
+      S.inputQueue = [];
+      S.camX = clamp((103 + 0.5) * S.cellSize, 84 * S.cellSize + CANVAS_W / 2, 124 * S.cellSize - CANVAS_W / 2);
+      S.camY = 15 * S.cellSize;
+      if (Fn.startDogBoss) Fn.startDogBoss(now, wNow);
     }
 
     syncHandheldChrome();
@@ -881,6 +1045,7 @@
     hasSeenEvent,
     hasSeenAny,
     isStageCleared,
+    hasNormalPlusWin,
     isPracticeUnlocked,
     markEventSeen,
     recordStageClear,

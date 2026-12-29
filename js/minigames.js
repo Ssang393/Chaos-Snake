@@ -265,13 +265,13 @@
       window.SnakeAudio.playMinigameWin();
       const maxH = U.getMaxHearts();
       if (opts.fullHeal) {
-        S.hearts = maxH;
+        if (Fn.healPlayerHp) Fn.healPlayerHp(U.getMaxHp ? U.getMaxHp() : 133);
+        else { S.hearts = maxH; Fn.updateHeartsUI(); }
         S.healProgress = 0;
-        Fn.updateHeartsUI();
         window.SnakeAudio.playMinecraftApple();
       } else if (opts.healOne) {
-        S.hearts = Math.min(maxH, S.hearts + 1);
-        Fn.updateHeartsUI();
+        if (Fn.healPlayerHearts) Fn.healPlayerHearts(1);
+        else { S.hearts = Math.min(maxH, S.hearts + 1); Fn.updateHeartsUI(); }
         window.SnakeAudio.playMinecraftApple();
       }
       const hx = S.snake[0] ? (S.snake[0].x + 0.5) * S.cellSize : 300;
@@ -1116,11 +1116,917 @@
     mgBodyEl.appendChild(box);
   }
 
+  // ===== 1. РУССКАЯ РУЛЕТКА (Buckshot Roulette) =====
+  function buildMiniRoulette(mg) {
+    mgTitleEl.textContent = '🔫 РУССКАЯ РУЛЕТКА';
+    mgSubtitleEl.textContent = 'Боевых и холостых видно заранее. Холостой в себя = ещё ход!';
+
+    const liveCount = Math.random() < 0.5 ? 2 : 3;
+    const shells = [];
+    for (let i = 0; i < 6; i++) shells.push(i < liveCount ? 'live' : 'blank');
+    for (let i = shells.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shells[i], shells[j]] = [shells[j], shells[i]];
+    }
+
+    let cursor = 0;
+    let locked = false;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'mg-stage-box';
+    const infoEl = document.createElement('div');
+    infoEl.className = 'mg-pill';
+    const cylEl = document.createElement('div');
+    cylEl.className = 'rl-chambers';
+    const logEl = document.createElement('div');
+    logEl.style.fontSize = '12px';
+    logEl.style.fontWeight = '700';
+    logEl.textContent = 'Твой ход: выбери цель!';
+
+    const btns = document.createElement('div');
+    btns.className = 'mg-row-btns';
+    const shootBossBtn = document.createElement('button');
+    shootBossBtn.type = 'button';
+    shootBossBtn.className = 'mg-btn';
+    shootBossBtn.textContent = '🔫 В Босса';
+    const shootSelfBtn = document.createElement('button');
+    shootSelfBtn.type = 'button';
+    shootSelfBtn.className = 'mg-btn';
+    shootSelfBtn.textContent = '🪞 В себя (доп. ход)';
+    btns.append(shootBossBtn, shootSelfBtn);
+    wrap.append(infoEl, cylEl, logEl, btns);
+    mgBodyEl.appendChild(wrap);
+
+    const render = () => {
+      const rem = shells.slice(cursor);
+      const rLive = rem.filter((s) => s === 'live').length;
+      const rBlank = rem.length - rLive;
+      infoEl.textContent = `В барабане: 🔴 Боевых ${rLive} · 🔵 Холостых ${rBlank}`;
+      cylEl.innerHTML = '';
+      shells.forEach((s, idx) => {
+        const dot = document.createElement('div');
+        dot.className = `rl-shell ${idx < cursor ? `spent ${s}` : ''}`;
+        dot.textContent = idx < cursor ? (s === 'live' ? '💥' : '○') : '?';
+        cylEl.appendChild(dot);
+      });
+    };
+    render();
+
+    const shoot = (target) => {
+      if (mg.resolved || locked || cursor >= shells.length) return;
+      const cur = shells[cursor++];
+      render();
+
+      if (cur === 'live') {
+        if (window.SnakeAudio.playSniperShot) window.SnakeAudio.playSniperShot('standard');
+        if (target === 'boss') {
+          resolveBossMinigame('win', '💥 БОЕВОЙ! Прямо в Красную Змею! (+1 ❤️)', { healOne: true });
+        } else {
+          resolveBossMinigame('fail', '💥 БОЕВОЙ В СЕБЯ! Красная Змея смеётся (-1 ❤️)', { damage: 1 });
+        }
+        return;
+      }
+
+      if (window.SnakeAudio.playMinigameClick) window.SnakeAudio.playMinigameClick();
+      if (cursor >= shells.length) {
+        resolveBossMinigame('win', '🎲 Патроны вышли — смелость вознаграждена!');
+        return;
+      }
+
+      if (target === 'self') {
+        logEl.textContent = '🔵 Холостой в себя! Дополнительный ход — бей!';
+      } else {
+        locked = true;
+        shootBossBtn.disabled = true;
+        shootSelfBtn.disabled = true;
+        logEl.textContent = '🔵 Холостой! Очередь Красной Змеи...';
+        setTimeout(() => {
+          if (!S.bossMinigame || mg.resolved || cursor >= shells.length) return;
+          const bossTarget = Math.random() < 0.7 ? 'player' : 'boss';
+          const bShell = shells[cursor++];
+          render();
+          if (bShell === 'live') {
+            if (window.SnakeAudio.playSniperShot) window.SnakeAudio.playSniperShot('standard');
+            if (bossTarget === 'player') {
+              resolveBossMinigame('fail', '💥 Босс выстрелил боевым в тебя! (-1 ❤️)', { damage: 1 });
+            } else {
+              resolveBossMinigame('win', '💥 Босс случайно подстрелил сам себя! (+1 ❤️)', { healOne: true });
+            }
+          } else {
+            if (window.SnakeAudio.playMinigameClick) window.SnakeAudio.playMinigameClick();
+            locked = false;
+            shootBossBtn.disabled = false;
+            shootSelfBtn.disabled = false;
+            if (cursor >= shells.length) {
+              resolveBossMinigame('win', '🎲 Обойма пуста — ты уцелел!');
+            } else {
+              logEl.textContent = '🔵 У босса щёлкнул холостой! Снова твой ход!';
+            }
+          }
+        }, 580);
+      }
+    };
+
+    shootBossBtn.addEventListener('click', () => shoot('boss'));
+    shootSelfBtn.addEventListener('click', () => shoot('self'));
+  }
+
+  // ===== 2. ДУЭЛЬ ДИКОГО ЗАПАДА (High Noon) =====
+  function buildMiniDuel(mg) {
+    mgTitleEl.textContent = '🤠 ДУЭЛЬ: HIGH NOON';
+    mgSubtitleEl.textContent = 'Жди сигнала «ОГОНЬ!» и нажми Пробел/кнопку быстрее босса!';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'mg-stage-box';
+    const arena = document.createElement('div');
+    arena.className = 'duel-arena';
+    const p1 = document.createElement('div');
+    p1.className = 'duel-fighter';
+    p1.textContent = '🐍';
+    const banner = document.createElement('div');
+    banner.className = 'duel-banner';
+    banner.textContent = 'ЖДИ...';
+    const p2 = document.createElement('div');
+    p2.className = 'duel-fighter';
+    p2.textContent = '🐲';
+    arena.append(p1, banner, p2);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mg-btn';
+    btn.textContent = '🔫 ВЫСТРЕЛИТЬ (ПРОБЕЛ)';
+    wrap.append(arena, btn);
+    mgBodyEl.appendChild(wrap);
+
+    const waitMs = 1500 + Math.random() * 2600;
+    const bossReactMs = mg.escapeStage > 0 ? 370 : 470;
+    let signaledAt = 0;
+
+    mg.onUpdate = (nowMs) => {
+      if (mg.resolved) return;
+      const el = nowMs - mg.startAt;
+      if (!signaledAt && el >= waitMs) {
+        signaledAt = nowMs;
+        banner.textContent = '🔥 ОГОНЬ!';
+        banner.classList.add('fire');
+        if (window.SnakeAudio.playSniperLock) window.SnakeAudio.playSniperLock();
+      } else if (signaledAt && nowMs - signaledAt >= bossReactMs) {
+        if (window.SnakeAudio.playSniperShot) window.SnakeAudio.playSniperShot('standard');
+        resolveBossMinigame('fail', '💥 Босс выхватил пушку быстрее! (-1 ❤️)', { damage: 1 });
+      }
+    };
+
+    const fire = () => {
+      if (mg.resolved) return;
+      if (!signaledAt) {
+        resolveBossMinigame('fail', '⚡ ФАЛЬСТАРТ! Стрелял до сигнала! (+ОЖОГ)', { burn: true });
+      } else {
+        const react = Math.round(mg.nowMs - signaledAt);
+        if (window.SnakeAudio.playSniperShot) window.SnakeAudio.playSniperShot('standard');
+        resolveBossMinigame('win', `🤠 БАХ! Реакция ${react} мс — быстрее босса! (+1 ❤️)`, { healOne: true });
+      }
+    };
+    btn.addEventListener('click', fire);
+    mg.onSpace = fire;
+  }
+
+  // ===== 3. РИТМ-НОТЫ (FNF Style) =====
+  function buildMiniRhythm(mg) {
+    mgTitleEl.textContent = '🎵 РИТМ-НОТЫ';
+    mgSubtitleEl.textContent = 'Жми стрелки ← ↓ ↑ → (или кнопки) в зоне цели! Набей 8 нот!';
+
+    const goal = 8;
+    let hits = 0;
+    const labels = ['←', '↓', '↑', '→'];
+    const colors = ['#f43f5e', '#38bdf8', '#22c55e', '#facc15'];
+
+    const wrap = document.createElement('div');
+    wrap.className = 'mg-stage-box';
+    const stat = document.createElement('div');
+    stat.className = 'mg-pill';
+    stat.textContent = `Попадания: 0 / ${goal}`;
+
+    const cvs = document.createElement('canvas');
+    cvs.width = 280;
+    cvs.height = 170;
+    cvs.className = 'rhythm-canvas';
+    const c2d = cvs.getContext('2d');
+
+    const keysRow = document.createElement('div');
+    keysRow.className = 'rhythm-keys';
+    const keyBtns = labels.map((lbl, lane) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rhythm-key';
+      b.textContent = lbl;
+      b.style.color = colors[lane];
+      keysRow.appendChild(b);
+      return b;
+    });
+
+    wrap.append(stat, cvs, keysRow);
+    mgBodyEl.appendChild(wrap);
+
+    const notes = [];
+    const targetY = 142;
+    const speed = mg.escapeStage > 0 ? 155 : 128;
+    let nextSpawn = mg.startAt + 250;
+
+    const triggerLane = (lane) => {
+      if (mg.resolved) return;
+      const idx = notes.findIndex((n) => !n.hit && n.lane === lane && Math.abs(n.y - targetY) <= 24);
+      const b = keyBtns[lane];
+      if (idx !== -1) {
+        notes[idx].hit = true;
+        hits++;
+        stat.textContent = `Попадания: ${hits} / ${goal}`;
+        if (window.SnakeAudio.playMinigameClick) window.SnakeAudio.playMinigameClick();
+        b.classList.add('hit');
+        setTimeout(() => b.classList.remove('hit'), 110);
+        if (hits >= goal) {
+          resolveBossMinigame('win', '🎵 ИДЕАЛЬНОЕ КОМБО! Ритм пройден!');
+        }
+      } else {
+        b.classList.add('miss');
+        setTimeout(() => b.classList.remove('miss'), 110);
+      }
+    };
+
+    keyBtns.forEach((b, lane) => b.addEventListener('click', () => triggerLane(lane)));
+    mg.onKey = (e) => {
+      const k = e.key;
+      if (k === 'ArrowLeft' || k === 'a' || k === 'A' || k === 'ф' || k === 'Ф') { triggerLane(0); return true; }
+      if (k === 'ArrowDown' || k === 's' || k === 'S' || k === 'ы' || k === 'Ы') { triggerLane(1); return true; }
+      if (k === 'ArrowUp' || k === 'w' || k === 'W' || k === 'ц' || k === 'Ц') { triggerLane(2); return true; }
+      if (k === 'ArrowRight' || k === 'd' || k === 'D' || k === 'в' || k === 'В') { triggerLane(3); return true; }
+      return false;
+    };
+
+    mg.onUpdate = (nowMs, dt) => {
+      if (nowMs >= nextSpawn && !mg.resolved) {
+        nextSpawn = nowMs + 480 + Math.random() * 240;
+        notes.push({ lane: Math.floor(Math.random() * 4), y: -14, hit: false });
+      }
+      c2d.clearRect(0, 0, cvs.width, cvs.height);
+      const colW = cvs.width / 4;
+      for (let i = 0; i < 4; i++) {
+        c2d.strokeStyle = 'rgba(148,163,184,0.16)';
+        c2d.strokeRect(i * colW, 0, colW, cvs.height);
+        c2d.strokeStyle = colors[i];
+        c2d.lineWidth = 2;
+        c2d.strokeRect(i * colW + 10, targetY - 12, colW - 20, 24);
+      }
+      for (let i = notes.length - 1; i >= 0; i--) {
+        const n = notes[i];
+        n.y += speed * dt;
+        if (n.hit || n.y > cvs.height + 20) {
+          notes.splice(i, 1);
+          continue;
+        }
+        const cx = n.lane * colW + colW / 2;
+        c2d.fillStyle = colors[n.lane];
+        c2d.beginPath();
+        c2d.roundRect(cx - 18, n.y - 10, 36, 20, 5);
+        c2d.fill();
+        c2d.fillStyle = '#0f172a';
+        c2d.font = 'bold 14px sans-serif';
+        c2d.textAlign = 'center';
+        c2d.fillText(labels[n.lane], cx, n.y + 5);
+      }
+    };
+  }
+
+  // ===== 4. МИНИ-АИМ (усложнённый: движущиеся цели) =====
+  function buildMiniAim(mg) {
+    mgTitleEl.textContent = '🎯 МИНИ-АИМ';
+    mgSubtitleEl.textContent = 'Сбей 10 движущихся мишеней 🎯! Черепа 💀 отнимают прогресс!';
+
+    const goal = 10;
+    let hits = 0;
+    const wrap = document.createElement('div');
+    wrap.className = 'mg-stage-box';
+    const stat = document.createElement('div');
+    stat.className = 'mg-pill';
+    stat.textContent = `Сбито: 0 / ${goal}`;
+    const field = document.createElement('div');
+    field.className = 'aim-field';
+    wrap.append(stat, field);
+    mgBodyEl.appendChild(wrap);
+
+    const targets = [];
+    const spawnOne = (isTrap) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = `aim-target ${isTrap ? 'trap' : 'good'}`;
+      el.style.width = isTrap ? '30px' : '26px';
+      el.style.height = isTrap ? '30px' : '26px';
+      el.style.fontSize = isTrap ? '15px' : '14px';
+      el.textContent = isTrap ? '💀' : '🎯';
+      const x = 24 + Math.random() * 292;
+      const y = 24 + Math.random() * 127;
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      const ang = Math.random() * Math.PI * 2;
+      const spd = isTrap ? 52 : (mg.escapeStage > 0 ? 96 : 74);
+      const obj = {
+        el,
+        isTrap,
+        x,
+        y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        until: mg.nowMs + (isTrap ? 2400 : 1280),
+      };
+      el.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (mg.resolved) return;
+        const i = targets.indexOf(obj);
+        if (i !== -1) targets.splice(i, 1);
+        el.remove();
+        if (isTrap) {
+          hits = Math.max(0, hits - 2);
+          if (window.SnakeAudio.playMinigameFail) window.SnakeAudio.playMinigameFail();
+          stat.textContent = `💀 Ловушка (-2)! Сбито: ${hits} / ${goal}`;
+        } else {
+          hits++;
+          if (window.SnakeAudio.playMinigameClick) window.SnakeAudio.playMinigameClick();
+          stat.textContent = `Сбито: ${hits} / ${goal}`;
+          if (hits >= goal) {
+            resolveBossMinigame('win', '🎯 СНАЙПЕРСКАЯ ТОЧНОСТЬ! Мишени сбиты!');
+          } else {
+            spawnOne(false);
+          }
+        }
+      });
+      field.appendChild(el);
+      targets.push(obj);
+    };
+
+    spawnOne(false);
+    spawnOne(false);
+    spawnOne(true);
+    spawnOne(true);
+    if (mg.escapeStage > 0) spawnOne(true);
+
+    mg.onUpdate = (nowMs, dt) => {
+      for (let i = targets.length - 1; i >= 0; i--) {
+        const t = targets[i];
+        if (nowMs >= t.until) {
+          const wasTrap = t.isTrap;
+          t.el.remove();
+          targets.splice(i, 1);
+          spawnOne(wasTrap);
+          continue;
+        }
+        t.x += t.vx * dt;
+        t.y += t.vy * dt;
+        if (t.x < 18 || t.x > 322) { t.vx = -t.vx; t.x = clamp(t.x, 18, 322); }
+        if (t.y < 18 || t.y > 157) { t.vy = -t.vy; t.y = clamp(t.y, 18, 157); }
+        t.el.style.left = `${t.x}px`;
+        t.el.style.top = `${t.y}px`;
+      }
+      if (targets.filter((t) => !t.isTrap).length < 2 && !mg.resolved) {
+        spawnOne(false);
+      }
+    };
+  }
+
+  // ===== 5. СЛОТ-МАШИНА 777 =====
+  function buildMiniSlots(mg) {
+    mgTitleEl.textContent = '🎰 СЛОТ-МАШИНА 777';
+    mgSubtitleEl.textContent = 'Останови 3 одинаковых значка или 2 семёрки 7️⃣! (Пробел/кнопка)';
+
+    const icons = ['7️⃣', '🍎', '💎', '🍒', '⚡'];
+    const wrap = document.createElement('div');
+    wrap.className = 'mg-stage-box';
+    const row = document.createElement('div');
+    row.className = 'slots-row';
+    const reels = [0, 1, 2].map(() => {
+      const d = document.createElement('div');
+      d.className = 'slot-reel';
+      d.textContent = icons[0];
+      row.appendChild(d);
+      return d;
+    });
+    const info = document.createElement('div');
+    info.className = 'mg-pill';
+    info.textContent = 'Останови барабан #1';
+    const stopBtn = document.createElement('button');
+    stopBtn.type = 'button';
+    stopBtn.className = 'mg-btn';
+    stopBtn.textContent = '⏹ СТОП (ПРОБЕЛ)';
+    wrap.append(row, info, stopBtn);
+    mgBodyEl.appendChild(wrap);
+
+    const locked = [false, false, false];
+    const vals = [0, 1, 2];
+    let activeIdx = 0;
+    let lastTick = 0;
+    let spinning = true;
+
+    const resetSpin = () => {
+      locked[0] = locked[1] = locked[2] = false;
+      reels.forEach((r) => r.classList.remove('locked'));
+      activeIdx = 0;
+      spinning = true;
+      info.textContent = 'Мимо! Крутим снова — останови #1';
+    };
+
+    mg.onUpdate = (nowMs) => {
+      if (!spinning || mg.resolved) return;
+      const stepMs = mg.escapeStage > 0 ? 155 : 195;
+      if (nowMs - lastTick >= stepMs) {
+        lastTick = nowMs;
+        for (let i = 0; i < 3; i++) {
+          if (!locked[i]) {
+            vals[i] = (vals[i] + 1 + i) % icons.length;
+            reels[i].textContent = icons[vals[i]];
+          }
+        }
+      }
+    };
+
+    const stopCurrent = () => {
+      if (mg.resolved || !spinning || activeIdx >= 3) return;
+      locked[activeIdx] = true;
+      reels[activeIdx].classList.add('locked');
+      if (window.SnakeAudio.playMinigameClick) window.SnakeAudio.playMinigameClick();
+      activeIdx++;
+
+      if (activeIdx < 3) {
+        info.textContent = `Останови барабан #${activeIdx + 1}`;
+        return;
+      }
+
+      spinning = false;
+      const res = vals.map((v) => icons[v]);
+      const allSame = res[0] === res[1] && res[1] === res[2];
+      const sevens = res.filter((x) => x === '7️⃣').length;
+      if (allSame && sevens === 3) {
+        resolveBossMinigame('win', '🎰 ДЖЕКПОТ 777! Полный хил! (+❤️❤️❤️)', { fullHeal: true });
+      } else if (allSame || sevens >= 2) {
+        resolveBossMinigame('win', `🎰 ВЫИГРЫШ! ${res.join(' ')} (+1 ❤️)`, { healOne: true });
+      } else {
+        if (window.SnakeAudio.playMinigameFail) window.SnakeAudio.playMinigameFail();
+        info.textContent = `Мимо (${res.join(' ')})... Повтор!`;
+        setTimeout(() => {
+          if (S.bossMinigame && !mg.resolved) resetSpin();
+        }, 420);
+      }
+    };
+
+    stopBtn.addEventListener('click', stopCurrent);
+    mg.onSpace = stopCurrent;
+  }
+
+  // ===== 6. СЕЙФ С КОДОМ (4 цифры из 1-6 + подсказка) =====
+  function buildMiniSafe(mg) {
+    mgTitleEl.textContent = '🔐 ВЗЛОМ СЕЙФА';
+    mgSubtitleEl.textContent = 'Подбери 4-значный код (цифры 1–6). Зелёный = верно, Жёлтый = не там!';
+
+    const digits = ['1', '2', '3', '4', '5', '6'];
+    const secret = Array.from({ length: 4 }, () => digits[Math.floor(Math.random() * digits.length)]);
+    const evalGuess = (g) => {
+      const res = ['miss', 'miss', 'miss', 'miss'];
+      const used = [false, false, false, false];
+      for (let i = 0; i < 4; i++) {
+        if (g[i] === secret[i]) {
+          res[i] = 'exact';
+          used[i] = true;
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        if (res[i] === 'exact') continue;
+        for (let j = 0; j < 4; j++) {
+          if (!used[j] && g[i] === secret[j]) {
+            res[i] = 'near';
+            used[j] = true;
+            break;
+          }
+        }
+      }
+      return res;
+    };
+
+    // Одна стартовая попытка-подсказка, чтобы точно успеть за 24с
+    const seedGuess = digits.slice().sort(() => Math.random() - 0.5).slice(0, 4);
+    const history = [{ guess: seedGuess, states: evalGuess(seedGuess) }];
+    if (history[0].states.every((s) => s === 'exact')) {
+      seedGuess[0] = digits.find((d) => d !== secret[0]);
+      history[0].states = evalGuess(seedGuess);
+    }
+
+    let current = [];
+    const wrap = document.createElement('div');
+    wrap.className = 'mg-stage-box';
+    const rowsEl = document.createElement('div');
+    rowsEl.className = 'safe-rows';
+    const padEl = document.createElement('div');
+    padEl.className = 'safe-pad';
+
+    const render = () => {
+      rowsEl.innerHTML = '';
+      history.slice(-4).forEach((row) => {
+        const rEl = document.createElement('div');
+        rEl.className = 'safe-row';
+        row.guess.forEach((ch, idx) => {
+          const cEl = document.createElement('div');
+          cEl.className = `safe-cell ${row.states[idx]}`;
+          cEl.textContent = ch;
+          rEl.appendChild(cEl);
+        });
+        rowsEl.appendChild(rEl);
+      });
+      const curRow = document.createElement('div');
+      curRow.className = 'safe-row';
+      for (let i = 0; i < 4; i++) {
+        const cEl = document.createElement('div');
+        cEl.className = 'safe-cell';
+        cEl.textContent = current[i] || '·';
+        curRow.appendChild(cEl);
+      }
+      rowsEl.appendChild(curRow);
+    };
+
+    const submit = () => {
+      if (mg.resolved || current.length < 4) return;
+      const g = current.slice();
+      const states = evalGuess(g);
+      history.push({ guess: g, states });
+      current = [];
+      render();
+      if (states.every((s) => s === 'exact')) {
+        resolveBossMinigame('win', `🔓 СЕЙФ ВСКРЫТ! Код: ${secret.join('')} (+1 ❤️)`, { healOne: true });
+      } else {
+        if (window.SnakeAudio.playMinigameClick) window.SnakeAudio.playMinigameClick();
+      }
+    };
+
+    const pushDigit = (d) => {
+      if (mg.resolved || current.length >= 4) return;
+      current.push(d);
+      if (window.SnakeAudio.playMinigameClick) window.SnakeAudio.playMinigameClick();
+      render();
+      if (current.length === 4) submit();
+    };
+
+    digits.forEach((d) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mg-btn safe-key';
+      b.textContent = d;
+      b.addEventListener('click', () => pushDigit(d));
+      padEl.appendChild(b);
+    });
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'mg-btn safe-key';
+    backBtn.textContent = '⌫';
+    backBtn.addEventListener('click', () => {
+      if (!mg.resolved && current.length > 0) {
+        current.pop();
+        render();
+      }
+    });
+    padEl.appendChild(backBtn);
+
+    wrap.append(rowsEl, padEl);
+    mgBodyEl.appendChild(wrap);
+    render();
+
+    mg.onKey = (e) => {
+      if (digits.includes(e.key)) { pushDigit(e.key); return true; }
+      if (e.key === 'Backspace') { if (current.length > 0) { current.pop(); render(); } return true; }
+      if (e.key === 'Enter' || e.key === ' ') { submit(); return true; }
+      return false;
+    };
+  }
+
+  // ===== 7. НАЙДИ ЛИШНИЙ =====
+  function buildMiniOddOne(mg) {
+    mgTitleEl.textContent = '👀 НАЙДИ ЛИШНИЙ';
+    mgSubtitleEl.textContent = 'Найди отличающийся значок на поле! 3 быстрых раунда!';
+
+    const pairs = [
+      ['🍎', '🍅'],
+      ['🐍', '🦎'],
+      ['💎', '🔷'],
+      ['😈', '👿'],
+      ['🌕', '🟡'],
+      ['🍓', '🍒'],
+    ];
+    let round = 0;
+    const totalRounds = 3;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'mg-stage-box';
+    const stat = document.createElement('div');
+    stat.className = 'mg-pill';
+    const grid = document.createElement('div');
+    grid.className = 'mg-tile-grid';
+    wrap.append(stat, grid);
+    mgBodyEl.appendChild(wrap);
+
+    const buildRound = () => {
+      const cols = round === 0 ? 4 : 5;
+      const rows = round === 0 ? 3 : 4;
+      const total = cols * rows;
+      const pair = pairs[(Math.floor(Math.random() * pairs.length) + round) % pairs.length];
+      const oddIdx = Math.floor(Math.random() * total);
+      stat.textContent = `Раунд ${round + 1} / ${totalRounds}`;
+      grid.style.gridTemplateColumns = `repeat(${cols}, 44px)`;
+      grid.innerHTML = '';
+
+      for (let i = 0; i < total; i++) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'mg-tile-btn';
+        b.textContent = i === oddIdx ? pair[1] : pair[0];
+        b.addEventListener('click', () => {
+          if (mg.resolved) return;
+          if (i === oddIdx) {
+            round++;
+            if (window.SnakeAudio.playMinigameClick) window.SnakeAudio.playMinigameClick();
+            if (round >= totalRounds) {
+              resolveBossMinigame('win', '👁️ ЗОРКИЙ ГЛАЗ! Все отличия найдены!');
+            } else {
+              buildRound();
+            }
+          } else {
+            if (window.SnakeAudio.playMinigameFail) window.SnakeAudio.playMinigameFail();
+            b.classList.add('bad-card');
+            mg.startAt -= 700; // небольшой штраф времени за промах
+          }
+        });
+        grid.appendChild(b);
+      }
+    };
+    buildRound();
+  }
+
+  // ===== 8. БЫСТРОЕ МЕМОРИ =====
+  function buildMiniMemory(mg) {
+    mgTitleEl.textContent = '🃏 БЫСТРОЕ МЕМОРИ';
+    mgSubtitleEl.textContent = 'Запомни 4 золотых яблока 🍎 и не открой бомбы 💣!';
+
+    const cards = ['🍎', '🍎', '🍎', '🍎', '💣', '💣', '🛡️', '🛡️', '🪙', '🪙', '🍀', '🍀'];
+    for (let i = cards.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [cards[i], cards[j]] = [cards[j], cards[i]];
+    }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'mg-stage-box';
+    const stat = document.createElement('div');
+    stat.className = 'mg-pill';
+    stat.textContent = 'Запоминай расположение...';
+    const grid = document.createElement('div');
+    grid.className = 'mg-tile-grid';
+    grid.style.gridTemplateColumns = 'repeat(4, 48px)';
+    wrap.append(stat, grid);
+    mgBodyEl.appendChild(wrap);
+
+    let revealed = true;
+    let foundGold = 0;
+    const opened = Array(12).fill(false);
+
+    const btns = cards.map((sym, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mg-tile-btn';
+      b.style.width = '48px';
+      b.textContent = sym;
+      b.addEventListener('click', () => {
+        if (mg.resolved || revealed || opened[idx]) return;
+        opened[idx] = true;
+        b.classList.remove('hidden-card');
+        b.textContent = sym;
+        if (sym === '💣') {
+          b.classList.add('bad-card');
+          if (window.SnakeAudio.playExplosion) window.SnakeAudio.playExplosion(false);
+          resolveBossMinigame('fail', '💣 БУМ! Открыл бомбу в памяти! (-1 ❤️)', { damage: 1 });
+        } else if (sym === '🍎') {
+          b.classList.add('good-card');
+          foundGold++;
+          if (window.SnakeAudio.playMinigameClick) window.SnakeAudio.playMinigameClick();
+          stat.textContent = `Найдено яблок: ${foundGold} / 4`;
+          if (foundGold >= 4) {
+            resolveBossMinigame('win', '🧠 ОТЛИЧНАЯ ПАМЯТЬ! Все 4 яблока найдены!');
+          }
+        } else {
+          if (window.SnakeAudio.playMinigameClick) window.SnakeAudio.playMinigameClick();
+        }
+      });
+      grid.appendChild(b);
+      return b;
+    });
+
+    const peekMs = mg.escapeStage > 0 ? 1500 : 1900;
+    mg.onUpdate = (nowMs) => {
+      if (revealed && nowMs - mg.startAt >= peekMs) {
+        revealed = false;
+        stat.textContent = 'Открой все 4 🍎 (найдено: 0/4)';
+        btns.forEach((b) => {
+          b.classList.add('hidden-card');
+          b.textContent = '?';
+        });
+      }
+    };
+  }
+
+  // ===== 9. МИНИ-РАННЕР (Dino-Змейка) =====
+  function buildMiniRunner(mg) {
+    mgTitleEl.textContent = '🦖 МИНИ-РАННЕР';
+    mgSubtitleEl.textContent = 'Прыгай через шипы на Пробел или кликом! Выживи 10 секунд!';
+    mg.winOnTimeout = true;
+    mg.winOnTimeoutMsg = '🦖 КРАСАВА! Все препятствия пройдены!';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'mg-stage-box';
+    const stat = document.createElement('div');
+    stat.className = 'mg-pill';
+    stat.textContent = 'Пробел / Клик = Прыжок!';
+
+    const cvs = document.createElement('canvas');
+    cvs.width = 400;
+    cvs.height = 140;
+    cvs.className = 'runner-canvas';
+    const c2d = cvs.getContext('2d');
+
+    const jumpBtn = document.createElement('button');
+    jumpBtn.type = 'button';
+    jumpBtn.className = 'mg-btn';
+    jumpBtn.textContent = '⬆️ ПРЫГНУТЬ (ПРОБЕЛ)';
+    wrap.append(stat, cvs, jumpBtn);
+    mgBodyEl.appendChild(wrap);
+
+    const groundY = 112;
+    const px = 64;
+    let py = groundY;
+    let vy = 0;
+    const speed = mg.escapeStage > 0 ? 295 : 252;
+    const spikes = [];
+    let nextSpawn = mg.startAt + 520;
+
+    const jump = () => {
+      if (mg.resolved) return;
+      if (py >= groundY - 2) {
+        vy = -420;
+        if (window.SnakeAudio.playMinigameClick) window.SnakeAudio.playMinigameClick();
+      }
+    };
+    jumpBtn.addEventListener('click', jump);
+    cvs.addEventListener('click', jump);
+    mg.onSpace = jump;
+    mg.onKey = (e) => {
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === 'ц' || e.key === 'Ц') {
+        jump();
+        return true;
+      }
+      return false;
+    };
+
+    mg.onUpdate = (nowMs, dt) => {
+      if (mg.resolved) return;
+      const el = (nowMs - mg.startAt) / 1000;
+      stat.textContent = `Продержался: ${el.toFixed(1)} / 10.0с`;
+      if (el >= 10.0) {
+        resolveBossMinigame('win', '🦖 КРАСАВА! Все шипы перепрыгнуты!');
+        return;
+      }
+
+      vy += 1460 * dt;
+      py = Math.min(groundY, py + vy * dt);
+      if (py >= groundY) vy = 0;
+
+      if (nowMs >= nextSpawn) {
+        nextSpawn = nowMs + (mg.escapeStage > 0 ? 540 : 620) + Math.random() * 340;
+        const r = Math.random();
+        if (r < 0.28 && el > 2.0) {
+          // Летящий верхний шип-лезвие: перепрыгнуть нельзя, надо пробежать снизу!
+          spikes.push({ kind: 'fly', x: cvs.width + 20, y: groundY - 34, w: 28, h: 16 });
+        } else if (r < 0.62) {
+          // Двойной шип
+          spikes.push({ kind: 'ground', x: cvs.width + 20, w: 18, h: 26 });
+          spikes.push({ kind: 'ground', x: cvs.width + 40, w: 18, h: 24 });
+        } else {
+          // Высокий одиночный кристалл
+          spikes.push({ kind: 'ground', x: cvs.width + 20, w: 22, h: 32 });
+        }
+      }
+
+      c2d.clearRect(0, 0, cvs.width, cvs.height);
+      c2d.fillStyle = '#334155';
+      c2d.fillRect(0, groundY + 12, cvs.width, 4);
+
+      // Змейка-бегун
+      c2d.fillStyle = '#22c55e';
+      c2d.beginPath();
+      c2d.roundRect(px - 22, py - 12, 24, 14, 4);
+      c2d.fill();
+      c2d.fillStyle = '#4ade80';
+      c2d.beginPath();
+      c2d.arc(px + 6, py - 6, 11, 0, Math.PI * 2);
+      c2d.fill();
+      c2d.fillStyle = '#0f172a';
+      c2d.fillRect(px + 9, py - 9, 4, 4);
+
+      for (let i = spikes.length - 1; i >= 0; i--) {
+        const sp = spikes[i];
+        sp.x -= speed * dt;
+        if (sp.x < -40) {
+          spikes.splice(i, 1);
+          continue;
+        }
+        if (sp.kind === 'fly') {
+          c2d.fillStyle = '#f97316';
+          c2d.beginPath();
+          c2d.roundRect(sp.x - sp.w / 2, sp.y - sp.h / 2, sp.w, sp.h, 4);
+          c2d.fill();
+          c2d.fillStyle = '#fef08a';
+          c2d.fillRect(sp.x - sp.w / 2 + 4, sp.y - 2, sp.w - 8, 4);
+
+          if (Math.abs(sp.x - px) < sp.w * 0.44 + 8 && Math.abs((py - 6) - sp.y) < sp.h * 0.5 + 8) {
+            resolveBossMinigame('fail', '💥 ВРЕЗАЛСЯ В ВЕРХНИЙ ДРОН! (-1 ❤️)', { damage: 1 });
+            return;
+          }
+        } else {
+          const topY = groundY + 12 - sp.h;
+          c2d.fillStyle = '#ef4444';
+          c2d.beginPath();
+          c2d.moveTo(sp.x - sp.w / 2, groundY + 12);
+          c2d.lineTo(sp.x, topY);
+          c2d.lineTo(sp.x + sp.w / 2, groundY + 12);
+          c2d.closePath();
+          c2d.fill();
+
+          if (Math.abs(sp.x - px) < sp.w * 0.42 + 8 && py + 10 > topY + 4) {
+            resolveBossMinigame('fail', '💥 НАТКНУЛСЯ НА ШИП! Красная Змея смеётся (-1 ❤️)', { damage: 1 });
+            return;
+          }
+        }
+      }
+    };
+  }
+
+  // ===== 10. ПЕРЕТЯГИВАНИЕ КАНАТА =====
+  function buildMiniTug(mg) {
+    mgTitleEl.textContent = '💪 ПЕРЕТЯГИВАНИЕ КАНАТА';
+    mgSubtitleEl.textContent = 'Кликай или жми ПРОБЕЛ изо всех сил, перетяни канат к себе!';
+
+    let pos = 44; // 0 = босс слева, 100 = игрок справа
+    const pullForce = mg.escapeStage > 0 ? 30.5 : 25.5;
+
+    const wrap = document.createElement('div');
+    wrap.className = 'mg-stage-box';
+    const heads = document.createElement('div');
+    heads.style.cssText = 'width:100%;display:flex;justify-content:space-between;font-weight:800;font-size:13px;';
+    heads.innerHTML = '<span>🐲 Красная Змея</span><span>🐍 Ты</span>';
+
+    const bar = document.createElement('div');
+    bar.className = 'tug-bar';
+    const knot = document.createElement('div');
+    knot.className = 'tug-knot';
+    knot.style.left = `${pos}%`;
+    bar.appendChild(knot);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mg-btn';
+    btn.textContent = '💪 ТЯНУТЬ! (ПРОБЕЛ / КЛИК)';
+    wrap.append(heads, bar, btn);
+    mgBodyEl.appendChild(wrap);
+
+    const tug = () => {
+      if (mg.resolved) return;
+      pos = Math.min(100, pos + 6.6);
+      knot.style.left = `${pos}%`;
+      if (window.SnakeAudio.playMinigameClick) window.SnakeAudio.playMinigameClick();
+      if (pos >= 95) {
+        resolveBossMinigame('win', '💪 ЧИСТАЯ СИЛА! Перетянул Красную Змею! (+1 ❤️)', { healOne: true });
+      }
+    };
+    btn.addEventListener('click', tug);
+    mg.onSpace = tug;
+
+    mg.onUpdate = (_nowMs, dt) => {
+      if (mg.resolved) return;
+      pos = Math.max(0, pos - pullForce * dt);
+      knot.style.left = `${pos}%`;
+      if (pos <= 5) {
+        resolveBossMinigame('fail', '🐲 БОСС ПЕРЕТЯНУЛ КАНАТ! (+ОЖОГ)', { burn: true });
+      }
+    };
+  }
+
   function startBossMinigame(forcedKind = null, escapeStage = 0) {
     if (!mgOverlayEl) return;
     if (!forcedKind) {
       if (S.minigameBag.length === 0) {
-        S.minigameBag = ['chess', 'd20', 'tictactoe', 'timing', 'blackjack', 'cups', 'bomb', 'dilemma'];
+        S.minigameBag = [
+          'chess', 'd20', 'tictactoe', 'timing', 'blackjack', 'cups', 'bomb', 'dilemma',
+          'roulette', 'duel', 'rhythm', 'aim', 'slots', 'safe', 'oddone', 'memory', 'runner', 'tug',
+        ];
         for (let i = S.minigameBag.length - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [S.minigameBag[i], S.minigameBag[j]] = [S.minigameBag[j], S.minigameBag[i]];
@@ -1129,7 +2035,10 @@
     }
     const kind = forcedKind || S.minigameBag.pop();
     const nowMs = performance.now() - S.totalPausedMs;
-    const durMap = { chess: 20000, bomb: 19000, blackjack: 22000, d20: 12000, tictactoe: 18000, timing: 14000, cups: 14000, dilemma: 14000 };
+    const durMap = {
+      chess: 20000, bomb: 19000, blackjack: 22000, d20: 12000, tictactoe: 18000, timing: 14000, cups: 14000, dilemma: 14000,
+      roulette: 18000, duel: 12000, rhythm: 18000, aim: 14000, slots: 15000, safe: 24000, oddone: 14000, memory: 17000, runner: 11200, tug: 11000,
+    };
     const durMult = escapeStage > 0 ? Math.max(0.56, 1 - escapeStage * 0.06) : 1;
 
     S.minigameResumeFreezeUntil = 0;
@@ -1148,6 +2057,9 @@
       resolveOpts: {},
       onUpdate: null,
       onSpace: null,
+      onKey: null,
+      winOnTimeout: false,
+      winOnTimeoutMsg: '',
     };
 
     mgBodyEl.innerHTML = '';
@@ -1164,6 +2076,16 @@
     else if (kind === 'cups') buildMiniCups(S.bossMinigame);
     else if (kind === 'bomb') buildMiniBomb(S.bossMinigame);
     else if (kind === 'dilemma') buildMiniDilemma(S.bossMinigame);
+    else if (kind === 'roulette') buildMiniRoulette(S.bossMinigame);
+    else if (kind === 'duel') buildMiniDuel(S.bossMinigame);
+    else if (kind === 'rhythm') buildMiniRhythm(S.bossMinigame);
+    else if (kind === 'aim') buildMiniAim(S.bossMinigame);
+    else if (kind === 'slots') buildMiniSlots(S.bossMinigame);
+    else if (kind === 'safe') buildMiniSafe(S.bossMinigame);
+    else if (kind === 'oddone') buildMiniOddOne(S.bossMinigame);
+    else if (kind === 'memory') buildMiniMemory(S.bossMinigame);
+    else if (kind === 'runner') buildMiniRunner(S.bossMinigame);
+    else if (kind === 'tug') buildMiniTug(S.bossMinigame);
   }
 
   function updateBossMinigame(nowMs, dt) {
@@ -1175,11 +2097,15 @@
       const rem = Math.max(0, (mg.duration - (nowMs - mg.startAt)) / 1000);
       mgTimerEl.textContent = `${rem.toFixed(1)}с`;
       if (mg.onUpdate) mg.onUpdate(nowMs, dt);
-      if (rem <= 0) {
-        resolveBossMinigame('fail', '⏱️ ВРЕМЯ ВЫШЛО! Красная Змея наказывает (+ОЖОГ)!', {
-          damage: mg.kind === 'bomb' || mg.kind === 'd20' ? 1 : 0,
-          burn: true,
-        });
+      if (!mg.resolved && rem <= 0) {
+        if (mg.winOnTimeout) {
+          resolveBossMinigame('win', mg.winOnTimeoutMsg || '🏆 УСПЕХ! Дожил до конца!');
+        } else {
+          resolveBossMinigame('fail', '⏱️ ВРЕМЯ ВЫШЛО! Красная Змея наказывает (+ОЖОГ)!', {
+            damage: mg.kind === 'bomb' || mg.kind === 'd20' ? 1 : 0,
+            burn: true,
+          });
+        }
       }
     } else if (nowMs >= mg.closeAt) {
       const outcome = mg.outcome;
@@ -1260,5 +2186,5 @@
     }
   });
 
-  Object.assign(Fn, { buildChessPieceSvg, chessInBounds, getChessPseudoMoves, isChessKingInCheck, applyChessMove, getChessLegalMoves, isChessCheckmate, closeBossMinigame, resolveBossMinigame, buildMiniChess, buildMiniD20, buildMiniTTT, buildMiniTiming, buildMiniBlackjack, buildMiniCups, buildMiniBomb, buildMiniDilemma, startBossMinigame, updateBossMinigame });
+  Object.assign(Fn, { buildChessPieceSvg, chessInBounds, getChessPseudoMoves, isChessKingInCheck, applyChessMove, getChessLegalMoves, isChessCheckmate, closeBossMinigame, resolveBossMinigame, buildMiniChess, buildMiniD20, buildMiniTTT, buildMiniTiming, buildMiniBlackjack, buildMiniCups, buildMiniBomb, buildMiniDilemma, buildMiniRoulette, buildMiniDuel, buildMiniRhythm, buildMiniAim, buildMiniSlots, buildMiniSafe, buildMiniOddOne, buildMiniMemory, buildMiniRunner, buildMiniTug, startBossMinigame, updateBossMinigame });
 })(window.SnakeApp);

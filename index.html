@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@500;700;800&family=JetBrains+Mono:wght@600;700&family=Press+Start+2P&family=Rubik:wght@600;700;800&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Cormorant+Garamond:wght@600;700&family=Inter:wght@500;700;800&family=JetBrains+Mono:wght@600;700&family=Michroma&family=Press+Start+2P&family=Rubik:wght@600;700&family=Syncopate:wght@400;700&display=swap"
     rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -99,20 +99,6 @@
                 <polygon points="6 4 20 12 6 20 6 4" />
               </svg>
             </button>
-            <button id="sound-btn" class="icon-btn" type="button" title="Звук" aria-label="Переключить звук">
-              <svg class="sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-              </svg>
-              <svg class="sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                <line x1="23" y1="9" x2="17" y2="15" />
-                <line x1="17" y1="9" x2="23" y2="15" />
-              </svg>
-            </button>
           </div>
         </header>
 
@@ -156,6 +142,10 @@
               <p class="gba-sub">Нажмите P, Esc или выберите действие</p>
               <div class="pause-actions">
                 <button id="resume-btn" class="gba-btn go" type="button">▸ ПРОДОЛЖИТЬ</button>
+                <button id="pause-load-save-btn" class="gba-btn save-btn hidden" type="button">
+                  <img class="save-btn-icon" src="assets/artifact_save_star.png" alt=""/>
+                  <span>К SAVE-ТОЧКЕ</span>
+                </button>
                 <div class="gba-btn-pair">
                   <button id="pause-restart-btn" class="gba-btn" type="button">↻ Рестарт [R]</button>
                   <button id="pause-settings-btn" class="gba-btn" type="button">⚙ Настройки</button>
@@ -208,13 +198,14 @@
                 </div>
 
                 <div class="settings-toggles">
-                  <label class="toggle-row volume-row">
-                    <span>🔊 Громкость SFX</span>
-                    <span class="volume-ctrl">
-                      <input id="volume-slider" type="range" min="0" max="100" value="85" />
-                      <strong id="volume-val">85%</strong>
+                  <div class="toggle-row volume-row zoom-row">
+                    <span>🔊 Громкость звука</span>
+                    <span class="zoom-ctrl">
+                      <button id="volume-minus-btn" type="button" class="zoom-step-btn" aria-label="Тише">−</button>
+                      <strong id="volume-val" class="zoom-val" title="Нажми для сброса на 85%">85%</strong>
+                      <button id="volume-plus-btn" type="button" class="zoom-step-btn" aria-label="Громче">+</button>
                     </span>
-                  </label>
+                  </div>
                   <div class="toggle-row volume-row zoom-row">
                     <span>🔎 Приближение камеры</span>
                     <span class="zoom-ctrl">
@@ -224,13 +215,18 @@
                     </span>
                   </div>
                   <label class="toggle-row">
-                    <span>📺 CRT Сканлайны</span>
+                    <span>📺 Полоски экрана (CRT)</span>
                     <input id="toggle-crt" type="checkbox" checked />
                     <span class="toggle-switch"></span>
                   </label>
                   <label class="toggle-row">
-                    <span>✨ Эффекты свечения (Glow)</span>
+                    <span>✨ Неоновое свечение</span>
                     <input id="toggle-glow" type="checkbox" checked />
+                    <span class="toggle-switch"></span>
+                  </label>
+                  <label class="toggle-row" title="Убирает лишние частицы, свечение и эффекты для максимального FPS">
+                    <span>⚡ Режим слабых устройств</span>
+                    <input id="toggle-low-perf" type="checkbox" />
                     <span class="toggle-switch"></span>
                   </label>
                   <label class="toggle-row">
@@ -241,6 +237,11 @@
                   <label class="toggle-row">
                     <span>🔔 Звуковые эффекты</span>
                     <input id="toggle-sound" type="checkbox" checked />
+                    <span class="toggle-switch"></span>
+                  </label>
+                  <label class="toggle-row">
+                    <span>🎵 Музыка</span>
+                    <input id="toggle-music" type="checkbox" checked />
                     <span class="toggle-switch"></span>
                   </label>
                 </div>
@@ -503,6 +504,11 @@
                 <button id="play-btn" class="gba-btn go full-span" type="button">
                   <span class="ptr">▸</span>▶ START ЗАБЕГ
                 </button>
+                <button id="load-save-btn" class="gba-btn save-btn full-span hidden" type="button">
+                  <img class="save-btn-icon" src="assets/artifact_save_star.png" alt=""/>
+                  <span>ЗАГРУЗИТЬ SAVE</span>
+                  <small id="load-save-meta" class="save-btn-meta"></small>
+                </button>
 
                 <div class="menu-sub-row idle-only">
                   <button id="overlay-craft-btn" class="gba-btn" type="button">
@@ -602,6 +608,7 @@
         <div class="hw-caps">
           <button id="hw-select-btn" type="button" class="hw-cap hw-cap-btn" title="SELECT: в бою — зелье, в меню — настройки">SELECT</button>
           <button id="hw-pause-btn" type="button" class="hw-cap hw-cap-btn" title="PAUSE: пауза / продолжить">PAUSE</button>
+          <button id="hw-admin-btn" type="button" class="hw-cap hw-cap-btn hw-admin-btn hidden" title="ADMIN ACCESS: песочница (гасит LED и отключает ачивки)">ADM</button>
         </div>
         <div class="hw-vents" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       </div>
@@ -631,26 +638,27 @@
         </div>
         <div class="mobile-side">
           <div id="mobile-context-hint" class="mobile-context-hint">Свайп по полю или крестовина</div>
+          <button type="button" id="mobile-dash-btn" class="mobile-action-btn mobile-dash-btn hidden">⚡ Рывок</button>
           <button type="button" id="mobile-pause-btn" class="mobile-action-btn">⏸ Пауза</button>
         </div>
       </div>
     </div>
 
-    <!-- Секретная Админ-панель (открывается кодом Konami в меню) -->
+    <!-- Секретная Админ-панель (Konami + PIN / Admin Access песочница) -->
     <aside id="admin-panel" class="admin-panel hidden">
       <div class="admin-header">
-        <span>ADMIN // DEV</span>
+        <span id="admin-panel-title">ADMIN // DEV</span>
         <button id="admin-close-btn" class="admin-close" type="button" title="Скрыть">×</button>
       </div>
       <div class="admin-body">
         <div class="admin-group">
           <div class="admin-label">Змейка и статы</div>
           <div class="admin-grid">
-            <button type="button" class="adm-btn" data-adm="add1">+1 очко</button>
-            <button type="button" class="adm-btn" data-adm="add5">+5 очков</button>
-            <button type="button" class="adm-btn" data-adm="heal">3/3 ❤️</button>
+            <button type="button" class="adm-btn adm-dev-only" data-adm="add1">+1 очко</button>
+            <button type="button" class="adm-btn adm-dev-only" data-adm="add5">+5 очков</button>
+            <button type="button" class="adm-btn" data-adm="heal">Макс. ❤️</button>
             <button type="button" class="adm-btn" id="adm-god-btn" data-adm="god">Бессмертие: OFF</button>
-            <button type="button" class="adm-btn" data-adm="portal">Портал. пушка</button>
+            <button type="button" class="adm-btn adm-dev-only" data-adm="portal">Портал. пушка</button>
             <button type="button" class="adm-btn" data-adm="chaos">Хаос 2×</button>
           </div>
         </div>
@@ -670,14 +678,26 @@
             <button type="button" class="adm-btn" data-adm="ev_red">🔴 Сапёр</button>
             <button type="button" class="adm-btn" data-adm="ev_tetris">🟦 Тетрис</button>
             <button type="button" class="adm-btn" data-adm="ev_paint">🎨 Пеинт</button>
+            <button type="button" class="adm-btn" data-adm="ev_glitch">👾 Пиксели</button>
+            <button type="button" class="adm-btn" data-adm="ev_worm">🐛 Червь-вирус</button>
+            <button type="button" class="adm-btn" data-adm="ev_captcha">🤖 Капча</button>
             <button type="button" class="adm-btn" data-adm="ev_gold">🟡 Тайм-стоп</button>
             <button type="button" class="adm-btn" data-adm="ev_deathnote">📓 Тетрадь</button>
+            <button type="button" class="adm-btn" data-adm="ev_shadow">👤 Клон</button>
+            <button type="button" class="adm-btn" data-adm="ev_sniper">🎯 Снайпер</button>
+            <button type="button" class="adm-btn" data-adm="ev_midas">👑 Мидас</button>
             <button type="button" class="adm-btn" data-adm="ev_purple">🟣 Бедствие</button>
+            <button type="button" class="adm-btn" data-adm="ev_blackhole">🕳️ Чёрная дыра</button>
+            <button type="button" class="adm-btn" data-adm="ev_rift">🌋 Разлом</button>
+            <button type="button" class="adm-btn" data-adm="ev_flowey">🌻 Флауи</button>
             <button type="button" class="adm-btn" data-adm="ev_green">🟢 Катаклизм</button>
             <button type="button" class="adm-btn" data-adm="ev_sans">💀 Санс</button>
             <button type="button" class="adm-btn" data-adm="ev_minos">👑 Минос</button>
             <button type="button" class="adm-btn" data-adm="ev_eye">👁️ Ктулху</button>
             <button type="button" class="adm-btn" data-adm="ev_twins">👀 Близнецы</button>
+            <button type="button" class="adm-btn" data-adm="ev_pvz">🧟 PvZ</button>
+            <button type="button" class="adm-btn" data-adm="ev_jc">⚡ Judgement Cut</button>
+            <button type="button" class="adm-btn" data-adm="ev_homelander">🦸 Хоумлендер</button>
             <button type="button" class="adm-btn" data-adm="ev_mc">🍎 MC Яблоко</button>
           </div>
         </div>
@@ -713,7 +733,7 @@
           </div>
         </div>
 
-        <div class="admin-group">
+        <div class="admin-group adm-dev-only">
           <div class="admin-label">Алхимия (Тест)</div>
           <div class="admin-grid">
             <button type="button" class="adm-btn" data-adm="adm_alchemy_mats">🧪 +Все ресурсы</button>
@@ -721,10 +741,11 @@
           </div>
         </div>
 
-        <div class="admin-group">
+        <div class="admin-group adm-dev-only">
           <div class="admin-label">Артефакты (Тест)</div>
           <div class="admin-grid">
             <button type="button" class="adm-btn" data-adm="adm_art_all">🗿 +Все артефакты</button>
+            <button type="button" class="adm-btn" data-adm="adm_dog_spawn">🌌 Призвать Дога</button>
             <button type="button" class="adm-btn" data-adm="adm_eddi">€$ +20 000 Эдди</button>
             <button type="button" class="adm-btn" data-adm="adm_comp_v">💉 +Сыворотка V</button>
             <button type="button" class="adm-btn" data-adm="adm_stand_arrow">🏹 +Стрела Стенда</button>
@@ -734,6 +755,33 @@
         <button type="button" class="adm-btn danger full" data-adm="clear">Очистить все эффекты</button>
       </div>
     </aside>
+
+    <!-- Запрос секретного PIN-кода для дев-админки по Konami -->
+    <div id="admin-pin-overlay" class="admin-pin-overlay hidden" role="dialog" aria-modal="true" aria-label="DEV PIN">
+      <div class="admin-pin-card gba-win">
+        <div class="admin-pin-head">
+          <strong>🔐 DEV ADMIN ACCESS</strong>
+          <button id="admin-pin-cancel" class="admin-close" type="button" aria-label="Закрыть">×</button>
+        </div>
+        <p class="admin-pin-hint">Введите 4-значный код доступа</p>
+        <div id="admin-pin-display" class="admin-pin-display">_ _ _ _</div>
+        <div id="admin-pin-err" class="admin-pin-err"></div>
+        <div class="admin-pin-pad">
+          <button type="button" class="gba-btn" data-pin-key="1">1</button>
+          <button type="button" class="gba-btn" data-pin-key="2">2</button>
+          <button type="button" class="gba-btn" data-pin-key="3">3</button>
+          <button type="button" class="gba-btn" data-pin-key="4">4</button>
+          <button type="button" class="gba-btn" data-pin-key="5">5</button>
+          <button type="button" class="gba-btn" data-pin-key="6">6</button>
+          <button type="button" class="gba-btn" data-pin-key="7">7</button>
+          <button type="button" class="gba-btn" data-pin-key="8">8</button>
+          <button type="button" class="gba-btn" data-pin-key="9">9</button>
+          <button type="button" class="gba-btn subtle" data-pin-key="back">⌫</button>
+          <button type="button" class="gba-btn" data-pin-key="0">0</button>
+          <button type="button" class="gba-btn go" data-pin-key="ok">OK</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="audio.js"></script>
@@ -747,6 +795,8 @@
   <script src="js/minigames.js"></script>
   <script src="js/boss_logic.js"></script>
   <script src="js/boss_render.js"></script>
+  <script src="js/dog_logic.js"></script>
+  <script src="js/dog_render.js"></script>
   <script src="game.js"></script>
 </body>
 

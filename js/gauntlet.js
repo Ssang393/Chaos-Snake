@@ -637,7 +637,8 @@
     if (!S.redGauntlet2) return;
     let aimX = tx;
     let aimY = ty;
-    if (Fn.isInvisActive && Fn.isInvisActive(getGameNow())) {
+    const isHidden = Boolean(Fn.isTargetHidden ? Fn.isTargetHidden(getGameNow()) : (Fn.isInvisActive && Fn.isInvisActive(getGameNow())));
+    if (isHidden) {
       const xMin = 38 * S.cellSize;
       aimX = xMin + 40 + Math.random() * (CANVAS_W - 80);
       aimY = 40 + Math.random() * (CANVAS_H - 80);
@@ -729,7 +730,8 @@
           sx = xMin + 26;
           sy = 30 + Math.random() * (CANVAS_H - 60);
         }
-        const angle = Math.atan2(hy - sy, hx - sx) + (Math.random() - 0.5) * 0.25;
+        const rAim = Fn.getAimTargetPx ? Fn.getAimTargetPx(hx, hy, 'random', { xMin: xMin + 30, xMax: xMax - 30, yMin: 30, yMax: CANVAS_H - 30 }) : { x: hx, y: hy };
+        const angle = Math.atan2(rAim.y - sy, rAim.x - sx) + (Math.random() - 0.5) * 0.25;
         const spd = (rollerSpdBaseMap[dk] || 470) * Math.sqrt(diff.attackSpeedMult);
         g2.rollers.push({
           x: sx,
@@ -1905,18 +1907,54 @@
     drawSharedOrbitalsAir(g3.orbitals, now, 30);
   }
 
-  function startRedGauntlet4(now) {
-    if (Fn.markEventSeen) Fn.markEventSeen('s2_p4');
+  function startRedGauntlet4(now, opts = null) {
+    const fromDice = Boolean(opts && opts.noReward);
+    if (!fromDice && Fn.markEventSeen) Fn.markEventSeen('s2_p4');
     const diff = getDifficulty();
+    const head = S.snake[0];
+    const bounds = Fn.getRoomBounds && head ? Fn.getRoomBounds(head.x, head.y) : null;
+    const camCols = Math.max(20, Math.round(CANVAS_W / S.cellSize));
+    const camRows = Math.max(16, Math.round(CANVAS_H / S.cellSize));
+    const camMinX = Math.floor((S.camX - CANVAS_W / 2) / S.cellSize);
+    const camMinY = Math.floor((S.camY - CANVAS_H / 2) / S.cellSize);
+    const xMinCells = bounds ? bounds.xMin : fromDice ? camMinX : 38;
+    const xMaxCells = bounds ? bounds.xMax : fromDice ? camMinX + camCols - 1 : 71;
+    const yMinCells = bounds ? bounds.yMin : fromDice ? camMinY : 0;
+    const yMaxCells = bounds ? bounds.yMax : fromDice ? camMinY + camRows - 1 : 29;
+    const xMinPx = xMinCells * S.cellSize;
+    const xMaxPx = (xMaxCells + 1) * S.cellSize;
+    const yMinPx = yMinCells * S.cellSize;
+    const yMaxPx = (yMaxCells + 1) * S.cellSize;
+    const wPx = xMaxPx - xMinPx;
+    const hPx = yMaxPx - yMinPx;
+
+    const knightCount = Math.max(1, (opts && opts.knightCount) || 1);
+    const mainKx = xMinPx + wPx * 0.5;
+    const mainKy = yMinPx + 105;
+    const extraKnights = [];
+    if (knightCount >= 3) {
+      extraKnights.push({ kx: xMinPx + wPx * 0.22, ky: yMinPx + 135 });
+      extraKnights.push({ kx: xMinPx + wPx * 0.78, ky: yMinPx + 135 });
+    }
+
     S.redGauntlet4 = {
       startTime: now,
-      duration: 30000,
-      kx: 55.5 * S.cellSize,
-      ky: 105,
+      duration: (opts && opts.duration) || 30000,
+      noReward: fromDice,
+      room: S.currentRoom,
+      xMinPx,
+      xMaxPx,
+      yMinPx,
+      yMaxPx,
+      wPx,
+      hPx,
+      kx: mainKx,
+      ky: mainKy,
+      extraKnights,
       stars: [],   // { x, y, vx, vy, size, rot, crimson, trail }
       shards: [],  // { x, y, vx, vy, rot, until }
       slashes: [], // { x1, y1, x2, y2, startTime, warnMs, slashed, slashUntil }
-      nextRingAt: now + 1800,
+      nextRingAt: now + (fromDice ? 1050 : 1800),
       vortexAngle: 0,
       nextVortexAt: 0,
       shattered: false,
@@ -1931,102 +1969,127 @@
     S.flashColor = '#000000';
     S.flashAlpha = 0.85;
     window.SnakeAudio.playKnightRoar();
-    Fn.showEventToast(
-      '🌑⚔️ ФИНАЛ: РЁВ РЫЦАРЯ (30с)',
-      'Переживи звёздный шторм и рассечение арены!',
-      '#ffffff'
-    );
+    if (!fromDice) {
+      Fn.showEventToast(
+        '🌑⚔️ ФИНАЛ: РЁВ РЫЦАРЯ (30с)',
+        'Переживи звёздный шторм и рассечение арены!',
+        '#ffffff'
+      );
+    }
   }
 
   function updateRedGauntlet4(now, dt) {
     if (!S.redGauntlet4 || S.state !== 'playing') return;
     const g4 = S.redGauntlet4;
-    const elapsed = now - g4.startTime;
+    const rawElapsed = now - g4.startTime;
 
-    if (elapsed >= g4.duration) {
+    if (rawElapsed >= g4.duration) {
+      const dropX = g4.xMinPx !== undefined ? g4.xMinPx + g4.wPx * 0.5 : 55 * S.cellSize;
+      const dropY = g4.yMinPx !== undefined ? g4.yMinPx + g4.hPx * 0.5 : 15 * S.cellSize;
+      const noReward = Boolean(g4.noReward);
       S.redGauntlet4 = null;
       S.flashColor = '#ffffff';
       S.flashAlpha = 0.7;
-      Fn.tryDropIngredient('dark_crystal', 55 * S.cellSize, 15 * S.cellSize, 1.0);
-      if (S.settings.difficulty === 'hell') {
-        Fn.tryDropIngredient('dark_crystal', 56 * S.cellSize, 15 * S.cellSize, 0.55);
+      if (!noReward) {
+        Fn.tryDropIngredient('dark_crystal', dropX, dropY, 1.0);
+        if (S.settings.difficulty === 'hell') {
+          Fn.tryDropIngredient('dark_crystal', dropX + S.cellSize, dropY, 0.55);
+        }
+        if (Fn.unlockAchievement) Fn.unlockAchievement('roaring');
+        if (Fn.recordStageClear) Fn.recordStageClear('s2_p4');
+        if (Fn.grantEddi) Fn.grantEddi(1800);
+        Fn.showEventToast('🏆 РЁВ РЫЦАРЯ ПЕРЕЖИТ!', 'Все 4 фазы красной арены пройдены!', '#30d158');
+      } else {
+        Fn.spawnParticles(dropX, dropY, '#a855f7', 26, 200, 4);
+        Fn.showEventToast('🏆 ТРИО РЫЦАРЕЙ ПЕРЕЖИТО!', 'Ты выстоял против 3 Рыцарей!', '#30d158');
       }
-      if (Fn.unlockAchievement) Fn.unlockAchievement('roaring');
-      if (Fn.recordStageClear) Fn.recordStageClear('s2_p4');
-      if (Fn.grantEddi) Fn.grantEddi(1800);
-      Fn.showEventToast('🏆 РЁВ РЫЦАРЯ ПЕРЕЖИТ!', 'Все 4 фазы красной арены пройдены!', '#30d158');
       return;
     }
+
+    // Нормируем тайминг фаз к 30 с, чтобы укороченные вызовы от D6 проходили все 4 фазы целиком
+    const elapsed = g4.duration === 30000 ? rawElapsed : (rawElapsed / g4.duration) * 30000;
+    const knights = Array.isArray(g4.extraKnights) && g4.extraKnights.length > 0
+      ? [{ kx: g4.kx, ky: g4.ky }, ...g4.extraKnights]
+      : [{ kx: g4.kx, ky: g4.ky }];
+    const multiScale = knights.length > 1 ? 0.58 : 1;
 
     const diff = getDifficulty();
     const spd = Math.sqrt(diff.attackSpeedMult);
     const head = S.snake[0];
     const hx = (head.x + 0.5) * S.cellSize;
     const hy = (head.y + 0.5) * S.cellSize;
-    const xMin = 38 * S.cellSize;
-    const xMax = 72 * S.cellSize;
+    const xMin = g4.xMinPx !== undefined ? g4.xMinPx : 38 * S.cellSize;
+    const xMax = g4.xMaxPx !== undefined ? g4.xMaxPx : 72 * S.cellSize;
+    const yMin = g4.yMinPx !== undefined ? g4.yMinPx : 0;
+    const yMax = g4.yMaxPx !== undefined ? g4.yMaxPx : CANVAS_H;
+    const wSpan = g4.wPx !== undefined ? g4.wPx : CANVAS_W;
+    const hSpan = g4.hPx !== undefined ? g4.hPx : CANVAS_H;
 
-    if (S.surviveTimer) {
+    if (S.surviveTimer && !g4.noReward) {
       const remS = Math.max(0, S.surviveTimer.duration - (now - S.surviveTimer.startTime));
       const sec = Math.ceil(remS / 1000);
-      const remG = Math.max(0, (g4.duration - elapsed) / 1000).toFixed(1);
+      const remG = Math.max(0, (g4.duration - rawElapsed) / 1000).toFixed(1);
       eventTimerBadge.textContent = `⏱️ ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} | ⚔️ ${remG}с`;
     }
 
-    // 1. 1.5–8.5с: Чёткие вращающиеся кольца 6-конечных звёзд (без рандомного разброса)
+    // 1. 1.5–8.5с: Чёткие вращающиеся кольца 6-конечных звёзд (от каждого Рыцаря)
     if (elapsed >= 1500 && elapsed < 8500) {
       if (now >= g4.nextRingAt) {
-        const ringInterval = Math.max(540, Math.round(920 / spd));
+        const ringInterval = Math.max(540, Math.round((920 * (knights.length > 1 ? 1.25 : 1)) / spd));
         g4.nextRingAt = now + ringInterval;
-        const count = clamp(Math.round(8 * diff.countMult), 6, 14);
+        const count = clamp(Math.round(8 * diff.countMult * multiScale), 4, 14);
         const baseAng = g4.ringWaveIdx * 0.35;
         g4.ringWaveIdx++;
-        for (let i = 0; i < count; i++) {
-          const ang = baseAng + (i * Math.PI * 2) / count;
-          const v = 225 * spd;
-          g4.stars.push({
-            x: g4.kx + Math.cos(ang) * 26,
-            y: g4.ky + Math.sin(ang) * 26,
-            vx: Math.cos(ang) * v,
-            vy: Math.sin(ang) * v,
-            size: 16,
-            rot: ang,
-            crimson: false,
-          });
-        }
+        knights.forEach((kn, ki) => {
+          for (let i = 0; i < count; i++) {
+            const ang = baseAng + ki * 0.4 + (i * Math.PI * 2) / count;
+            const v = 225 * spd;
+            g4.stars.push({
+              x: kn.kx + Math.cos(ang) * 26,
+              y: kn.ky + Math.sin(ang) * 26,
+              vx: Math.cos(ang) * v,
+              vy: Math.sin(ang) * v,
+              size: 16,
+              rot: ang,
+              crimson: false,
+            });
+          }
+        });
         window.SnakeAudio.playKnifeSpawn();
       }
     }
 
-    // 2. 8.5–15.5с: Две плотные противоположные спиральные ленты звёзд (0:23-0:26)
-    // На сложностях нормал и ниже — заметно шире зазоры и спокойнее скорость
+    // 2. 8.5–15.5с: Противоположные спиральные ленты звёзд
     if (elapsed >= 8500 && elapsed < 15500) {
       if (now >= g4.nextVortexAt) {
         const dk = S.settings.difficulty;
         const isSoft = dk === 'ultra_easy' || dk === 'easy' || dk === 'normal';
         const vInterval =
-          dk === 'ultra_easy' ? 260 : dk === 'easy' ? 215 : dk === 'normal' ? 190 : Math.max(85, Math.round(135 / spd));
+          (dk === 'ultra_easy' ? 260 : dk === 'easy' ? 215 : dk === 'normal' ? 190 : Math.max(85, Math.round(135 / spd))) *
+          (knights.length > 1 ? 1.45 : 1);
         g4.nextVortexAt = now + vInterval;
         g4.vortexAngle += dk === 'ultra_easy' ? 0.34 : isSoft ? 0.3 : 0.24;
-        const arms = dk === 'hell' ? 3 : dk === 'ultra_easy' || dk === 'easy' ? 1 : 2;
+        const arms = knights.length > 1 ? 1 : (dk === 'hell' ? 3 : dk === 'ultra_easy' || dk === 'easy' ? 1 : 2);
         const starBase = dk === 'ultra_easy' ? 175 : dk === 'easy' ? 190 : dk === 'normal' ? 200 : 250;
-        for (let a = 0; a < arms; a++) {
-          const ang = g4.vortexAngle + (a * Math.PI * 2) / arms;
-          const v = starBase * spd;
-          g4.stars.push({
-            x: g4.kx + Math.cos(ang) * 18,
-            y: g4.ky + Math.sin(ang) * 18,
-            vx: Math.cos(ang) * v,
-            vy: Math.sin(ang) * v,
-            size: 14,
-            rot: ang,
-            crimson: false,
-          });
-        }
+        knights.forEach((kn, ki) => {
+          for (let a = 0; a < arms; a++) {
+            const ang = g4.vortexAngle * (ki % 2 === 0 ? 1 : -1) + ki * 1.1 + (a * Math.PI * 2) / arms;
+            const v = starBase * spd;
+            g4.stars.push({
+              x: kn.kx + Math.cos(ang) * 18,
+              y: kn.ky + Math.sin(ang) * 18,
+              vx: Math.cos(ang) * v,
+              vy: Math.sin(ang) * v,
+              size: 14,
+              rot: ang,
+              crimson: false,
+            });
+          }
+        });
       }
     }
 
-    // 3. 15.5–22.2с: Грудное Око (оригинальный звук вакуума!) — упорядоченные кольца звёзд летят из-за границ к Рыцарю, проходят и взрываются осколками!
+    // 3. 15.5–22.2с: Грудное Око (вакуум + взрыв осколками)
     if (elapsed >= 15500 && elapsed < 22200) {
       if (!g4.vacuumSoundPlayed) {
         g4.vacuumSoundPlayed = true;
@@ -2034,39 +2097,46 @@
       }
       if (now >= g4.nextVortexAt) {
         const dk = S.settings.difficulty;
-        const vacGap = dk === 'ultra_easy' ? 1050 : dk === 'easy' ? 920 : dk === 'normal' ? 840 : Math.max(460, Math.round(740 / spd));
+        const vacGap = (dk === 'ultra_easy' ? 1050 : dk === 'easy' ? 920 : dk === 'normal' ? 840 : Math.max(460, Math.round(740 / spd))) *
+          (knights.length > 1 ? 1.25 : 1);
         g4.nextVortexAt = now + vacGap;
-        const ringCount = dk === 'hell' ? 10 : dk === 'ultra_easy' ? 4 : dk === 'easy' ? 5 : dk === 'normal' ? 6 : 7;
+        const ringCount = clamp(Math.round((dk === 'hell' ? 10 : dk === 'ultra_easy' ? 4 : dk === 'easy' ? 5 : dk === 'normal' ? 6 : 7) * multiScale), 3, 10);
         const baseA = (g4.ringWaveIdx++) * 0.28;
-        for (let i = 0; i < ringCount; i++) {
-          const ang = baseA + (i * Math.PI * 2) / ringCount;
-          const rx = g4.kx + Math.cos(ang) * 350;
-          const ry = g4.ky + Math.sin(ang) * 290;
-          const pullAng = Math.atan2(g4.ky - ry, g4.kx - rx);
-          const v = 240 * spd;
-          g4.stars.push({
-            x: rx,
-            y: ry,
-            vx: Math.cos(pullAng) * v,
-            vy: Math.sin(pullAng) * v,
-            size: 17,
-            rot: pullAng,
-            crimson: true,
-            inhaleState: 'in',
-            outDist: 0,
-            outAngle: ang + Math.PI,
-          });
-        }
+        knights.forEach((kn, ki) => {
+          for (let i = 0; i < ringCount; i++) {
+            const ang = baseA + ki * 0.4 + (i * Math.PI * 2) / ringCount;
+            const rx = kn.kx + Math.cos(ang) * 350;
+            const ry = kn.ky + Math.sin(ang) * 290;
+            const pullAng = Math.atan2(kn.ky - ry, kn.kx - rx);
+            const v = 240 * spd;
+            g4.stars.push({
+              x: rx,
+              y: ry,
+              vx: Math.cos(pullAng) * v,
+              vy: Math.sin(pullAng) * v,
+              size: 17,
+              rot: pullAng,
+              crimson: true,
+              inhaleState: 'in',
+              outDist: 0,
+              outAngle: ang + Math.PI,
+              targetKx: kn.kx,
+              targetKy: kn.ky,
+            });
+          }
+        });
       }
       g4.stars.forEach((s) => {
         s.crimson = true;
+        const tkx = s.targetKx !== undefined ? s.targetKx : g4.kx;
+        const tky = s.targetKy !== undefined ? s.targetKy : g4.ky;
         if (s.inhaleState !== 'out') {
-          const pa = Math.atan2(g4.ky - s.y, g4.kx - s.x);
+          const pa = Math.atan2(tky - s.y, tkx - s.x);
           s.vx = lerp(s.vx, Math.cos(pa) * 245 * spd, dt * 4);
           s.vy = lerp(s.vy, Math.sin(pa) * 245 * spd, dt * 4);
-          if (Math.hypot(g4.kx - s.x, g4.ky - s.y) < 28) {
+          if (Math.hypot(tkx - s.x, tky - s.y) < 28) {
             s.inhaleState = 'out';
-            const outAng = s.outAngle !== undefined ? s.outAngle : Math.atan2(s.y - g4.ky, s.x - g4.kx);
+            const outAng = s.outAngle !== undefined ? s.outAngle : Math.atan2(s.y - tky, s.x - tkx);
             const outSpd = 265 * spd;
             s.vx = Math.cos(outAng) * outSpd;
             s.vy = Math.sin(outAng) * outSpd;
@@ -2078,8 +2148,9 @@
           if (s.outDist >= s.shatterAtDist) {
             s.deadShatter = true;
             const baseRot = Math.random() * Math.PI * 2;
-            for (let k = 0; k < 3; k++) {
-              const sang = baseRot + (k * Math.PI * 2) / 3 + (Math.random() - 0.5) * 0.8;
+            const fragCnt = knights.length > 1 ? 2 : 3;
+            for (let k = 0; k < fragCnt; k++) {
+              const sang = baseRot + (k * Math.PI * 2) / fragCnt + (Math.random() - 0.5) * 0.8;
               const sv = (195 + Math.random() * 145) * spd;
               g4.shards.push({
                 x: s.x + Math.cos(sang) * 10,
@@ -2098,7 +2169,6 @@
       S.impactFrameUntil = getGameNow() + 110;
       S.shakeIntensity = 15;
       window.SnakeAudio.playMineExplosion();
-      // Каждая звезда на экране разрывается на осколки во все стороны (меньше плотность, полный 360° разлёт)
       g4.stars.forEach((s) => {
         for (let k = 0; k < 2; k++) {
           const sang = Math.random() * Math.PI * 2;
@@ -2113,38 +2183,44 @@
           });
         }
       });
-      // И дополнительный редкий залп осколков во все стороны от самого Рыцаря
-      const shardCount = clamp(Math.round(14 * diff.countMult), 10, 24);
-      for (let i = 0; i < shardCount; i++) {
-        const ang = (i * Math.PI * 2) / shardCount + (Math.random() - 0.5) * 0.35;
-        const v = (200 + Math.random() * 140) * spd;
-        g4.shards.push({
-          x: g4.kx + Math.cos(ang) * 18,
-          y: g4.ky + 20 + Math.sin(ang) * 18,
-          vx: Math.cos(ang) * v,
-          vy: Math.sin(ang) * v,
-          rot: ang,
-          until: now + 2700,
-        });
-      }
+      const shardCount = clamp(Math.round(14 * diff.countMult * multiScale), 6, 24);
+      knights.forEach((kn) => {
+        for (let i = 0; i < shardCount; i++) {
+          const ang = (i * Math.PI * 2) / shardCount + (Math.random() - 0.5) * 0.35;
+          const v = (200 + Math.random() * 140) * spd;
+          g4.shards.push({
+            x: kn.kx + Math.cos(ang) * 18,
+            y: kn.ky + 20 + Math.sin(ang) * 18,
+            vx: Math.cos(ang) * v,
+            vy: Math.sin(ang) * v,
+            rot: ang,
+            until: now + 2700,
+          });
+        }
+      });
       g4.stars = [];
-      g4.nextSlashAt = now + 1100;
+      g4.nextSlashAt = now + (g4.noReward ? 750 : 1100);
     }
 
     // 4. 23.2–28.5с: Диагональное Рассечение Мира гигантским мечом до конца фазы!
     if (elapsed >= 23200 && elapsed < 28500 && now >= g4.nextSlashAt) {
       g4.slashesSpawned++;
       g4.lastSlashWaveAt = now;
-      const slashGap = S.settings.difficulty === 'hell' ? 1200 : S.settings.difficulty === 'pain' ? 1350 : S.settings.difficulty === 'hard' ? 1500 : 1650;
+      const slashGap = (S.settings.difficulty === 'hell' ? 1200 : S.settings.difficulty === 'pain' ? 1350 : S.settings.difficulty === 'hard' ? 1500 : 1650) *
+        (knights.length > 1 ? 1.15 : 1);
       g4.nextSlashAt = now + slashGap;
       const extraPerWave =
-        S.settings.difficulty === 'hell' ? 3 : S.settings.difficulty === 'pain' ? 2 : S.settings.difficulty === 'hard' ? 1 : 0;
+        (S.settings.difficulty === 'hell' ? 3 : S.settings.difficulty === 'pain' ? 2 : S.settings.difficulty === 'hard' ? 1 : 0) +
+        (knights.length > 1 ? 2 : 0);
       const warnMs = Math.max(680, Math.round(1050 / spd));
 
-      // Главный разрез через точку рядом со змейкой (из него вылетают тёмные осколки!)
+      // Главный разрез через точку рядом со змейкой (или случайную точку, если змейка спрятана!)
       const mainAng = (Math.random() < 0.5 ? 1 : -1) * (Math.PI / 4) + (Math.random() - 0.5) * 0.25;
-      const cx = clamp(hx + (Math.random() - 0.5) * 50, xMin + 80, xMax - 80);
-      const cy = clamp(hy + (Math.random() - 0.5) * 40, 80, CANVAS_H - 80);
+      const slAim = Fn.getAimTargetPx
+        ? Fn.getAimTargetPx(hx, hy, 'random', { xMin: xMin + 80, xMax: xMax - 80, yMin: yMin + 80, yMax: yMax - 80 })
+        : { x: hx, y: hy, hidden: false };
+      const cx = clamp(slAim.hidden ? slAim.x : slAim.x + (Math.random() - 0.5) * 50, xMin + 80, xMax - 80);
+      const cy = clamp(slAim.hidden ? slAim.y : slAim.y + (Math.random() - 0.5) * 40, yMin + 80, yMax - 80);
       g4.slashes.push({
         x1: cx - Math.cos(mainAng) * 520,
         y1: cy - Math.sin(mainAng) * 520,
@@ -2163,8 +2239,8 @@
       // На высоких сложностях — дополнительные разрезы в разных направлениях!
       for (let e = 0; e < extraPerWave; e++) {
         const ang = mainAng + ((e + 1) * Math.PI) / (extraPerWave + 1) + (Math.random() - 0.5) * 0.22;
-        const ex = xMin + 90 + Math.random() * (CANVAS_W - 180);
-        const ey = 70 + Math.random() * (CANVAS_H - 140);
+        const ex = xMin + 90 + Math.random() * Math.max(80, wSpan - 180);
+        const ey = yMin + 70 + Math.random() * Math.max(80, hSpan - 140);
         g4.slashes.push({
           x1: ex - Math.cos(ang) * 520,
           y1: ey - Math.sin(ang) * 520,
@@ -2189,7 +2265,7 @@
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.rot += dt * 5.5;
-      if (s.x < xMin - 150 || s.x > xMax + 150 || s.y < -150 || s.y > CANVAS_H + 150) return false;
+      if (s.x < xMin - 150 || s.x > xMax + 150 || s.y < yMin - 150 || s.y > yMax + 150) return false;
       if (Math.hypot(hx - s.x, hy - s.y) < S.cellSize * 0.72) {
         Fn.damagePlayer(now, 1, { parryable: true });
         return false;
@@ -2203,7 +2279,7 @@
       sh.x += sh.vx * dt;
       sh.y += sh.vy * dt;
       sh.rot += dt * 7;
-      if (sh.x < xMin - 40 || sh.x > xMax + 40 || sh.y < -40 || sh.y > CANVAS_H + 40) return false;
+      if (sh.x < xMin - 40 || sh.x > xMax + 40 || sh.y < yMin - 40 || sh.y > yMax + 40) return false;
       if (Math.hypot(hx - sh.x, hy - sh.y) < S.cellSize * 0.62) {
         Fn.damagePlayer(now, 1, { parryable: true });
         return false;
@@ -2230,7 +2306,7 @@
           for (let d = 0; d < darkCount; d++) {
             const along = (d / (darkCount - 1) - 0.5) * 340;
             const sx = clamp(sl.cx + Math.cos(sl.ang) * along, xMin + 20, xMax - 20);
-            const sy = clamp(sl.cy + Math.sin(sl.ang) * along, 20, CANVAS_H - 20);
+            const sy = clamp(sl.cy + Math.sin(sl.ang) * along, yMin + 20, yMax - 20);
             const side = d % 2 === 0 ? 1 : -1;
             const outAng = sl.ang + side * (Math.PI / 2) + (Math.random() - 0.5) * 0.55;
             const outSpd = (180 + Math.random() * 140) * spd;
@@ -2359,60 +2435,80 @@
   function drawRedArenaStage4Ground(now) {
     if (!S.redGauntlet4) return;
     const g4 = S.redGauntlet4;
-    const elapsed = now - g4.startTime;
-    const sx0Px = 38 * S.cellSize;
-    const sWidthPx = 34 * S.cellSize;
+    const rawElapsed = now - g4.startTime;
+    const elapsed = g4.duration === 30000 ? rawElapsed : (rawElapsed / g4.duration) * 30000;
+    const sx0Px = g4.xMinPx !== undefined ? g4.xMinPx : 38 * S.cellSize;
+    const sy0Px = g4.yMinPx !== undefined ? g4.yMinPx : 0;
+    const sWidthPx = g4.wPx !== undefined ? g4.wPx : 34 * S.cellSize;
+    const sHeightPx = g4.hPx !== undefined ? g4.hPx : CANVAS_H;
+    const knights = Array.isArray(g4.extraKnights) && g4.extraKnights.length > 0
+      ? [{ kx: g4.kx, ky: g4.ky }, ...g4.extraKnights]
+      : [{ kx: g4.kx, ky: g4.ky }];
 
     // 1. Тёмный фон с переливающейся аурой (РИСУЕТСЯ ДО ЗМЕЙКИ, чтобы змейку было идеально видно!)
     const hue = (now * 0.06) % 360;
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(sx0Px, sy0Px, sWidthPx, sHeightPx);
+    ctx.clip();
     ctx.fillStyle = 'rgba(6, 3, 14, 0.82)';
-    ctx.fillRect(sx0Px, 0, sWidthPx, CANVAS_H);
+    ctx.fillRect(sx0Px, sy0Px, sWidthPx, sHeightPx);
 
-    const aura = ctx.createRadialGradient(g4.kx, g4.ky, 15, g4.kx, g4.ky, 320);
-    aura.addColorStop(0, `hsla(${hue}, 95%, 52%, 0.45)`);
-    aura.addColorStop(0.55, `hsla(${(hue + 40) % 360}, 85%, 35%, 0.24)`);
-    aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = aura;
-    ctx.fillRect(sx0Px, 0, sWidthPx, CANVAS_H);
+    knights.forEach((kn, ki) => {
+      const kHue = (hue + ki * 55) % 360;
+      const aura = ctx.createRadialGradient(kn.kx, kn.ky, 15, kn.kx, kn.ky, knights.length > 1 ? 220 : 320);
+      aura.addColorStop(0, `hsla(${kHue}, 95%, 52%, ${knights.length > 1 ? 0.34 : 0.45})`);
+      aura.addColorStop(0.55, `hsla(${(kHue + 40) % 360}, 85%, 35%, 0.18)`);
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = aura;
+      ctx.fillRect(sx0Px, sy0Px, sWidthPx, sHeightPx);
 
-    // Лучи света от Рыцаря (god-rays)
-    for (let r = 0; r < 8; r++) {
-      const ang = (r * Math.PI * 2) / 8 + Math.sin(now * 0.0015 + r) * 0.12;
-      ctx.fillStyle = `hsla(${hue}, 90%, 60%, 0.09)`;
-      ctx.beginPath();
-      ctx.moveTo(g4.kx, g4.ky);
-      ctx.lineTo(g4.kx + Math.cos(ang - 0.12) * 420, g4.ky + Math.sin(ang - 0.12) * 420);
-      ctx.lineTo(g4.kx + Math.cos(ang + 0.12) * 420, g4.ky + Math.sin(ang + 0.12) * 420);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Радиальные линии втягивания во время Грудного Ока
-    if (elapsed >= 15500 && elapsed < 22200) {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-      ctx.lineWidth = 1.6;
-      for (let i = 0; i < 18; i++) {
-        const ang = (i * Math.PI * 2) / 18 + Math.sin(now * 0.004 + i) * 0.08;
-        const r1 = 55 + ((now * 0.28 + i * 37) % 190);
-        const r2 = r1 + 45;
+      // Лучи света от Рыцаря (god-rays)
+      const rayCnt = knights.length > 1 ? 5 : 8;
+      for (let r = 0; r < rayCnt; r++) {
+        const ang = (r * Math.PI * 2) / rayCnt + Math.sin(now * 0.0015 + r + ki) * 0.12;
+        ctx.fillStyle = `hsla(${kHue}, 90%, 60%, 0.08)`;
         ctx.beginPath();
-        ctx.moveTo(g4.kx + Math.cos(ang) * r2, g4.ky + Math.sin(ang) * r2);
-        ctx.lineTo(g4.kx + Math.cos(ang) * r1, g4.ky + Math.sin(ang) * r1);
-        ctx.stroke();
+        ctx.moveTo(kn.kx, kn.ky);
+        ctx.lineTo(kn.kx + Math.cos(ang - 0.12) * 380, kn.ky + Math.sin(ang - 0.12) * 380);
+        ctx.lineTo(kn.kx + Math.cos(ang + 0.12) * 380, kn.ky + Math.sin(ang + 0.12) * 380);
+        ctx.closePath();
+        ctx.fill();
       }
-    }
+
+      // Радиальные линии втягивания во время Грудного Ока
+      if (elapsed >= 15500 && elapsed < 22200) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = 1.6;
+        const pullLines = knights.length > 1 ? 8 : 18;
+        for (let i = 0; i < pullLines; i++) {
+          const ang = (i * Math.PI * 2) / pullLines + Math.sin(now * 0.004 + i) * 0.08;
+          const r1 = 55 + ((now * 0.28 + i * 37) % 190);
+          const r2 = r1 + 45;
+          ctx.beginPath();
+          ctx.moveTo(kn.kx + Math.cos(ang) * r2, kn.ky + Math.sin(ang) * r2);
+          ctx.lineTo(kn.kx + Math.cos(ang) * r1, kn.ky + Math.sin(ang) * r1);
+          ctx.stroke();
+        }
+      }
+    });
     ctx.restore();
   }
 
   function drawRedArenaStage4(now) {
     if (!S.redGauntlet4) return;
     const g4 = S.redGauntlet4;
-    const elapsed = now - g4.startTime;
-    const sx0Px = 38 * S.cellSize;
-    const sWidthPx = 34 * S.cellSize;
+    const rawElapsed = now - g4.startTime;
+    const elapsed = g4.duration === 30000 ? rawElapsed : (rawElapsed / g4.duration) * 30000;
+    const sx0Px = g4.xMinPx !== undefined ? g4.xMinPx : 38 * S.cellSize;
+    const sy0Px = g4.yMinPx !== undefined ? g4.yMinPx : 0;
+    const sWidthPx = g4.wPx !== undefined ? g4.wPx : 34 * S.cellSize;
+    const sHeightPx = g4.hPx !== undefined ? g4.hPx : CANVAS_H;
+    const knights = Array.isArray(g4.extraKnights) && g4.extraKnights.length > 0
+      ? [{ kx: g4.kx, ky: g4.ky }, ...g4.extraKnights]
+      : [{ kx: g4.kx, ky: g4.ky }];
 
-    // 2. Рокочущий Рыцарь сверху по центру (+ шлейф при рассечении)
+    // 2. Рокочущий Рыцарь (или трио Рыцарей!) + шлейф при рассечении
     g4.knightAfterimages = g4.knightAfterimages.filter((a) => a.until > now);
     g4.knightAfterimages.forEach((a) => {
       if (SPRITES.knightFront.complete && SPRITES.knightFront.naturalWidth > 0) {
@@ -2423,7 +2519,7 @@
         ctx.restore();
       }
     });
-    drawRoaringKnight(g4.kx, g4.ky, elapsed, now);
+    knights.forEach((kn, ki) => drawRoaringKnight(kn.kx, kn.ky, elapsed, now + ki * 210));
 
     // 3. Звёзды-клинки (перед самым взрывом на 21.6–22.2с вспыхивают белым!) и белые осколки
     const flashWhite = elapsed >= 21600 && elapsed < 22200;
@@ -2483,7 +2579,7 @@
     if (now < g4.splitFlashUntil) {
       const a = clamp((g4.splitFlashUntil - now) / 180, 0, 1) * 0.75;
       ctx.fillStyle = `rgba(255, 255, 255, ${a})`;
-      ctx.fillRect(sx0Px, 0, sWidthPx, CANVAS_H);
+      ctx.fillRect(sx0Px, sy0Px, sWidthPx, sHeightPx);
     }
   }
 
