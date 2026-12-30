@@ -251,6 +251,20 @@
             </div>
           </div>
 
+          <!-- Журнал обновлений -->
+          <div id="changelog-overlay" class="settings-overlay hidden" role="dialog" aria-label="Журнал обновлений">
+            <div class="settings-card gba-win changelog-card">
+              <div class="settings-header">
+                <h2 class="gba-pixel-head">📰 ЖУРНАЛ ОБНОВЛЕНИЙ</h2>
+                <button id="changelog-close-btn" class="gba-close" type="button" aria-label="Закрыть">×</button>
+              </div>
+              <div id="changelog-body" class="settings-body changelog-body"></div>
+              <div class="changelog-footer">
+                <button id="changelog-done-btn" class="gba-btn go" type="button">ПОНЯТНО</button>
+              </div>
+            </div>
+          </div>
+
           <!-- Бестиарий (вкладка Журнала) -->
           <div id="bestiary-overlay" class="settings-overlay hidden" role="dialog" aria-label="Журнал — Бестиарий">
             <div class="meta-card gba-win">
@@ -470,6 +484,7 @@
                 <span class="mini-meta-group">
                   <span id="overlay-best-line" class="mini-meta-val">🏆 0</span>
                   <span id="overlay-wins-line" class="mini-meta-val">⚔ 0</span>
+                  <button id="overlay-changelog-btn" type="button" class="mini-icon-btn" title="Журнал обновлений" aria-label="Журнал обновлений">📰</button>
                   <button id="overlay-settings-btn" type="button" class="mini-icon-btn" title="Настройки и клавиши" aria-label="Настройки и клавиши">⚙</button>
                 </span>
               </div>

@@ -310,6 +310,11 @@ body.chaos-mode .ambient-bg {
   color: rgba(140, 140, 152, 0.38);
 }
 
+#boss-hearts-display .heart:not(.lost) svg.heart-base {
+  color: #ff3b30;
+  filter: drop-shadow(0 0 4px rgba(255, 59, 48, 0.5));
+}
+
 .heart svg.heart-red-fill {
   color: #ff3b30;
   filter: drop-shadow(0 0 4px rgba(255, 59, 48, 0.5));
@@ -6452,6 +6457,82 @@ body {
 }
 
 /* ===== МЕНЮ «ПРЕДМЕТЫ» (Гримуар + закрытые Артефакты) ===== */
+.changelog-card {
+  max-height: 92%;
+}
+
+.changelog-body {
+  gap: 10px;
+}
+
+.changelog-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.changelog-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.changelog-ver-pill {
+  background: var(--go-bg);
+  color: var(--go-fg);
+  border: 1.5px solid var(--win-border);
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+.changelog-ver-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--win-fg);
+}
+
+.changelog-sec {
+  background: var(--win-bg-soft);
+  border: 1.5px solid var(--btn-border);
+  border-left-width: 4px;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+
+.changelog-sec.tone-blue { border-left-color: #38bdf8; }
+.changelog-sec.tone-gold { border-left-color: #facc15; }
+.changelog-sec.tone-green { border-left-color: #4ade80; }
+.changelog-sec.tone-red { border-left-color: #fb7185; }
+
+.changelog-sec-head {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--win-fg);
+  margin-bottom: 5px;
+}
+
+.changelog-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--win-fg);
+}
+
+.changelog-footer {
+  padding: 10px 14px;
+  border-top: 1.5px solid var(--btn-border);
+  display: flex;
+  justify-content: flex-end;
+}
+
 body.low-perf-mode .settings-overlay,
 body.low-perf-mode .mg-overlay {
   backdrop-filter: none !important;

@@ -899,8 +899,18 @@
       }
       S.runLoot = S.runLoot || {};
       S.runLoot.cosmilite_bar = (S.runLoot.cosmilite_bar || 0) + barQty;
+      const dogEddiByDiff = {
+        ultra_easy: 15000,
+        easy: 20000,
+        normal: 25000,
+        hard: 35000,
+        pain: 45000,
+        hell: 65000,
+      };
+      const dKey = (S.settings && S.settings.difficulty) || 'normal';
+      const dogEddiReward = dogEddiByDiff[dKey] || 15000;
       if (S.artifacts) {
-        S.artifacts.eddi = (S.artifacts.eddi || 0) + 15000;
+        S.artifacts.eddi = (S.artifacts.eddi || 0) + dogEddiReward;
         if (Fn.saveArtifacts) Fn.saveArtifacts();
       }
       S.score = (S.score || 0) + 2500;
@@ -916,9 +926,12 @@
       }
     }
     setDogQuote('"A GOD DOES NOT FEAR DEATH!"', '#c084fc', 5500);
+    const dKeyToast = (S.settings && S.settings.difficulty) || 'normal';
+    const dogEddiToastMap = { ultra_easy: 15000, easy: 20000, normal: 25000, hard: 35000, pain: 45000, hell: 65000 };
+    const dogEddiShown = S.isPractice ? 0 : (dogEddiToastMap[dKeyToast] || 15000);
     Fn.showEventToast(
       '🌌 ПОЖИРАТЕЛЬ БОГОВ ПОВЕРЖЕН!',
-      '+1 Космолитовый слиток · +15 000 €$ · Сейчас появится яблоко победы!',
+      `+1 Космолитовый слиток${dogEddiShown ? ` · +${dogEddiShown.toLocaleString('ru-RU')} €$` : ''} · Сейчас появится яблоко победы!`,
       '#fde047'
     );
   }

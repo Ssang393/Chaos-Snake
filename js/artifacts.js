@@ -288,6 +288,9 @@
       crowbarNextAt: 0,
       crowbarSwings: [], // { sx, sy, tx, ty, startAt, until }
       blasterCdUntil: 0,
+      blasterUltCdUntil: 0,
+      blasterKarmaUntil: 0,
+      blasterKarmaTickAt: 0,
       blasterCharges: 4,
       blasterMaxCharges: 4,
       blasterNextRechargeAt: 0,
@@ -1341,10 +1344,10 @@
   const WEAPON_IDS = ['yamato', 'black_shard', 'crowbar', 'gaster_blaster'];
   const MANUAL_WEAPON_IDS = ['yamato', 'black_shard', 'gaster_blaster'];
   const WEAPON_CRIT_CHANCE = {
-    yamato: 0.12,        // 12%
+    yamato: 0.18,        // 18%
     black_shard: 0.01,   // 1%
     crowbar: 0.07,       // 7%
-    gaster_blaster: 0.04 // 4%
+    gaster_blaster: 0.06 // 6%
   };
   const BLUE_ARENA_W_PX = 40 * (C.BASE_CELL / 2); // 720 px (ширина синей арены 40 клеток)
 
@@ -1833,7 +1836,7 @@
 
     if (id === 'yamato') {
       if (gNow < S.artRun.yamatoCdUntil) return false;
-      S.artRun.yamatoCdUntil = gNow + 800;
+      S.artRun.yamatoCdUntil = gNow + 750;
       const ang = Math.atan2(ty - hy, tx - hx) + (Math.random() - 0.5) * 0.35;
       S.artRun.weaponSlashes.push({
         x: tx,
@@ -1852,7 +1855,7 @@
       Fn.spawnRing(tx, ty, '#38bdf8', 60);
       Fn.spawnParticles(tx, ty, '#bae6fd', 14, 185, 2.9);
       clearCombatProjectiles((px, py) => Math.hypot(px - tx, py - ty) <= 66);
-      damageTargetsNearPoint(tx, ty, 58, 6, { color: '#38bdf8', weaponId: 'yamato' });
+      damageTargetsNearPoint(tx, ty, 58, 8, { color: '#38bdf8', weaponId: 'yamato' });
       renderArtifactsHud();
       return true;
     }
@@ -1893,7 +1896,7 @@
       }
       S.artRun.blasterCharges = charges - 1;
       if (!S.artRun.blasterNextRechargeAt || S.artRun.blasterNextRechargeAt <= gNow) {
-        S.artRun.blasterNextRechargeAt = gNow + 950;
+        S.artRun.blasterNextRechargeAt = gNow + 850;
       }
       S.artRun.blasterCdUntil = S.artRun.blasterCharges <= 0 ? S.artRun.blasterNextRechargeAt : 0;
 
@@ -1937,8 +1940,8 @@
 
     if (id === 'yamato') {
       if (gNow < S.artRun.yamatoUltCdUntil) return false;
-      S.artRun.yamatoUltCdUntil = gNow + 25000;
-      S.artRun.yamatoCdUntil = Math.max(S.artRun.yamatoCdUntil, gNow + 800);
+      S.artRun.yamatoUltCdUntil = gNow + 24000;
+      S.artRun.yamatoCdUntil = Math.max(S.artRun.yamatoCdUntil, gNow + 750);
       const cx = S.camX;
       const cy = S.camY;
       const slashes = [];
@@ -1973,9 +1976,56 @@
       clearCombatProjectiles((px, py) => Math.abs(px - cx) <= CANVAS_W * 0.55 && Math.abs(py - cy) <= CANVAS_H * 0.55);
       const targets = getCombatTargets(true);
       targets.forEach((t) => {
-        applyWeaponDamageToTarget(t, 60, { color: '#38bdf8', ultCap: 28, isUlt: true, weaponId: 'yamato' });
+        applyWeaponDamageToTarget(t, 80, { color: '#38bdf8', ultCap: 32, isUlt: true, weaponId: 'yamato' });
       });
-      Fn.showEventToast('⚔ JUDGEMENT CUT!', targets.length ? 'Реальность рассечена (60 ур.)!' : 'Пространство расколото!', '#38bdf8');
+      Fn.showEventToast('⚔ JUDGEMENT CUT!', targets.length ? 'Реальность рассечена (80 ур.)!' : 'Пространство расколото!', '#38bdf8');
+      renderArtifactsHud();
+      return true;
+    }
+
+    if (id === 'gaster_blaster') {
+      if (gNow < (S.artRun.blasterUltCdUntil || 0)) return false;
+      S.artRun.blasterUltCdUntil = gNow + 30000;
+      const cx = S.camX;
+      const cy = S.camY;
+      const aimX = typeof tx === 'number' ? tx : cx;
+      const aimY = typeof ty === 'number' ? ty : cy;
+      const corners = [
+        { x: cx - CANVAS_W * 0.42, y: cy - CANVAS_H * 0.4 },
+        { x: cx + CANVAS_W * 0.42, y: cy - CANVAS_H * 0.4 },
+        { x: cx - CANVAS_W * 0.42, y: cy + CANVAS_H * 0.4 },
+        { x: cx + CANVAS_W * 0.42, y: cy + CANVAS_H * 0.4 },
+      ];
+      corners.forEach((c, idx) => {
+        const ang = Math.atan2(aimY - c.y, aimX - c.x);
+        S.artRun.playerBlasters.push({
+          x: c.x,
+          y: c.y,
+          angle: ang,
+          startAt: gNow + idx * 55,
+          warnMs: 220,
+          activeMs: 520,
+          until: gNow + idx * 55 + 740,
+          fired: false,
+          hitSet: {},
+          isUlt: true,
+        });
+      });
+      S.impactFrameUntil = Math.max(S.impactFrameUntil || 0, gNow + 120);
+      S.flashColor = '#bae6fd';
+      S.flashAlpha = Math.max(S.flashAlpha, 0.42);
+      S.shakeIntensity = Math.max(S.shakeIntensity, 16);
+      if (window.SnakeAudio.playPlayerGasterBlaster) window.SnakeAudio.playPlayerGasterBlaster();
+      clearCombatProjectiles((px, py) => Math.abs(px - cx) <= CANVAS_W * 0.6 && Math.abs(py - cy) <= CANVAS_H * 0.6);
+      const targets = getCombatTargets(true);
+      targets.forEach((t) => {
+        applyWeaponDamageToTarget(t, 45, { color: '#38bdf8', ultCap: 30, isUlt: true, weaponId: 'gaster_blaster' });
+      });
+      if (targets.length > 0) {
+        S.artRun.blasterKarmaUntil = Math.max(S.artRun.blasterKarmaUntil || 0, gNow + 3000);
+        if (!S.artRun.blasterKarmaTickAt) S.artRun.blasterKarmaTickAt = gNow + 1000;
+      }
+      Fn.showEventToast('💀 МЕГАЛО-ЗАЛП!', '4 бластера выжгли арену (45 ур. + Карма)!', '#38bdf8');
       renderArtifactsHud();
       return true;
     }
@@ -2045,32 +2095,28 @@
     const pt = resolveAimPoint(worldPt, gNow, id);
 
     if (id === 'gaster_blaster') {
+      const ultReady = gNow >= (S.artRun.blasterUltCdUntil || 0);
       const fired = fireWeaponNormal('gaster_blaster', pt.x, pt.y, gNow);
       S.artRun.weaponHold = {
         source,
         slot,
         id,
         startAt: gNow,
-        chargeMs: 999999,
-        ultReady: false,
+        chargeMs: 480,
+        ultReady,
         slowActive: false,
-        sfxPlayed: true,
+        sfxPlayed: false,
         aimX: pt.x,
         aimY: pt.y,
         nextAutoShotAt: gNow + 125,
       };
-      return fired;
+      return fired || ultReady;
     }
 
     if (id === 'yamato') {
       const ultReady = gNow >= (S.artRun.yamatoUltCdUntil || 0);
       if (!ultReady) {
-        if (gNow < (S.artRun.yamatoCdUntil || 0)) {
-          const rem = Math.ceil((S.artRun.yamatoCdUntil - gNow) / 1000);
-          Fn.showEventToast('🗡 Ямато перезаряжается', `Разрез: ${rem}с · Judgement Cut: ${Math.ceil((S.artRun.yamatoUltCdUntil - gNow) / 1000)}с`, '#38bdf8');
-          return false;
-        }
-        return fireWeaponNormal('yamato', pt.x, pt.y, gNow);
+        fireWeaponNormal('yamato', pt.x, pt.y, gNow);
       }
       S.artRun.weaponHold = {
         source,
@@ -2078,11 +2124,12 @@
         id,
         startAt: gNow,
         chargeMs: 340,
-        ultReady: true,
+        ultReady,
         slowActive: false,
         sfxPlayed: false,
         aimX: pt.x,
         aimY: pt.y,
+        nextAutoCutAt: gNow + 760,
       };
       return true;
     }
@@ -2117,7 +2164,7 @@
     const pt = resolveAimPoint(worldPt || (hold.source === 'mouse' && S.mousePos ? screenToWorldPx(S.mousePos.x, S.mousePos.y) : null), gNow, hold.id);
     S.artRun.weaponHold = null;
 
-    if (hold.id === 'yamato' && S.state === 'playing' && !S.isPaused) {
+    if (hold.id === 'yamato' && hold.ultReady && S.state === 'playing' && !S.isPaused) {
       if (gNow < S.artRun.yamatoCdUntil) {
         const rem = Math.ceil((S.artRun.yamatoCdUntil - gNow) / 1000);
         Fn.showEventToast('🗡 Ямато перезаряжается', `Разрез будет готов через ${rem}с`, '#38bdf8');
@@ -2156,13 +2203,13 @@
   function updateCombatWeapons(_now, gNow, _dt, hx, hy) {
     if (!S.artRun) return;
 
-    // Регенерация зарядов Гастер-бластера (до 4 одновременно, 1 заряд каждые 0.95с)
+    // Регенерация зарядов Гастер-бластера (до 4 одновременно, 1 заряд каждые 0.85с)
     const maxBlk = S.artRun.blasterMaxCharges || 4;
     if ((S.artRun.blasterCharges ?? maxBlk) < maxBlk) {
-      if (!S.artRun.blasterNextRechargeAt) S.artRun.blasterNextRechargeAt = gNow + 950;
+      if (!S.artRun.blasterNextRechargeAt) S.artRun.blasterNextRechargeAt = gNow + 850;
       while (S.artRun.blasterCharges < maxBlk && gNow >= S.artRun.blasterNextRechargeAt) {
         S.artRun.blasterCharges++;
-        S.artRun.blasterNextRechargeAt += 950;
+        S.artRun.blasterNextRechargeAt += 850;
       }
       if (S.artRun.blasterCharges >= maxBlk) {
         S.artRun.blasterNextRechargeAt = 0;
@@ -2190,17 +2237,22 @@
         }
 
         const elapsed = gNow - hold.startAt;
-        if (hold.id === 'yamato' && hold.ultReady) {
-          if (elapsed >= 95 && !hold.slowActive) {
-            hold.slowActive = true;
-            if (!hold.sfxPlayed && window.SnakeAudio.playYamatoHold) {
-              hold.sfxPlayed = true;
-              window.SnakeAudio.playYamatoHold();
+        if (hold.id === 'yamato') {
+          if (hold.ultReady) {
+            if (elapsed >= 95 && !hold.slowActive) {
+              hold.slowActive = true;
+              if (!hold.sfxPlayed && window.SnakeAudio.playYamatoHold) {
+                hold.sfxPlayed = true;
+                window.SnakeAudio.playYamatoHold();
+              }
             }
-          }
-          if (elapsed >= hold.chargeMs) {
-            S.artRun.weaponHold = null;
-            triggerWeaponUlt('yamato', hold.aimX, hold.aimY, gNow);
+            if (elapsed >= hold.chargeMs) {
+              S.artRun.weaponHold = null;
+              triggerWeaponUlt('yamato', hold.aimX, hold.aimY, gNow);
+            }
+          } else if (gNow >= (hold.nextAutoCutAt || 0)) {
+            hold.nextAutoCutAt = gNow + 760;
+            fireWeaponNormal('yamato', hold.aimX, hold.aimY, gNow);
           }
         } else if (hold.id === 'black_shard') {
           if (hold.ultReady) {
@@ -2216,10 +2268,15 @@
             hold.nextAutoCutAt = gNow + 205;
             fireWeaponNormal('black_shard', hold.aimX, hold.aimY, gNow);
           }
-        } else if (hold.id === 'gaster_blaster' && gNow >= (hold.nextAutoShotAt || 0)) {
-          hold.nextAutoShotAt = gNow + 125;
-          if ((S.artRun.blasterCharges || 0) > 0 && S.artRun.playerBlasters.length < 4) {
-            fireWeaponNormal('gaster_blaster', hold.aimX, hold.aimY, gNow);
+        } else if (hold.id === 'gaster_blaster') {
+          if (hold.ultReady && elapsed >= hold.chargeMs) {
+            S.artRun.weaponHold = null;
+            triggerWeaponUlt('gaster_blaster', hold.aimX, hold.aimY, gNow);
+          } else if (gNow >= (hold.nextAutoShotAt || 0)) {
+            hold.nextAutoShotAt = gNow + 125;
+            if ((S.artRun.blasterCharges || 0) > 0 && S.artRun.playerBlasters.length < 4) {
+              fireWeaponNormal('gaster_blaster', hold.aimX, hold.aimY, gNow);
+            }
           }
         }
       }
@@ -2293,7 +2350,11 @@
               const hitSeg = t.ref.segments.find((seg) => hitBeam((seg.x + 0.5) * S.cellSize, (seg.y + 0.5) * S.cellSize, S.cellSize * 1.1));
               if (hitSeg) {
                 pb.hitSet[t.key] = true;
-                applyWeaponDamageToTarget(t, 3, { color: '#38bdf8', hitX: (hitSeg.x + 0.5) * S.cellSize, hitY: (hitSeg.y + 0.5) * S.cellSize, weaponId: 'gaster_blaster' });
+                if (!pb.isUlt) {
+                  applyWeaponDamageToTarget(t, 5, { color: '#38bdf8', hitX: (hitSeg.x + 0.5) * S.cellSize, hitY: (hitSeg.y + 0.5) * S.cellSize, weaponId: 'gaster_blaster' });
+                  S.artRun.blasterKarmaUntil = Math.max(S.artRun.blasterKarmaUntil || 0, gNow + 3000);
+                  if (!S.artRun.blasterKarmaTickAt) S.artRun.blasterKarmaTickAt = gNow + 1000;
+                }
               }
             } else if (t.isDogBoss) {
               const segs = t.ref.segments || [];
@@ -2313,22 +2374,43 @@
               if (hitIdx >= 0) {
                 const hitSeg = segs[hitIdx];
                 pb.hitSet[t.key] = true;
-                applyWeaponDamageToTarget(t, 3, {
-                  color: '#38bdf8',
-                  hitX: hitSeg.x,
-                  hitY: hitSeg.y,
-                  weaponId: 'gaster_blaster',
-                  hitZone: getDogHitZone(t.ref, hitIdx),
-                });
+                if (!pb.isUlt) {
+                  applyWeaponDamageToTarget(t, 5, {
+                    color: '#38bdf8',
+                    hitX: hitSeg.x,
+                    hitY: hitSeg.y,
+                    weaponId: 'gaster_blaster',
+                    hitZone: getDogHitZone(t.ref, hitIdx),
+                  });
+                  S.artRun.blasterKarmaUntil = Math.max(S.artRun.blasterKarmaUntil || 0, gNow + 3000);
+                  if (!S.artRun.blasterKarmaTickAt) S.artRun.blasterKarmaTickAt = gNow + 1000;
+                }
               }
             } else if (hitBeam(t.x, t.y, t.r)) {
               pb.hitSet[t.key] = true;
-              applyWeaponDamageToTarget(t, 3, { color: '#38bdf8', weaponId: 'gaster_blaster' });
+              if (!pb.isUlt) {
+                applyWeaponDamageToTarget(t, 5, { color: '#38bdf8', weaponId: 'gaster_blaster' });
+                S.artRun.blasterKarmaUntil = Math.max(S.artRun.blasterKarmaUntil || 0, gNow + 3000);
+                if (!S.artRun.blasterKarmaTickAt) S.artRun.blasterKarmaTickAt = gNow + 1000;
+              }
             }
           });
         }
       });
       S.artRun.playerBlasters = S.artRun.playerBlasters.filter((pb) => gNow < pb.until);
+    }
+
+    // Эффект Кармы от Гастер-бластера (+2 ур./с в течение 3 с)
+    if (gNow < (S.artRun.blasterKarmaUntil || 0)) {
+      if (gNow >= (S.artRun.blasterKarmaTickAt || 0)) {
+        S.artRun.blasterKarmaTickAt = gNow + 1000;
+        const kTargets = getCombatTargets(false);
+        kTargets.forEach((t) => {
+          applyWeaponDamageToTarget(t, 2, { color: '#a855f7', noCrit: true, weaponId: 'gaster_blaster' });
+        });
+      }
+    } else {
+      S.artRun.blasterKarmaTickAt = 0;
     }
 
     // Чистка завершённых VFX боя

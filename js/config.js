@@ -10,6 +10,54 @@
   const CLASSIC_TICK_MS = 125;
   const CHAOS_TICK_MS = 85;
   const STORAGE_BEST_KEY = 'google_snake_best_score';
+  const STORAGE_CHANGELOG_KEY = 'snake_chaos_changelog_seen_v1';
+  const CHANGELOG_VERSION = '0.5';
+  const CHANGELOG_ENTRIES = [
+    {
+      version: '0.5',
+      tag: 'БЕТА',
+      title: 'Баланс, награды, оптимизация и фиксы',
+      sections: [
+        {
+          label: '⚔ Оружие и стенды',
+          tone: 'blue',
+          items: [
+            '<b>Гастер-бластер:</b> урон 5, откат 0.85 с, накладывает Карму (+2 ур./с) и имеет ульту «Мегало-залп» при зажатии (45 ур. + чистка пуль).',
+            '<b>Ямато:</b> урон 8, КД 0.75 с, крит 18%, ульта 80 ур. (КД 24 с) и авто-удары при зажатии.',
+            '<b>Стенды:</b> у Тайм Стопа добавлен КД 10 с; Кинг Кримсон показывает все атаки на 10 с.',
+          ],
+        },
+        {
+          label: '💰 Награды и предметы',
+          tone: 'gold',
+          items: [
+            '<b>Боссы:</b> деньги за Красную Змею (до 16 000 €$) и Пожирателя Богов (15 000–65 000 €$) теперь зависят от сложности.',
+            '<b>Сыворотка V:</b> падает с Хоумлендера (50% на Нормально+).',
+            '<b>Звезда SAVE:</b> цена снижена до 150 000 €$.',
+            '<b>Космолитовый Эликсир:</b> +3 золотых сердца, −33% урона и Инферно-аура (−25% скорость врагов, 5 ур./с).',
+          ],
+        },
+        {
+          label: '⚙ Настройки и оптимизация',
+          tone: 'green',
+          items: [
+            '<b>Слабые устройства:</b> новая кнопка в настройках отключает тяжёлые эффекты и частицы.',
+            '<b>Звук и музыка:</b> добавлено отключение музыки, управление громкостью кнопками и перенос зелий в режим свайпа.',
+            '<b>DoG и боссы:</b> оптимизирован фон и свечение для плавной игры на телефонах.',
+          ],
+        },
+        {
+          label: '🛠 Исправления',
+          tone: 'red',
+          items: [
+            '<b>Арена 2:</b> проходы закрыты до конца всех фаз, а таймер заморожен до поедания радужного яблока.',
+            '<b>Красная Змея:</b> исправлен лазер из глаз на 3.1, убраны телепорты после атак и оглушения, иммунитет к стану на 3.2.',
+            '<b>Хил:</b> работает на 3-й фазе и в измерении Рика; зелёное кольцо снова плавно заполняет сердце.',
+          ],
+        },
+      ],
+    },
+  ];
   const STORAGE_SETTINGS_KEY = 'snake_chaos_settings_v1';
   const STORAGE_ALCHEMY_KEY = 'snake_alchemy_v1';
   const STORAGE_PROFILE_KEY = 'snake_chaos_profile_v1';
@@ -472,7 +520,7 @@
       rarity: 'legendary',
       isWeapon: true,
       hasHoldUlt: true,
-      desc: 'Серьезный разрез(6 ур., КД 0.8 с, крит 12%). Зажатие замедляет время → Judgement Cut End(60 ур., КД 25 с).',
+      desc: 'Серьёзный разрез (8 ур., КД 0.75 с, крит 18%, дальний). Зажатие замедляет время → Judgement Cut End (80 ур., КД 24 с).',
       obtainText: '1 Тёмный кристалл + 2 Красные чешуйки + 1 Багровая чешуя + 50 Метал. скрапа',
       cost: { dark_crystal: 1, red_scale: 2, crimson_scale: 1, metal_scrap: 50 },
     },
@@ -509,7 +557,8 @@
       type: 'active',
       rarity: 'epic',
       isWeapon: true,
-      desc: 'Залп до 4 бластеров через всю арену (по 3 ур., крит 4% + снос снарядов, 1 заряд / 0.95 с). Слабее ближнего боя, но бьёт откуда угодно.',
+      hasHoldUlt: true,
+      desc: 'Луч через всю арену (5 ур., крит 6%, Карма +2 ур./с 3 с, снос пуль, 1 заряд/0.85 с). Зажатие → Мегало-залп (45 ур., КД 30 с).',
       obtainText: 'Ачивка «Stronger than You.» + 50 Костяной пыли + 1 Тёмный кристалл',
       reqAch: 'stronger_than_you',
       cost: { bone_dust: 50, dark_crystal: 1 },
@@ -522,9 +571,9 @@
       rarity: 'legendary',
       reqNormalPlusWin: true,
       desc: 'Ставит точку сохранения \и даёт возвращаться в неё сколько угодно раз. Не работает в катсценах, на боссах и секретных боссах. Загрузка блокирует хардкорные ачивки и дюп.',
-      obtainText: 'Победа на Нормально+ · 3 Багровые чешуи · 5 Красных · 5 Тёмных крист. · 5 Стрелок · 10 Золотых крошек · 300 000 Эдди',
+      obtainText: 'Победа на Нормально+ · 3 Багровые чешуи · 5 Красных · 5 Тёмных крист. · 5 Стрелок · 10 Золотых крошек · 150 000 Эдди',
       cost: { crimson_scale: 3, red_scale: 5, dark_crystal: 5, stopped_hand: 5, golden_crumb: 10 },
-      costEddi: 300000,
+      costEddi: 150000,
     },
     {
       id: 'cosmic_worm',
@@ -1109,6 +1158,11 @@
   const settingsCloseBtn = document.getElementById('settings-close-btn');
   const settingsDoneBtn = document.getElementById('settings-done-btn');
   const overlaySettingsBtn = document.getElementById('overlay-settings-btn');
+  const overlayChangelogBtn = document.getElementById('overlay-changelog-btn');
+  const changelogOverlay = document.getElementById('changelog-overlay');
+  const changelogBodyEl = document.getElementById('changelog-body');
+  const changelogCloseBtn = document.getElementById('changelog-close-btn');
+  const changelogDoneBtn = document.getElementById('changelog-done-btn');
   const overlayCraftBtn = document.getElementById('overlay-craft-btn');
   const craftReadyPillEl = document.getElementById('craft-ready-pill');
   const craftOverlayEl = document.getElementById('craft-overlay');
@@ -1733,10 +1787,10 @@
   S.settings = loadSettings();
 
   const C = {
-    BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, CLASSIC_TICK_MS, CHAOS_TICK_MS, STORAGE_BEST_KEY, STORAGE_SETTINGS_KEY, STORAGE_ALCHEMY_KEY, STORAGE_PROFILE_KEY, STORAGE_ARTIFACTS_KEY, STORAGE_SAVE_KEY, DIFFICULTIES, APPLE_TYPES, GREEN_BOARD, PURPLE_BOARD, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, FROZEN_BOARD, canvas, ctx, INGREDIENTS, POTION_RECIPES, ARTIFACTS, SNAKE_SKINS, ACHIEVEMENT_RARITIES, ACHIEVEMENTS, PRACTICE_TARGETS, BESTIARY_ENTRIES, DEFAULT_KEYBINDS, CONSOLE_THEMES, STAGE_TIPS, MAX_HEARTS, BOSS_XMIN, BOSS_XMAX, BOSS_YMIN, BOSS_YMAX, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_CENTER_XMIN, BOSS_CENTER_XMAX, BOSS_CENTER_YMIN, BOSS_CENTER_YMAX, GRAY_APPLE_TYPE, SPRITES,
+    BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, CLASSIC_TICK_MS, CHAOS_TICK_MS, STORAGE_BEST_KEY, STORAGE_CHANGELOG_KEY, CHANGELOG_VERSION, CHANGELOG_ENTRIES, STORAGE_SETTINGS_KEY, STORAGE_ALCHEMY_KEY, STORAGE_PROFILE_KEY, STORAGE_ARTIFACTS_KEY, STORAGE_SAVE_KEY, DIFFICULTIES, APPLE_TYPES, GREEN_BOARD, PURPLE_BOARD, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, FROZEN_BOARD, canvas, ctx, INGREDIENTS, POTION_RECIPES, ARTIFACTS, SNAKE_SKINS, ACHIEVEMENT_RARITIES, ACHIEVEMENTS, PRACTICE_TARGETS, BESTIARY_ENTRIES, DEFAULT_KEYBINDS, CONSOLE_THEMES, STAGE_TIPS, MAX_HEARTS, BOSS_XMIN, BOSS_XMAX, BOSS_YMIN, BOSS_YMAX, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_CENTER_XMIN, BOSS_CENTER_XMAX, BOSS_CENTER_YMIN, BOSS_CENTER_YMAX, GRAY_APPLE_TYPE, SPRITES,
   };
   const DOM = {
-    gameWrapper, boardFrame, phaseBadge, potionHudBarEl, eventTimerBadge, heartsDisplay, scoreEl, bestScoreEl, overlayEl, overlayTitleEl, overlayStatsEl, overlayHintEl, finalScoreEl, finalBestEl, playBtn, loadSaveBtn, loadSaveMetaEl, soundBtn, pauseBtn, pauseOverlay, resumeBtn, pauseLoadSaveBtn, adminPanel, adminPanelTitleEl, adminCloseBtn, admGodBtn, hwAdminBtn, adminPinOverlayEl, adminPinDisplayEl, adminPinErrEl, adminPinCancelBtn, diffBadgeEl, settingsBtn, settingsOverlay, settingsCloseBtn, settingsDoneBtn, overlaySettingsBtn, overlayCraftBtn, craftReadyPillEl, craftOverlayEl, craftCloseBtn, craftIngredientsListEl, craftRecipesListEl, craftLoadoutSlotsEl, craftCauldronStatusEl, craftSlotsCounterEl, craftTabRecipesBtn, craftTabBagBtn, craftLeftRecipesView, craftLeftBagView, craftBagFullEl, craftFilterAvailBtn, craftPrevPageBtn, craftNextPageBtn, craftPageNumEl, craftIngHintEl, craftDetailNumEl, craftRecipeDetailEl, pauseSettingsBtn, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, mobileControlsEl, mobileContextHintEl, mobileDashBtn, mobilePauseBtn, bossBarEl, bossAppleIconEl, bossScoreEl, bossBestScoreEl, bossHeartsDisplayEl, bossNameBadgeEl, bossPhaseBadgeEl, bossGoalPillEl, bossGoalLabelEl, bossGoalValEl, bossMeterWrapEl, bossMeterLabelEl, bossMeterFillEl, burnBadgeEl, mgOverlayEl, mgTitleEl, mgSubtitleEl, mgTimerEl, mgBodyEl, mgStatusEl, eventToastEl, eventToastDotEl, eventToastTitleEl, eventToastDescEl, healComboBadge, activeBuffsBarEl, stageBadgeEl, powerLedEl, handheldStatusEl, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, bestiaryCloseBtn, bestiaryListEl, bestiaryDetailEl, profileOverlayEl, profileCloseBtn, skinsListEl, achievementsListEl, profileStatsEl, practiceOverlayEl, practiceCloseBtn, practiceGridEl, practiceProgressEl, itemsOverlayEl, itemsCloseBtn, itemsOpenCraftBtn, itemsOpenArtifactsBtn, artifactsOverlayEl, artifactsCloseBtn, artifactsEddiValEl, artifactsRipperBoxEl, artifactsSlotsEl, artifactsGridEl, artifactHudBarEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, volumeSliderEl, volumeMinusBtn, volumePlusBtn, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, toggleLowPerfEl, toggleMusicEl, keybindsGridEl, keybindsResetBtn, themeGridEl, eventHudBarEl, eventHudCatEl, eventHudNameEl, eventHudStatEl, tipStickerEl, tipStickerTitleEl, tipStickerBodyEl, tipStickerMetaEl, tipStickerCloseEl, overlayBestLineEl, overlayWinsLineEl, goldenShieldBadgeEl, riskPactBadgeEl, menuSnackBannerEl,
+    gameWrapper, boardFrame, phaseBadge, potionHudBarEl, eventTimerBadge, heartsDisplay, scoreEl, bestScoreEl, overlayEl, overlayTitleEl, overlayStatsEl, overlayHintEl, finalScoreEl, finalBestEl, playBtn, loadSaveBtn, loadSaveMetaEl, soundBtn, pauseBtn, pauseOverlay, resumeBtn, pauseLoadSaveBtn, adminPanel, adminPanelTitleEl, adminCloseBtn, admGodBtn, hwAdminBtn, adminPinOverlayEl, adminPinDisplayEl, adminPinErrEl, adminPinCancelBtn, diffBadgeEl, settingsBtn, settingsOverlay, settingsCloseBtn, settingsDoneBtn, overlaySettingsBtn, overlayChangelogBtn, changelogOverlay, changelogBodyEl, changelogCloseBtn, changelogDoneBtn, overlayCraftBtn, craftReadyPillEl, craftOverlayEl, craftCloseBtn, craftIngredientsListEl, craftRecipesListEl, craftLoadoutSlotsEl, craftCauldronStatusEl, craftSlotsCounterEl, craftTabRecipesBtn, craftTabBagBtn, craftLeftRecipesView, craftLeftBagView, craftBagFullEl, craftFilterAvailBtn, craftPrevPageBtn, craftNextPageBtn, craftPageNumEl, craftIngHintEl, craftDetailNumEl, craftRecipeDetailEl, pauseSettingsBtn, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, mobileControlsEl, mobileContextHintEl, mobileDashBtn, mobilePauseBtn, bossBarEl, bossAppleIconEl, bossScoreEl, bossBestScoreEl, bossHeartsDisplayEl, bossNameBadgeEl, bossPhaseBadgeEl, bossGoalPillEl, bossGoalLabelEl, bossGoalValEl, bossMeterWrapEl, bossMeterLabelEl, bossMeterFillEl, burnBadgeEl, mgOverlayEl, mgTitleEl, mgSubtitleEl, mgTimerEl, mgBodyEl, mgStatusEl, eventToastEl, eventToastDotEl, eventToastTitleEl, eventToastDescEl, healComboBadge, activeBuffsBarEl, stageBadgeEl, powerLedEl, handheldStatusEl, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, bestiaryCloseBtn, bestiaryListEl, bestiaryDetailEl, profileOverlayEl, profileCloseBtn, skinsListEl, achievementsListEl, profileStatsEl, practiceOverlayEl, practiceCloseBtn, practiceGridEl, practiceProgressEl, itemsOverlayEl, itemsCloseBtn, itemsOpenCraftBtn, itemsOpenArtifactsBtn, artifactsOverlayEl, artifactsCloseBtn, artifactsEddiValEl, artifactsRipperBoxEl, artifactsSlotsEl, artifactsGridEl, artifactHudBarEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, volumeSliderEl, volumeMinusBtn, volumePlusBtn, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, toggleLowPerfEl, toggleMusicEl, keybindsGridEl, keybindsResetBtn, themeGridEl, eventHudBarEl, eventHudCatEl, eventHudNameEl, eventHudStatEl, tipStickerEl, tipStickerTitleEl, tipStickerBodyEl, tipStickerMetaEl, tipStickerCloseEl, overlayBestLineEl, overlayWinsLineEl, goldenShieldBadgeEl, riskPactBadgeEl, menuSnackBannerEl,
   };
   const U = {
     loadSettings, saveSettings, getDifficulty, setShadow, areApplesMuted, getGameNow, getWorldNow, getBossNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, isCosmiliteAegisActive, getMaxHearts, getMaxHp, getDifficultyDropMult, lerp, clamp, easeOutCubic, easeInOutCubic, mixRgb, distToSegment, pointToSegmentDist,

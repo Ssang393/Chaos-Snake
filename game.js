@@ -2,7 +2,7 @@
   'use strict';
   const { C, DOM, S, U, Fn, Bake } = App;
   const { CHAOS_TICK_MS, CLASSIC_TICK_MS, APPLE_TYPES, MAX_HEARTS, BASE_COLS, BASE_ROWS, BASE_CELL, CANVAS_W, CANVAS_H, STORAGE_BEST_KEY, ESCAPE_XMIN, ESCAPE_XMAX, ESCAPE_YMIN, ESCAPE_YMAX, FINAL_XMIN, FINAL_XMAX, FINAL_YMIN, FINAL_YMAX, BOSS_XMIN, BOSS_XMAX, BOSS_YMIN, BOSS_YMAX, GRAY_APPLE_TYPE, RED_BOARD, BLUE_BOARD, LIGHT_GRAY_BOARD, ctx, canvas, DIFFICULTIES, INGREDIENTS, POTION_RECIPES, DEFAULT_KEYBINDS, CONSOLE_THEMES } = C;
-  const { eventToastTitleEl, eventToastDescEl, eventToastDotEl, eventToastEl, heartsDisplay, healComboBadge, burnBadgeEl, phaseBadge, pauseOverlay, pauseBtn, gameWrapper, boardFrame, eventTimerBadge, scoreEl, overlayEl, playBtn, bestScoreEl, overlayTitleEl, finalScoreEl, finalBestEl, overlayStatsEl, overlayHintEl, mobileControlsEl, mobileContextHintEl, diffBadgeEl, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, soundBtn, settingsOverlay, adminPanel, craftOverlayEl, mobileDashBtn, mobilePauseBtn, settingsBtn, overlaySettingsBtn, pauseSettingsBtn, settingsCloseBtn, settingsDoneBtn, resumeBtn, adminCloseBtn, admGodBtn, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, profileOverlayEl, itemsOverlayEl, artifactsOverlayEl, practiceOverlayEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, menuSnackBannerEl, volumeSliderEl, volumeMinusBtn, volumePlusBtn, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, toggleLowPerfEl, toggleMusicEl, themeGridEl } = DOM;
+  const { eventToastTitleEl, eventToastDescEl, eventToastDotEl, eventToastEl, heartsDisplay, healComboBadge, burnBadgeEl, phaseBadge, pauseOverlay, pauseBtn, gameWrapper, boardFrame, eventTimerBadge, scoreEl, overlayEl, playBtn, bestScoreEl, overlayTitleEl, finalScoreEl, finalBestEl, overlayStatsEl, overlayHintEl, mobileControlsEl, mobileContextHintEl, diffBadgeEl, difficultyGrid, difficultyDescEl, mobileModeGrid, toggleGlowEl, toggleShakeEl, toggleSoundEl, soundBtn, settingsOverlay, adminPanel, craftOverlayEl, mobileDashBtn, mobilePauseBtn, settingsBtn, overlaySettingsBtn, overlayChangelogBtn, changelogOverlay, changelogBodyEl, changelogCloseBtn, changelogDoneBtn, pauseSettingsBtn, settingsCloseBtn, settingsDoneBtn, resumeBtn, adminCloseBtn, admGodBtn, overlayBestiaryBtn, overlayProfileBtn, overlayPracticeBtn, overlayDiffBadgeBtn, bestiaryOverlayEl, profileOverlayEl, itemsOverlayEl, artifactsOverlayEl, practiceOverlayEl, pauseRestartBtn, pauseMenuBtn, runSummaryMetaEl, runSummaryKillerEl, finalTimeEl, finalComboEl, runLootLineEl, overlayMenuBtn, menuSnackBannerEl, volumeSliderEl, volumeMinusBtn, volumePlusBtn, volumeValEl, zoomMinusBtn, zoomPlusBtn, zoomValEl, toggleCrtEl, toggleLowPerfEl, toggleMusicEl, themeGridEl } = DOM;
   const { getGameNow, isSpeedPotionActive, isRegenPotionActive, isChronoPotionActive, isPhantomPotionActive, isGreedPotionActive, isFireResistActive, isRewindTotemActive, getMaxHearts, getMaxHp, getDifficulty, clamp, getWorldNow, lerp, easeInOutCubic, areApplesMuted, saveSettings } = U;
 
   let extraRoomsCache = null;
@@ -953,7 +953,18 @@
           if (S.settings.difficulty === 'pain' || S.settings.difficulty === 'hell') {
             Fn.tryDropIngredient('rainbow_scale', CANVAS_W / 2 + 24, CANVAS_H / 2, 1.0);
           }
-          if (Fn.grantEddi) Fn.grantEddi(3500);
+          if (Fn.grantEddi) {
+            const winEddiByDiff = {
+              ultra_easy: 1500,
+              easy: 2500,
+              normal: 3500,
+              hard: 5500,
+              pain: 10000,
+              hell: 16000,
+            };
+            const dKey = (S.settings && S.settings.difficulty) || 'normal';
+            Fn.grantEddi(winEddiByDiff[dKey] || 3500);
+          }
           if (hadRiskPact) {
             S.profile.permMaxHearts = 4;
             if (S.alchemy && S.alchemy.maxSlots < 4) {
@@ -2970,6 +2981,60 @@
     updateMobileControlsVisibility();
   }
 
+  function renderChangelog() {
+    if (!changelogBodyEl) return;
+    const entries = Array.isArray(C.CHANGELOG_ENTRIES) ? C.CHANGELOG_ENTRIES : [];
+    changelogBodyEl.innerHTML = entries
+      .map((en) => {
+        const secs = Array.isArray(en.sections)
+          ? en.sections
+              .map(
+                (sec) => `<div class="changelog-sec tone-${sec.tone || 'blue'}">
+                  <div class="changelog-sec-head">${sec.label}</div>
+                  <ul class="changelog-list">${sec.items.map((it) => `<li>${it}</li>`).join('')}</ul>
+                </div>`
+              )
+              .join('')
+          : `<ul class="changelog-list">${(en.items || []).map((it) => `<li>${it}</li>`).join('')}</ul>`;
+        return `<div class="changelog-entry">
+          <div class="changelog-top">
+            <span class="changelog-ver-pill">v${en.version}${en.tag ? ` · ${en.tag}` : ''}</span>
+            <span class="changelog-ver-title">${en.title}</span>
+          </div>
+          ${secs}
+        </div>`;
+      })
+      .join('');
+  }
+
+  function openChangelog() {
+    if (!changelogOverlay) return;
+    renderChangelog();
+    changelogOverlay.classList.remove('hidden');
+  }
+
+  function closeChangelog() {
+    if (!changelogOverlay) return;
+    changelogOverlay.classList.add('hidden');
+    try {
+      localStorage.setItem(C.STORAGE_CHANGELOG_KEY, C.CHANGELOG_VERSION);
+    } catch {}
+  }
+
+  if (overlayChangelogBtn) {
+    overlayChangelogBtn.addEventListener('click', () => {
+      openChangelog();
+      overlayChangelogBtn.blur();
+    });
+  }
+  if (changelogCloseBtn) changelogCloseBtn.addEventListener('click', closeChangelog);
+  if (changelogDoneBtn) changelogDoneBtn.addEventListener('click', closeChangelog);
+  if (changelogOverlay) {
+    changelogOverlay.addEventListener('click', (e) => {
+      if (e.target === changelogOverlay) closeChangelog();
+    });
+  }
+
   function openSettings() {
     if (S.state === 'playing' && !S.isPaused) {
       togglePause(true);
@@ -2978,6 +3043,11 @@
       pausedBySettings = false;
     }
     syncSettingsUI();
+  try {
+    if (localStorage.getItem(C.STORAGE_CHANGELOG_KEY) !== C.CHANGELOG_VERSION) {
+      openChangelog();
+    }
+  } catch {}
     settingsOverlay.classList.remove('hidden');
   }
 
@@ -3606,6 +3676,11 @@
     S.settings.difficulty = btn.dataset.diff;
     saveSettings();
     syncSettingsUI();
+  try {
+    if (localStorage.getItem(C.STORAGE_CHANGELOG_KEY) !== C.CHANGELOG_VERSION) {
+      openChangelog();
+    }
+  } catch {}
   });
 
   mobileModeGrid.addEventListener('click', (e) => {
@@ -3614,6 +3689,11 @@
     S.settings.mobileControls = btn.dataset.mobile;
     saveSettings();
     syncSettingsUI();
+  try {
+    if (localStorage.getItem(C.STORAGE_CHANGELOG_KEY) !== C.CHANGELOG_VERSION) {
+      openChangelog();
+    }
+  } catch {}
   });
 
   if (themeGridEl) {
@@ -3625,6 +3705,11 @@
       S.settings.theme = next;
       saveSettings();
       syncSettingsUI();
+  try {
+    if (localStorage.getItem(C.STORAGE_CHANGELOG_KEY) !== C.CHANGELOG_VERSION) {
+      openChangelog();
+    }
+  } catch {}
       if (window.SnakeAudio.playUiClick) window.SnakeAudio.playUiClick();
     });
   }
@@ -3643,6 +3728,11 @@
     S.settings.soundEnabled = toggleSoundEl.checked;
     saveSettings();
     syncSettingsUI();
+  try {
+    if (localStorage.getItem(C.STORAGE_CHANGELOG_KEY) !== C.CHANGELOG_VERSION) {
+      openChangelog();
+    }
+  } catch {}
   });
 
   if (toggleMusicEl) {
@@ -3650,6 +3740,11 @@
       S.settings.musicEnabled = toggleMusicEl.checked;
       saveSettings();
       syncSettingsUI();
+  try {
+    if (localStorage.getItem(C.STORAGE_CHANGELOG_KEY) !== C.CHANGELOG_VERSION) {
+      openChangelog();
+    }
+  } catch {}
     });
   }
 
@@ -3658,6 +3753,11 @@
       S.settings.lowPerfMode = toggleLowPerfEl.checked;
       saveSettings();
       syncSettingsUI();
+  try {
+    if (localStorage.getItem(C.STORAGE_CHANGELOG_KEY) !== C.CHANGELOG_VERSION) {
+      openChangelog();
+    }
+  } catch {}
     });
   }
 
@@ -3666,6 +3766,11 @@
       S.settings.crtScanlines = toggleCrtEl.checked;
       saveSettings();
       syncSettingsUI();
+  try {
+    if (localStorage.getItem(C.STORAGE_CHANGELOG_KEY) !== C.CHANGELOG_VERSION) {
+      openChangelog();
+    }
+  } catch {}
     });
   }
 
@@ -3674,6 +3779,11 @@
     S.settings.sfxVolume = clampedPct / 100;
     saveSettings();
     syncSettingsUI();
+  try {
+    if (localStorage.getItem(C.STORAGE_CHANGELOG_KEY) !== C.CHANGELOG_VERSION) {
+      openChangelog();
+    }
+  } catch {}
     if (window.SnakeAudio.playUiClick) window.SnakeAudio.playUiClick();
   };
 
@@ -3710,6 +3820,11 @@
     S.settings.zoom = clamp(Math.round(nextZoom / 10) * 10, 70, 130);
     saveSettings();
     syncSettingsUI();
+  try {
+    if (localStorage.getItem(C.STORAGE_CHANGELOG_KEY) !== C.CHANGELOG_VERSION) {
+      openChangelog();
+    }
+  } catch {}
     if (Fn.updateCamera) Fn.updateCamera(1);
     if (window.SnakeAudio.playUiClick) window.SnakeAudio.playUiClick();
   };
@@ -3744,6 +3859,11 @@
       S.settings.difficulty = next;
       saveSettings();
       syncSettingsUI();
+  try {
+    if (localStorage.getItem(C.STORAGE_CHANGELOG_KEY) !== C.CHANGELOG_VERSION) {
+      openChangelog();
+    }
+  } catch {}
       if (window.SnakeAudio.playUiClick) window.SnakeAudio.playUiClick();
     });
   }
@@ -3806,6 +3926,11 @@
 
   window.addEventListener('resize', updateMobileControlsVisibility);
   syncSettingsUI();
+  try {
+    if (localStorage.getItem(C.STORAGE_CHANGELOG_KEY) !== C.CHANGELOG_VERSION) {
+      openChangelog();
+    }
+  } catch {}
 
   playBtn.addEventListener('click', startGame);
   if (DOM.loadSaveBtn) {
@@ -3834,6 +3959,11 @@
       S.settings.soundEnabled = !S.settings.soundEnabled;
       saveSettings();
       syncSettingsUI();
+  try {
+    if (localStorage.getItem(C.STORAGE_CHANGELOG_KEY) !== C.CHANGELOG_VERSION) {
+      openChangelog();
+    }
+  } catch {}
       soundBtn.blur();
     });
   }
