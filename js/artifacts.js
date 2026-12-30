@@ -3154,6 +3154,19 @@
     }
 
     if (id === 'cosmic_worm') {
+      if (S.settings && S.settings.difficulty === 'ultra_easy' && !S.sandboxAdminUsed) {
+        S.artRun.dogTooWeakFx = {
+          startAt: gNow,
+          blackOutAt: gNow + 460,
+          titleStartAt: gNow + 520,
+          titleFadeOutAt: gNow + 2650,
+          endAt: gNow + 3150,
+          text: 'ТЫ СЛИШКОМ СЛАБ',
+        };
+        if (window.SnakeAudio.playDogSpawn) window.SnakeAudio.playDogSpawn();
+        else if (window.SnakeAudio.playBossRoar) window.SnakeAudio.playBossRoar(false);
+        return false;
+      }
       if (S.dogBoss) {
         Fn.showEventToast('🐛 Пожиратель уже здесь!', 'Сражайся на Синей арене!', '#c084fc');
         return false;
@@ -6783,6 +6796,75 @@
   function drawCyberpsychosisPostProcess(now) {
     const gNow = getGameNow();
     drawScreenCombatFx(gNow);
+    if (S.artRun && S.artRun.dogTooWeakFx) {
+      const fx = S.artRun.dogTooWeakFx;
+      if (gNow >= fx.endAt) {
+        S.artRun.dogTooWeakFx = null;
+      } else {
+        ctx.save();
+        if (gNow < fx.blackOutAt) {
+          const p = clamp((gNow - fx.startAt) / Math.max(1, fx.blackOutAt - fx.startAt), 0, 1);
+          const ease = p * p;
+          const cx = CANVAS_W * 0.5;
+          const cy = CANVAS_H * 0.42;
+          const maxR = Math.hypot(CANVAS_W, CANVAS_H) * 0.72;
+          const rad = 14 + ease * maxR;
+          const rg = ctx.createRadialGradient(cx, cy, rad * 0.78, cx, cy, rad * 1.15);
+          rg.addColorStop(0, '#000000');
+          rg.addColorStop(0.85, 'rgba(0, 0, 0, 0.96)');
+          rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = rg;
+          ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        } else {
+          const bgAlpha = gNow >= fx.titleFadeOutAt
+            ? 1 - clamp((gNow - fx.titleFadeOutAt) / Math.max(1, fx.endAt - fx.titleFadeOutAt), 0, 1)
+            : 1;
+          if (bgAlpha > 0.01) {
+            ctx.globalAlpha = bgAlpha;
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+          }
+          if (gNow >= fx.titleStartAt && gNow < fx.endAt - 120) {
+            const fadeIn = clamp((gNow - fx.titleStartAt) / 360, 0, 1);
+            const fadeOut = gNow >= fx.titleFadeOutAt - 140
+              ? 1 - clamp((gNow - (fx.titleFadeOutAt - 140)) / 320, 0, 1)
+              : 1;
+            const titleAlpha = fadeIn * fadeOut;
+            if (titleAlpha > 0.01) {
+              const sweepP = clamp((gNow - fx.titleStartAt) / Math.max(1, fx.titleFadeOutAt - fx.titleStartAt), 0, 1);
+              const span = CANVAS_W * 1.45;
+              const offset = (sweepP - 0.5) * CANVAS_W * 0.65;
+              const grad = ctx.createLinearGradient(-span * 0.35 + offset, 0, CANVAS_W + span * 0.35 + offset, 0);
+              grad.addColorStop(0.00, '#3b0764');
+              grad.addColorStop(0.22, '#a855f7');
+              grad.addColorStop(0.45, '#e879f9');
+              grad.addColorStop(0.68, '#7e22ce');
+              grad.addColorStop(0.86, '#c084fc');
+              grad.addColorStop(1.00, '#f0abfc');
+
+              ctx.globalAlpha = titleAlpha;
+              ctx.shadowColor = 'rgba(168, 85, 247, 0.45)';
+              U.setShadow(10);
+              ctx.font = '700 22px "Michroma", "Syncopate", "Chakra Petch", sans-serif';
+              const chars = Array.from(fx.text);
+              const tracking = 5.5;
+              const widths = chars.map((ch) => (ch === ' ' ? ctx.measureText(' ').width + tracking * 0.45 : ctx.measureText(ch).width));
+              let totalW = 0;
+              for (let i = 0; i < chars.length; i++) totalW += widths[i] + (i < chars.length - 1 ? tracking : 0);
+              let curX = CANVAS_W * 0.5 - totalW * 0.5;
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'middle';
+              ctx.fillStyle = grad;
+              for (let i = 0; i < chars.length; i++) {
+                if (chars[i] !== ' ') ctx.fillText(chars[i], curX, CANVAS_H * 0.48);
+                curX += widths[i] + tracking;
+              }
+            }
+          }
+        }
+        ctx.restore();
+      }
+    }
     if (!S.artRun || S.artRun.psychLevel <= 0 || S.state !== 'playing' || S.isPaused) {
       if (canvas && canvas.style.filter) canvas.style.filter = '';
       return;
