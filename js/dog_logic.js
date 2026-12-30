@@ -922,6 +922,11 @@
         Fn.unlockAchievement('dog_slayer');
         if (db.isInfernum || (S.settings && S.settings.difficulty === 'hell')) {
           Fn.unlockAchievement('dog_infernum');
+          if (S.profile) {
+            S.profile.specialWill = true;
+            if (Fn.saveProfile) Fn.saveProfile();
+          }
+          Fn.showEventToast('👁️ ОСОБАЯ ВОЛЯ ПОЛУЧЕНА!', 'Теперь можно скрафтить Пасть Бесконечности!', '#e879f9');
         }
       }
     }
@@ -1101,6 +1106,26 @@
         isDimensionalDrive: true,
       });
     }
+
+    // Инфернум: диагональный перекрёстный луч с хорошим временем предупреждения
+    if (isInf && Math.random() < 0.65) {
+      const diagLen = 1100;
+      const dAng = Math.random() < 0.5 ? Math.PI * 0.25 : -Math.PI * 0.25;
+      const dWarn = warnMs + 180;
+      db.lasers.push({
+        x1: arena.cx - Math.cos(dAng) * diagLen,
+        y1: arena.cy - Math.sin(dAng) * diagLen,
+        x2: arena.cx + Math.cos(dAng) * diagLen,
+        y2: arena.cy + Math.sin(dAng) * diagLen,
+        width: 12,
+        color: '#e879f9',
+        startAt: wNow,
+        warnUntil: wNow + dWarn,
+        until: wNow + dWarn + 360,
+        soundPlayed: false,
+        isBig: true,
+      });
+    }
   }
 
   // Перекрёстные лучи из точек (скриншот 3) для призрачного отхода в Ф1/Ф2
@@ -1149,8 +1174,20 @@
 
   function getDashProfile(w, stepKind, spdScale) {
     const isInf = Boolean(w.isInfernum || (S.dogBoss && S.dogBoss.isInfernum));
+    const missingFrac = isInf ? 1 - clamp((w.hp || 1) / Math.max(1, w.maxHp || 1600), 0, 1) : 0;
+    const infDashBoost = 1 + missingFrac * 0.24;
+    const infCyclePace = 1 - missingFrac * 0.35;
+    const applyInf = (p) => {
+      if (!isInf) return p;
+      p.dashSpd *= infDashBoost;
+      p.cruiseSpd *= 1 + missingFrac * 0.16;
+      p.warnMs = Math.max(170, Math.round(p.warnMs * infCyclePace));
+      p.overshootMs = Math.max(180, Math.round(p.overshootMs * infCyclePace));
+      p.loopMs = Math.max(140, Math.round(p.loopMs * infCyclePace));
+      return p;
+    };
     if (stepKind === 'speed_dash') {
-      return {
+      return applyInf({
         minStartDist: 170,
         cruiseSpd: 530 * spdScale,
         dashSpd: (isInf ? 920 : 850) * spdScale,
@@ -1160,10 +1197,10 @@
         loopMs: 260,
         glow: 'purple',
         shootDuringDash: false,
-      };
+      });
     }
     if (stepKind === 'far_lunge') {
-      return {
+      return applyInf({
         minStartDist: 255, // Набирает дистанцию издалека
         cruiseSpd: 520 * spdScale,
         dashSpd: (isInf ? 960 : 890) * spdScale,
@@ -1173,10 +1210,10 @@
         loopMs: 280,
         glow: 'purple',
         shootDuringDash: false,
-      };
+      });
     }
     if (stepKind === 'shoot_ram') {
-      return {
+      return applyInf({
         minStartDist: 175,
         cruiseSpd: 495 * spdScale,
         dashSpd: (isInf ? 810 : 740) * spdScale,
@@ -1186,11 +1223,11 @@
         loopMs: 290,
         glow: 'dual',
         shootDuringDash: true,
-      };
+      });
     }
     // Ф1 vs Ф2 базовый таран: Ф1 быстрая но читаемая, Ф2 заметно злее и резче
     const p1 = w.phase === 1;
-    return {
+    return applyInf({
       minStartDist: p1 ? 165 : 185,
       cruiseSpd: (p1 ? 445 : 515) * spdScale,
       dashSpd: (p1 ? (isInf ? 710 : 650) : (isInf ? 820 : 750)) * spdScale,
@@ -1200,7 +1237,7 @@
       loopMs: p1 ? 330 : 250,
       glow: p1 ? 'cyan' : 'purple',
       shootDuringDash: false,
-    };
+    });
   }
 
   function advanceDashStep(w, dt, wNow, targetPx, cfg, spdScale, profile, onCycleDone) {
@@ -1245,8 +1282,15 @@
       );
       if ((passed && wNow > w.dashWarnUntil + 120) || wNow >= w.dashEndAt) {
         w.dashShootsProjectiles = false;
-        w.ramPhase = 'overshoot';
-        w.ramUntil = wNow + profile.overshootMs;
+        if (w.isInfernum && !w.chainDashDone && (w.mode === 'p1_cycle' || w.mode === 'p2_cycle')) {
+          w.chainDashDone = true;
+          w.ramPhase = 'overshoot';
+          w.ramUntil = wNow + Math.round(profile.overshootMs * 0.78);
+        } else {
+          w.chainDashDone = false;
+          w.ramPhase = 'overshoot';
+          w.ramUntil = wNow + profile.overshootMs;
+        }
         w.loopDir = Math.random() < 0.5 ? 1 : -1;
       }
       return;
@@ -1273,7 +1317,13 @@
       const rad = Math.max(265, profile.minStartDist + 65);
       steerWormToward(w, targetPx.x + Math.cos(flankAng) * rad, targetPx.y + Math.sin(flankAng) * rad, profile.cruiseSpd * 1.05, 6.2 * spdScale, dt);
       if (wNow >= w.ramUntil) {
-        onCycleDone();
+        if (w.chainDashDone) {
+          w.ramPhase = 'warn';
+          w.dashTarget = { x: targetPx.x, y: targetPx.y };
+          w.dashWarnUntil = wNow + Math.max(330, profile.warnMs + 90);
+        } else {
+          onCycleDone();
+        }
       }
       return;
     }
@@ -1582,7 +1632,12 @@
             if (window.SnakeAudio.playDogRiftOpen) window.SnakeAudio.playDogRiftOpen();
             Fn.spawnRing(rf.x, rf.y, '#e879f9', 115);
             spawnFaithCrusherRings(rf.x, rf.y, spdScale, cfg);
-            if (Math.random() < 0.45) {
+            if (w.isInfernum) {
+              spawnCosmicNeedleFan(rf.x, rf.y, ang, 5, 250 * spdScale, 1.35, '#c084fc', 'fireball');
+            }
+            const lowHpInf = w.isInfernum && w.hp / Math.max(1, w.maxHp) < 0.25;
+            if ((lowHpInf && wNow >= (w.nextInfLaserAt || 0)) || Math.random() < 0.45) {
+              w.nextInfLaserAt = wNow + 5200;
               spawnLaserCubeGridWave(w, arena, targetPx, cfg, wNow, true);
             }
           }

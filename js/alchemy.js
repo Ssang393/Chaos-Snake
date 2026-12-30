@@ -201,8 +201,8 @@
       const rem = Math.max(S.speedPotionUntil, S.randomSpeedBoostUntil) - now;
       pills.push({ cls: 'buff-speed', text: `⚡ СКОРОСТЬ ${Math.ceil(rem / 1000)}с` });
     }
-    if (U.isCosmiliteAegisActive && U.isCosmiliteAegisActive(now)) {
-      pills.push({ cls: 'buff-shield', text: `🔥 ЭГИДА ${Math.ceil((S.cosmiliteAegisUntil - now) / 1000)}с` });
+    if (U.isCosmiliteAegisActive && U.isCosmiliteAegisActive()) {
+      pills.push({ cls: 'buff-shield', text: '🔥 ИНФЕРНО-ЭГИДА' });
     }
     if (S.riskPactActive) pills.push({ cls: 'buff-risk', text: '☠ ПАКТ РИСКА ×1.35' });
 
@@ -587,7 +587,7 @@
       Fn.showEventToast('☠ Пакт Риска', 'Достоин ли ты принять испытания ради высшей награды?!', '#be123c');
     } else if (pid === 'cosmilite_aegis') {
       S.goldenHearts = (S.goldenHearts || 0) + 3;
-      S.cosmiliteAegisUntil = Math.max(S.cosmiliteAegisUntil || 0, gNow + rec.durationMs);
+      S.cosmiliteAegisActive = true;
       S.cosmiliteAuraTickAt = gNow;
       Fn.updateHeartsUI();
       S.flashColor = '#f97316';
@@ -595,7 +595,7 @@
       Fn.spawnParticles(hx, hy, '#f97316', 24, 200, 3.8);
       Fn.spawnRing(hx, hy, '#c084fc', S.cellSize * 3.4);
       window.SnakeAudio.playPotionDrink();
-      Fn.showEventToast('🔥 Космолитовый Эликсир!', '+3 Золотых ❤️, −33% урона и Инферно-аура на 15 с!', '#f97316');
+      Fn.showEventToast('🔥 Космолитовый Эликсир!', '+3 Золотых ❤️, −33% урона и постоянная Инферно-аура на весь забег!', '#f97316');
     }
 
     renderHudPotions(gNow);

@@ -4013,19 +4013,19 @@
       },
       hell: {
         tierIdx: 5,
-        waveBaseMs: 830,
-        waveTierMults: [1.0, 0.90, 0.82, 0.73],
-        speedBase: 1.36, speedStep: 0.045, speedCap: 1.50,
-        countScaleBase: 1.72, countScaleStep: 0.08, waveCountCap: 1.95,
-        warnMult: 0.70,
+        waveBaseMs: 1050,
+        waveTierMults: [1.0, 0.93, 0.87, 0.80],
+        speedBase: 1.24, speedStep: 0.035, speedCap: 1.36,
+        countScaleBase: 1.45, countScaleStep: 0.06, waveCountCap: 1.65,
+        warnMult: 0.78,
         comboLevel: 5,
-        voidRows: 4, maxVoids: 2,
-        orbitalTier2Count: 3, orbitalTier3Count: 4, orbitalRadius: 1.18,
-        orbitalTier2Cd: 2650, orbitalTier3Cd: 1850,
-        eyeMinTier: 1, eyeCd1: 2900, eyeCd2: 2300, eyeCd3: 1850, eyeWarnMs: 620, eyeFireMs: 880,
+        voidRows: 3, maxVoids: 2,
+        orbitalTier2Count: 2, orbitalTier3Count: 3, orbitalRadius: 1.10,
+        orbitalTier2Cd: 3100, orbitalTier3Cd: 2300,
+        eyeMinTier: 1, eyeCd1: 3300, eyeCd2: 2700, eyeCd3: 2250, eyeWarnMs: 700, eyeFireMs: 880,
         dualEyeAt50: true, dualEyeAt25: true, zigzagEyeAt25: true,
-        dashTrackMs: 520, dashWarnMs: 2050, dashSpeed: 690, dashFeint: true, dashFeintAt: 1080,
-        missRecoverStamina: 26, missRecoverSec: 8.0, missBurnMs: 9000,
+        dashTrackMs: 520, dashWarnMs: 2050, dashSpeed: 640, dashFeint: true, dashFeintAt: 1080,
+        missRecoverStamina: 20, missRecoverSec: 6.5, missBurnMs: 7500,
       },
     };
     return table[S.settings.difficulty] || table.normal;
@@ -4467,7 +4467,7 @@
       normal: 23,
       hard: 27,
       pain: 31,
-      hell: 35,
+      hell: 30,
     };
     const baseSec = secMap[S.settings.difficulty] || 23;
     p3.bhStage = 'barrage';

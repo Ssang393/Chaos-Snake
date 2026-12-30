@@ -11,18 +11,7 @@
 
   let pausedBySettings = false;
 
-  const KONAMI_SEQ = [
-    'arrowup',
-    'arrowup',
-    'arrowdown',
-    'arrowdown',
-    'arrowleft',
-    'arrowright',
-    'arrowleft',
-    'arrowright',
-    'b',
-    'a',
-  ];
+  const KONAMI_SEQ = ['3', '9', '6', '1'];
 
   const PORTAL_MOMENTUM_MULTS = [1, 1.28, 1.85, 2.6, 3.5];
 
@@ -655,7 +644,7 @@
     S.phantomPotionUntil = 0;
     S.greedPotionUntil = 0;
     S.fireResistUntil = 0;
-    S.cosmiliteAegisUntil = 0;
+    S.cosmiliteAegisActive = false;
     S.cosmiliteAuraTickAt = 0;
     S.rewindTotemUntil = 0;
     S.rewindAnchor = null;
@@ -880,7 +869,7 @@
     S.phantomPotionUntil = 0;
     S.greedPotionUntil = 0;
     S.fireResistUntil = 0;
-    S.cosmiliteAegisUntil = 0;
+    S.cosmiliteAegisActive = false;
     S.cosmiliteAuraTickAt = 0;
     S.rewindTotemUntil = 0;
     S.rewindAnchor = null;
@@ -1037,7 +1026,11 @@
       const lootEntries = Object.entries(S.runLoot || {});
       const bonusParts = [];
       if (won && hadDefeatedBoss && !S.isPractice) {
-        bonusParts.push(hadDefeatedDog ? '€$ +15 000' : '€$ +3 500');
+        const dKey = (S.settings && S.settings.difficulty) || 'normal';
+        const dogEddiMap = { ultra_easy: 15000, easy: 20000, normal: 25000, hard: 35000, pain: 45000, hell: 65000 };
+        const winEddiMap = { ultra_easy: 1500, easy: 2500, normal: 3500, hard: 5500, pain: 10000, hell: 16000 };
+        const shownEddi = hadDefeatedDog ? (dogEddiMap[dKey] || 25000) : (winEddiMap[dKey] || 3500);
+        bonusParts.push(`€$ +${shownEddi.toLocaleString('ru-RU')}`);
         if (hadRiskPact) bonusParts.push('4-е ❤️ и слот открыты');
       }
       if (lootEntries.length > 0 || bonusParts.length > 0) {
@@ -2599,11 +2592,7 @@
         Fn.renderHudPotions(now);
         showEventToast('⌛ Эффект закончился', 'Жаростойкость рассеялась', '#38bdf8');
       } else if (S.fireResistUntil > 0) anyTimedPotion = true;
-      if (S.cosmiliteAegisUntil > 0 && now >= S.cosmiliteAegisUntil) {
-        S.cosmiliteAegisUntil = 0;
-        Fn.renderHudPotions(now);
-        showEventToast('⌛ Эффект закончился', 'Космолитовый Эликсир рассеялся', '#c084fc');
-      } else if (S.cosmiliteAegisUntil > 0) anyTimedPotion = true;
+      if (S.cosmiliteAegisActive) anyTimedPotion = true;
       if (S.rewindTotemUntil > 0 && now >= S.rewindTotemUntil) {
         S.rewindTotemUntil = 0;
         S.rewindAnchor = null;
@@ -3220,23 +3209,20 @@
       return;
     }
 
-    // Проверка Кода Konami в меню или на паузе -> требует PIN 3961!
-    if (S.state === 'idle' || S.state === 'gameover' || S.state === 'won' || S.isPaused) {
-      const nk = normalizeKonamiKey(e);
-      if (nk === KONAMI_SEQ[S.konamiPos]) {
+    // Прямой ввод секретного кода 3961 в меню или на паузе -> сразу открывает админ-панель!
+    if (!S.bindingAction && (S.state === 'idle' || S.state === 'gameover' || S.state === 'won' || S.isPaused)) {
+      if (key === KONAMI_SEQ[S.konamiPos]) {
         S.konamiPos++;
         if (S.konamiPos === KONAMI_SEQ.length) {
           S.konamiPos = 0;
-          if (S.devAdminAuthed) {
-            openAdminPanel(false);
-            window.SnakeAudio.playMinecraftApple();
-            showEventToast('🔓 ADMIN // DEV', 'Секретная панель активирована!', '#e0aaff');
-          } else {
-            openAdminPinPrompt();
-          }
+          S.devAdminAuthed = true;
+          openAdminPanel(false);
+          if (window.SnakeAudio.playAdminPin) window.SnakeAudio.playAdminPin(true);
+          window.SnakeAudio.playMinecraftApple();
+          showEventToast('🔓 ADMIN // DEV', 'Секретная панель активирована!', '#e0aaff');
         }
       } else {
-        S.konamiPos = nk === KONAMI_SEQ[0] ? 1 : 0;
+        S.konamiPos = key === KONAMI_SEQ[0] ? 1 : 0;
       }
     }
 

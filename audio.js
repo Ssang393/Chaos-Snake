@@ -1335,5 +1335,24 @@ window.SnakeAudio = (() => {
       dogMusic.rate2 = rate;
       ensureDogTimer();
     },
+    playMawSwing(step = 0, isTriple = false) {
+      playTone(isTriple ? 160 : 210 + step * 35, 0.16, 'sawtooth', isTriple ? 0.16 : 0.11, 75, 0);
+      playTone(isTriple ? 620 : 480 + step * 60, 0.14, 'triangle', 0.08, 920, 0.02);
+      if (isTriple) {
+        playTone(95, 0.24, 'sine', 0.18, 42, 0.01);
+      }
+    },
+    playMawFireballs(isTriple = false) {
+      playTone(340, 0.18, 'sawtooth', 0.11, 140, 0);
+      playTone(760, 0.15, 'square', 0.06, 380, 0.03);
+      if (isTriple) {
+        playTone(520, 0.22, 'sawtooth', 0.12, 220, 0.05);
+      }
+    },
+    playMawBite(isTriple = false) {
+      playTone(130, 0.22, 'sawtooth', isTriple ? 0.20 : 0.15, 42, 0);
+      playTone(420, 0.09, 'square', 0.12, 110, 0.01);
+      playTone(68, 0.28, 'sine', isTriple ? 0.22 : 0.16, 32, 0.02);
+    },
   };
 })();

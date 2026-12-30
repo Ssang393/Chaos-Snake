@@ -461,15 +461,6 @@
       ctx.imageSmoothingEnabled = prevSmooth;
 
       if (darkFrac < 0.2) {
-        if (jawFlare && isHead) {
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.fillStyle = 'rgba(240, 171, 252, 0.38)';
-          ctx.beginPath();
-          ctx.arc(0, -h * 0.18, Math.max(w, h) * 0.4, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.globalCompositeOperation = 'source-over';
-        }
-
         if (bodyShield && !isHead) {
           ctx.strokeStyle = `rgba(56, 189, 248, ${0.42 + Math.sin(wNow * 0.02) * 0.22})`;
           ctx.lineWidth = 2;

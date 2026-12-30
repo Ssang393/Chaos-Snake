@@ -71,6 +71,7 @@
       unlockedSkins: ['classic'],
       equippedSkin: 'classic',
       achievements: [],
+      specialWill: false,
       deathCounts: {},
       seenEvents: [],
       clearedStages: [],
@@ -127,6 +128,7 @@
         unlockedSkins: skins,
         equippedSkin: eq,
         achievements: achs,
+        specialWill: Boolean(p.specialWill) || achs.includes('dog_infernum'),
         deathCounts: p.deathCounts && typeof p.deathCounts === 'object' ? { ...p.deathCounts } : {},
         seenEvents: Array.from(seenSet),
         clearedStages: Array.from(clearSet),
@@ -793,10 +795,19 @@
         const hidden = !done && a.spoilerReq && !hasSeenAny(a.spoilerReq);
         const rar = ACHIEVEMENT_RARITIES[a.rarity] || ACHIEVEMENT_RARITIES.common;
         const greenCls = a.greenText && !hidden ? ' ach-green' : '';
+        const eyeSvg = `<svg class="ach-eye-icon" viewBox="0 0 28 20" width="22" height="16" style="vertical-align:middle;margin-right:4px;">
+          <path d="M2 10 Q14 1 26 10 Q14 19 2 10 Z" fill="#2e1065" stroke="#c084fc" stroke-width="1.6"/>
+          <circle cx="14" cy="10" r="5.2" fill="#a21caf" stroke="#f0abfc" stroke-width="1"/>
+          <circle cx="14" cy="10" r="2.3" fill="#4a044e"/>
+          <circle cx="12.2" cy="8.2" r="0.95" fill="#ffffff"/>
+          <circle cx="15.8" cy="11.4" r="0.75" fill="#fef08a"/>
+          <circle cx="15.2" cy="7.9" r="0.55" fill="#e9d5ff"/>
+        </svg>`;
+        const iconHtml = a.isSpecialWill && !hidden ? eyeSvg : (done ? '🏆' : hidden ? '🔒' : '☐');
         return `<div class="ach-card rar-${a.rarity || 'common'}${done ? ' done' : ''}${hidden ? ' locked' : ''}${greenCls}">
           <div class="ach-main">
             <div class="ach-title-row">
-              <strong class="ach-title">${done ? '🏆' : hidden ? '🔒' : '☐'} ${hidden ? 'Скрытое достижение' : a.title}</strong>
+              <strong class="ach-title">${iconHtml} ${hidden ? 'Скрытое достижение' : a.title}</strong>
               <span class="ach-rarity-badge" style="background:${rar.color}">${rar.label}</span>
             </div>
             <div class="ach-desc">${hidden ? 'Встреть соответствующее испытание, чтобы раскрыть условие.' : a.desc}</div>
@@ -807,7 +818,29 @@
       const plain = ACHIEVEMENTS.filter((a) => a.tier !== 'reward');
       const reward = ACHIEVEMENTS.filter((a) => a.tier === 'reward');
       const doneCount = S.profile.achievements.length;
+      const eyeSvg = `<svg class="sw-eye-icon" viewBox="0 0 32 22" width="32" height="22">
+        <path d="M2 11 Q16 1 30 11 Q16 21 2 11 Z" fill="#1e063b" stroke="#c084fc" stroke-width="1.8"/>
+        <circle cx="16" cy="11" r="5.8" fill="#a21caf" stroke="#f0abfc" stroke-width="1.1"/>
+        <circle cx="16" cy="11" r="2.6" fill="#3b0764"/>
+        <circle cx="13.8" cy="8.8" r="1.05" fill="#ffffff"/>
+        <circle cx="18.2" cy="12.8" r="0.85" fill="#fef08a"/>
+        <circle cx="17.6" cy="8.4" r="0.65" fill="#e9d5ff"/>
+      </svg>`;
+      const swOrbs = Array.from({ length: 8 }, (_, idx) => `<span class="sw-orb sw-orb-${idx + 1}"></span>`).join('');
+      const specialWillHtml = S.profile.specialWill
+        ? `<div class="special-will-card">
+            <div class="sw-orbs">${swOrbs}</div>
+            <div class="sw-content">
+              ${eyeSvg}
+              <div class="sw-text">
+                <strong class="sw-title">ОСОБАЯ ВОЛЯ</strong>
+                <span class="sw-desc">Статус победителя Инфернум Пожирателя Богов · В будущем откроет 2-го секретного босса</span>
+              </div>
+            </div>
+          </div>`
+        : '';
       achievementsListEl.innerHTML = `
+        ${specialWillHtml}
         <div class="ach-progress-bar">Открыто: <b>${doneCount} / ${ACHIEVEMENTS.length}</b></div>
         <div class="ach-section-title">Обычные достижения</div>
         <div class="ach-section-grid">${plain.map(renderAchCard).join('')}</div>

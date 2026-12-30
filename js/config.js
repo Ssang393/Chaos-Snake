@@ -564,6 +564,18 @@
       cost: { bone_dust: 50, dark_crystal: 1 },
     },
     {
+      id: 'maw_of_infinity',
+      name: 'Пасть Бесконечности',
+      ref: 'Terraria · DoG Infernum',
+      type: 'active',
+      rarity: 'legendary',
+      isWeapon: true,
+      reqSpecialWill: true,
+      desc: 'Особый трофей (8 ур.,КД 0.5 с,~35 ДПС). Комбо 3 ударов: 1) взмах; 2) 3 огненных шара; 3) челюсти в курсор (200% ур.). Снаряды вешают «Божественное Адское Пламя». Без ульты.',
+      obtainText: 'Особая Воля · 3 Космолитовых слитка · 1 Радужная чешуя · 13 Тёмных кристаллов',
+      cost: { cosmilite_bar: 3, rainbow_scale: 1, dark_crystal: 13 },
+    },
+    {
       id: 'save_star',
       name: 'Звезда SAVE',
       ref: 'Undertale · Determination',
@@ -662,10 +674,9 @@
     {
       id: 'cosmilite_aegis',
       name: 'Космолитовый Эликсир',
-      effectDesc: '+3 Золотых ❤️, −33% всего урона и Инферно-аура (−25% скорость боссов/врагов, 5 ур./с) на 15 с',
-      safeDesc: 'Мощный космический эликсир защиты и инферно-ауры',
+      effectDesc: '+3 Золотых ❤️, −33% всего урона и постоянная Инферно-аура (−25% скорость боссов/врагов, 5 ур./с) до конца забега',
+      safeDesc: 'Мощный космический эликсир постоянной защиты и инферно-ауры',
       spoilerReq: ['dog'],
-      durationMs: 15000,
       color: '#a855f7',
       accent: '#38bdf8',
       cost: { cosmilite_bar: 1, dark_crystal: 1, ash: 1 },
@@ -921,7 +932,7 @@
     {
       id: 'dog_slayer',
       tier: 'reward',
-      rarity: 'legendary',
+      rarity: 'epic',
       title: 'A God Does Not Fear Death',
       desc: 'Победить кого-то сильнее самих богов',
       spoilerReq: ['boss_p1'],
@@ -1339,6 +1350,7 @@
     sans: new Image(),
     gasterBlaster: new Image(),
     playerGasterBlaster: new Image(),
+    weaponMawOfInfinity: new Image(),
     crowbar: new Image(),
     swoonFrame: new Image(),
     saveStar: new Image(),
@@ -1394,6 +1406,7 @@
     captchaDecoys: Array.from({ length: 12 }, () => new Image()),
   };
   SPRITES.sans.src = 'assets/sans.png';
+  SPRITES.weaponMawOfInfinity.src = 'assets/weapon_maw_of_infinity.png';
   SPRITES.gasterBlaster.src = 'assets/gaster_blaster.png';
   SPRITES.playerGasterBlaster.src = 'assets/weapon_gaster_blaster.png';
   SPRITES.crowbar.src = 'assets/weapon_crowbar.png';
@@ -1471,7 +1484,7 @@
     rewindAnchor: null,
     randomSpeedBoostUntil: 0,
     goldenHearts: 0,
-    cosmiliteAegisUntil: 0,
+    cosmiliteAegisActive: false,
     cosmiliteAuraTickAt: 0,
     riskPactActive: false,
     goldenShield: false,
@@ -1725,8 +1738,8 @@
     return now < S.greedPotionUntil;
   }
 
-  function isCosmiliteAegisActive(now = getGameNow()) {
-    return now < (S.cosmiliteAegisUntil || 0);
+  function isCosmiliteAegisActive() {
+    return Boolean(S.cosmiliteAegisActive);
   }
 
   function getMaxHearts() {

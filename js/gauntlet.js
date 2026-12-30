@@ -1991,6 +1991,9 @@
       S.flashColor = '#ffffff';
       S.flashAlpha = 0.7;
       if (!noReward) {
+        if (S.surviveTimer) {
+          S.surviveTimer.startTime = now - S.surviveTimer.duration;
+        }
         Fn.tryDropIngredient('dark_crystal', dropX, dropY, 1.0);
         if (S.settings.difficulty === 'hell') {
           Fn.tryDropIngredient('dark_crystal', dropX + S.cellSize, dropY, 0.55);

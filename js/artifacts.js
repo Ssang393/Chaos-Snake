@@ -122,6 +122,9 @@
       case 'gaster_blaster':
         // Пиксельный Гастер-бластер (Undertale) по референсу
         return `<img class="art-svg art-sprite-icon is-pixel" src="assets/weapon_gaster_blaster.png" alt="Гастер-бластер" draggable="false"/>`;
+      case 'maw_of_infinity':
+        // Особый меч Пасть Бесконечности (DoG Infernum)
+        return `<img class="art-svg art-sprite-icon is-pixel" src="assets/weapon_maw_of_infinity.png" alt="Пасть Бесконечности" draggable="false"/>`;
       case 'save_star':
         // Звезда сохранения (Undertale SAVE Point) по референсу
         return `<img class="art-svg art-sprite-icon is-save-star" src="assets/artifact_save_star.png" alt="Звезда SAVE" draggable="false"/>`;
@@ -296,6 +299,13 @@
       blasterNextRechargeAt: 0,
       blasterSeqIdx: 0,
       playerBlasters: [], // { x, y, angle, startAt, warnMs, activeMs, until, fired, hitSet }
+      mawCdUntil: 0,
+      mawComboStep: 0,
+      mawSwings: [], // { x, y, tx, ty, angle, dir, startAt, until }
+      mawFireballs: [], // { x, y, vx, vy, r, dmg, until, hitSet }
+      mawJaws: [], // { x, y, startAt, until, snapped }
+      divineHellfireUntil: 0,
+      divineHellfireTickAt: 0,
       weaponSlashes: [], // { x, y, angle, len, width, color, core, kind, startAt, until }
       judgementCutFx: null, // { startAt, until, cx, cy, slashes, cracks, shards }
       damagePopups: [], // { x, y, vy, text, color, startAt, until }
@@ -530,6 +540,7 @@
     if (!art) return false;
     if (art.type !== 'consumable' && S.artifacts.owned.includes(art.id)) return false;
     if (art.reqAch && (!S.profile || !S.profile.achievements.includes(art.reqAch))) return false;
+    if (art.reqSpecialWill && (!S.profile || !S.profile.specialWill)) return false;
     if (art.reqNormalPlusWin && (!Fn.hasNormalPlusWin || !Fn.hasNormalPlusWin())) return false;
     if (art.priceEddi && S.artifacts.eddi < art.priceEddi) return false;
     if (art.costEddi && S.artifacts.eddi < art.costEddi) return false;
@@ -1341,13 +1352,14 @@
   }
 
   // ===== БОЕВАЯ СИСТЕМА И 4 ОРУЖИЯ-АРТЕФАКТА (ПАЧКА 2) =====
-  const WEAPON_IDS = ['yamato', 'black_shard', 'crowbar', 'gaster_blaster'];
-  const MANUAL_WEAPON_IDS = ['yamato', 'black_shard', 'gaster_blaster'];
+  const WEAPON_IDS = ['yamato', 'black_shard', 'crowbar', 'gaster_blaster', 'maw_of_infinity'];
+  const MANUAL_WEAPON_IDS = ['yamato', 'black_shard', 'gaster_blaster', 'maw_of_infinity'];
   const WEAPON_CRIT_CHANCE = {
     yamato: 0.18,        // 18%
     black_shard: 0.01,   // 1%
     crowbar: 0.07,       // 7%
-    gaster_blaster: 0.06 // 6%
+    gaster_blaster: 0.06,// 6%
+    maw_of_infinity: 0.08// 8%
   };
   const BLUE_ARENA_W_PX = 40 * (C.BASE_CELL / 2); // 720 px (ширина синей арены 40 клеток)
 
@@ -1355,6 +1367,7 @@
     if (id === 'yamato') return BLUE_ARENA_W_PX * 0.75; // 540 px (3/4 синей арены)
     if (id === 'black_shard') return BLUE_ARENA_W_PX * 0.5; // 360 px (1/2 синей арены)
     if (id === 'crowbar') return (S.cellSize || 18) * 4.3;
+    if (id === 'maw_of_infinity') return BLUE_ARENA_W_PX; // Вся Синяя арена (720 px)
     return Infinity; // Гастер-бластер бьёт через всю арену
   }
 
@@ -1931,6 +1944,104 @@
       return true;
     }
 
+    if (id === 'maw_of_infinity') {
+      if (gNow < (S.artRun.mawCdUntil || 0)) return false;
+      S.artRun.mawCdUntil = gNow + 500;
+      const step = (S.artRun.mawComboStep || 0) % 3;
+      S.artRun.mawComboStep = (step + 1) % 3;
+      const isTriple = Math.random() < 0.10;
+      const mult = isTriple ? 3 : 1;
+      const baseAng = Math.atan2(ty - hy, tx - hx);
+      const swingDir = step % 2 === 0 ? 1 : -1;
+      const isFirstLong = step === 0;
+      const swingRadiusCells = isFirstLong ? (isTriple ? 11.5 : 8.2) : (isTriple ? 5.8 : 3.8);
+
+      // Уникальная каноничная анимация взмаха меча Пасть Бесконечности
+      S.artRun.mawSwings.push({
+        x: hx,
+        y: hy,
+        tx,
+        ty,
+        angle: baseAng,
+        dir: swingDir,
+        step,
+        isTriple,
+        radiusCells: swingRadiusCells,
+        startAt: gNow,
+        until: gNow + (isTriple ? 360 : 280),
+      });
+      if (window.SnakeAudio.playMawSwing) window.SnakeAudio.playMawSwing(step, isTriple);
+      else if (window.SnakeAudio.playYamatoSlash) window.SnakeAudio.playYamatoSlash();
+
+      if (isTriple) {
+        S.shakeIntensity = Math.max(S.shakeIntensity, 10);
+        Fn.spawnRing(hx, hy, '#e879f9', 68);
+        spawnDamagePopup(hx, hy - 18, '✦ Infinity ✦', '#c084fc', false);
+      }
+
+      const hitR = isFirstLong ? (isTriple ? 220 : 155) : (isTriple ? 110 : 68);
+      Fn.spawnParticles(tx, ty, isTriple ? '#38bdf8' : '#e879f9', isTriple ? 20 : 12, 195, 3.1);
+      damageTargetsNearPoint(tx, ty, hitR, 8 * mult, { color: isTriple ? '#f0abfc' : '#c084fc', weaponId: 'maw_of_infinity', forceCrit: isTriple });
+      if (isFirstLong) {
+        // Для длинного 1-го удара цепляем также середину дуги между змейкой и курсором
+        const midX = lerp(hx, tx, 0.52);
+        const midY = lerp(hy, ty, 0.52);
+        damageTargetsNearPoint(midX, midY, hitR * 0.72, 8 * mult, { color: '#38bdf8', weaponId: 'maw_of_infinity' });
+      }
+
+      if (step === 1) {
+        // 2-й удар комбо: 3 огненных шара (или 9 при ×3!)
+        const fbCount = 3 * mult;
+        const spread = isTriple ? 0.14 : 0.24;
+        for (let k = 0; k < fbCount; k++) {
+          const offset = k - (fbCount - 1) / 2;
+          const a = baseAng + offset * spread;
+          const spd = 460 + (k % 2) * 35;
+          S.artRun.mawFireballs.push({
+            x: hx + Math.cos(a) * 20,
+            y: hy + Math.sin(a) * 20,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            r: isTriple ? 12 : 10,
+            dmg: 4,
+            isTriple,
+            until: gNow + 1900,
+            hitSet: {},
+          });
+        }
+        if (window.SnakeAudio.playMawFireballs) window.SnakeAudio.playMawFireballs(isTriple);
+        Fn.spawnRing(hx, hy, '#f43f5e', isTriple ? 72 : 48);
+      } else if (step === 2) {
+        // 3-й удар комбо: челюсти впиваются в курсор (200% урона, или 3 челюсти при ×3!)
+        const jawOffsets = isTriple
+          ? [{ dx: 0, dy: 0 }, { dx: -44, dy: -22 }, { dx: 44, dy: 22 }]
+          : [{ dx: 0, dy: 0 }];
+        jawOffsets.forEach((off, ji) => {
+          S.artRun.mawJaws.push({
+            x: tx + off.dx,
+            y: ty + off.dy,
+            scale: isTriple ? 1.45 : 1.18,
+            startAt: gNow + ji * 45,
+            until: gNow + ji * 45 + 480,
+          });
+        });
+        Fn.spawnRing(tx, ty, '#a855f7', isTriple ? 115 : 80);
+        Fn.spawnRing(tx, ty, '#38bdf8', isTriple ? 82 : 52);
+        Fn.spawnParticles(tx, ty, '#f43f5e', isTriple ? 30 : 20, 240, 3.6);
+        S.shakeIntensity = Math.max(S.shakeIntensity, isTriple ? 14 : 8);
+        if (window.SnakeAudio.playMawBite) window.SnakeAudio.playMawBite(isTriple);
+        else if (window.SnakeAudio.playBossRoar) window.SnakeAudio.playBossRoar(false);
+        const hitAny = damageTargetsNearPoint(tx, ty, isTriple ? 130 : 82, 16 * mult, { color: '#f43f5e', weaponId: 'maw_of_infinity', forceCrit: isTriple });
+        if (hitAny > 0) {
+          S.artRun.divineHellfireUntil = Math.max(S.artRun.divineHellfireUntil || 0, gNow + 4000);
+          if (!S.artRun.divineHellfireTickAt) S.artRun.divineHellfireTickAt = gNow + 1000;
+        }
+      }
+
+      renderArtifactsHud();
+      return true;
+    }
+
     return false;
   }
 
@@ -2153,6 +2264,24 @@
       return true;
     }
 
+    if (id === 'maw_of_infinity') {
+      const fired = fireWeaponNormal('maw_of_infinity', pt.x, pt.y, gNow);
+      S.artRun.weaponHold = {
+        source,
+        slot,
+        id,
+        startAt: gNow,
+        chargeMs: 999999,
+        ultReady: false,
+        slowActive: false,
+        sfxPlayed: true,
+        aimX: pt.x,
+        aimY: pt.y,
+        nextAutoCutAt: gNow + 510,
+      };
+      return fired;
+    }
+
     return false;
   }
 
@@ -2278,6 +2407,9 @@
               fireWeaponNormal('gaster_blaster', hold.aimX, hold.aimY, gNow);
             }
           }
+        } else if (hold.id === 'maw_of_infinity' && gNow >= (hold.nextAutoCutAt || 0)) {
+          hold.nextAutoCutAt = gNow + 510;
+          fireWeaponNormal('maw_of_infinity', hold.aimX, hold.aimY, gNow);
         }
       }
     }
@@ -2411,6 +2543,63 @@
       }
     } else {
       S.artRun.blasterKarmaTickAt = 0;
+    }
+
+    // Огненные шары и челюсти Пасти Бесконечности + дебафф «Божественное Адское Пламя»
+    if (Array.isArray(S.artRun.mawFireballs) && S.artRun.mawFireballs.length > 0) {
+      const fTargets = getCombatTargets(false);
+      S.artRun.mawFireballs.forEach((fb) => {
+        fb.x += fb.vx * _dt;
+        fb.y += fb.vy * _dt;
+        if (Math.random() < 0.35) Fn.spawnParticles(fb.x, fb.y, '#f43f5e', 1, 55, 2.2);
+        fTargets.forEach((t) => {
+          if (fb.hitSet[t.key]) return;
+          let hit = false;
+          let hitX = fb.x;
+          let hitY = fb.y;
+          let hitZone = 'body';
+          if (t.isSnakeBoss) {
+            hit = t.ref.segments.some((sg) => Math.hypot((sg.x + 0.5) * S.cellSize - fb.x, (sg.y + 0.5) * S.cellSize - fb.y) <= S.cellSize + fb.r);
+          } else if (t.isDogBoss) {
+            const pt = getSnakeBossHitPoint(t.ref, fb.x, fb.y, 28 + fb.r);
+            if (pt && Math.hypot(pt.x - fb.x, pt.y - fb.y) <= 28 + fb.r) {
+              hit = true;
+              hitX = pt.x;
+              hitY = pt.y;
+              hitZone = pt.hitZone || 'body';
+            }
+          } else {
+            hit = Math.hypot(t.x - fb.x, t.y - fb.y) <= t.r + fb.r;
+          }
+          if (hit) {
+            fb.hitSet[t.key] = true;
+            applyWeaponDamageToTarget(t, fb.dmg, { color: '#f43f5e', hitX, hitY, weaponId: 'maw_of_infinity', hitZone });
+            S.artRun.divineHellfireUntil = Math.max(S.artRun.divineHellfireUntil || 0, gNow + 4000);
+            if (!S.artRun.divineHellfireTickAt) S.artRun.divineHellfireTickAt = gNow + 1000;
+          }
+        });
+      });
+      S.artRun.mawFireballs = S.artRun.mawFireballs.filter(
+        (fb) => gNow < fb.until && fb.x > -100 && fb.x < 4500 && fb.y > -200 && fb.y < 1400
+      );
+    }
+    if (Array.isArray(S.artRun.mawSwings) && S.artRun.mawSwings.length > 0) {
+      S.artRun.mawSwings = S.artRun.mawSwings.filter((sw) => gNow < sw.until);
+    }
+    if (Array.isArray(S.artRun.mawJaws) && S.artRun.mawJaws.length > 0) {
+      S.artRun.mawJaws = S.artRun.mawJaws.filter((jw) => gNow < jw.until);
+    }
+    if (gNow < (S.artRun.divineHellfireUntil || 0)) {
+      if (gNow >= (S.artRun.divineHellfireTickAt || 0)) {
+        S.artRun.divineHellfireTickAt = gNow + 1000;
+        const hTargets = getCombatTargets(false);
+        hTargets.forEach((t) => {
+          applyWeaponDamageToTarget(t, 4, { color: '#e879f9', noCrit: true, weaponId: 'maw_of_infinity' });
+          Fn.spawnParticles(t.x, t.y, '#f43f5e', 6, 120, 2.8);
+        });
+      }
+    } else {
+      S.artRun.divineHellfireTickAt = 0;
     }
 
     // Чистка завершённых VFX боя
@@ -2648,6 +2837,190 @@
       ctx.restore();
     });
 
+    // 3b. Уникальная каноничная анимация взмаха (острый полукруглый разрез как у Ямато), шаров и клешней-челюстей по референсу
+    if (Array.isArray(S.artRun.mawSwings)) {
+      S.artRun.mawSwings.forEach((sw) => {
+        const p = clamp((gNow - sw.startAt) / (sw.until - sw.startAt), 0, 1);
+        const alpha = clamp((1 - p) * 1.25, 0, 1);
+        const sweepSpan = sw.step === 0 ? Math.PI * 1.15 : Math.PI * 0.95;
+        const curAng = sw.angle + sw.dir * (-sweepSpan * 0.5 + sweepSpan * easeOutCubic(p));
+        const swingR = cs * (sw.radiusCells || 3.8);
+        const slashLen = swingR * 1.85;
+        const slashThick = (sw.isTriple ? 22 : 15) * (1.05 - p * 0.65);
+        // Всегда выгибаем дугу вперёд по направлению удара (без разворота в обратную сторону)
+        const slashCurve = -swingR * 0.58;
+        const slashX = sw.x + Math.cos(sw.angle) * (swingR * 0.55);
+        const slashY = sw.y + Math.sin(sw.angle) * (swingR * 0.55);
+
+        // Острый полукруглый разрез в стиле Ямато / Чёрного осколка (цианово-пурпурный)
+        drawCrescentSlash(
+          slashX,
+          slashY,
+          sw.angle + Math.PI * 0.5,
+          slashLen,
+          slashThick,
+          slashCurve,
+          sw.step === 2 ? '#f43f5e' : '#a855f7',
+          sw.step === 1 ? '#e879f9' : '#38bdf8',
+          '#fdf4ff',
+          alpha,
+          false
+        );
+
+        // Вторая внутренняя светящаяся дуга-разрез для объёма
+        drawCrescentSlash(
+          slashX,
+          slashY,
+          sw.angle + Math.PI * 0.5,
+          slashLen * 0.84,
+          slashThick * 0.52,
+          slashCurve * 0.82,
+          '#22d3ee',
+          '#f0abfc',
+          '#ffffff',
+          alpha * 0.85,
+          false
+        );
+
+        // Космические искры и звёздные блики вдоль дуги взмаха
+        ctx.save();
+        for (let sp = 0; sp < (sw.isTriple ? 11 : 7); sp++) {
+          const frac = (sp / (sw.isTriple ? 10 : 6)) - 0.5;
+          const spAng = sw.angle + frac * sweepSpan * 0.85;
+          const spDist = swingR * (0.88 + 0.35 * p + ((sp % 3) * 0.09));
+          const sx = sw.x + Math.cos(spAng) * spDist;
+          const sy = sw.y + Math.sin(spAng) * spDist;
+          const spR = (1 - p) * (sw.isTriple ? 4.5 : 3.2);
+          ctx.globalAlpha = alpha * 0.9;
+          ctx.fillStyle = sp % 2 === 0 ? '#67e8f9' : '#f0abfc';
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - spR * 1.6);
+          ctx.lineTo(sx + spR * 0.7, sy);
+          ctx.lineTo(sx, sy + spR * 1.6);
+          ctx.lineTo(sx - spR * 0.7, sy);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Шлейф-послесвечение меча + основной спрайт
+        const mawSpr = SPRITES.weaponMawOfInfinity;
+        const sz = cs * (sw.step === 0 ? 3.8 : 2.9) * (sw.isTriple ? 1.4 : 1);
+        if (mawSpr && mawSpr.complete && mawSpr.naturalWidth > 0) {
+          for (let gh = 2; gh >= 0; gh--) {
+            const ghostAng = sw.angle + sw.dir * (-sweepSpan * 0.5 + sweepSpan * easeOutCubic(Math.max(0, p - gh * 0.09)));
+            ctx.save();
+            ctx.globalAlpha = gh === 0 ? alpha : alpha * (0.28 / gh);
+            ctx.translate(sw.x, sw.y);
+            ctx.rotate(ghostAng + Math.PI * 0.25);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(mawSpr, swingR * 0.16, -sz * 0.92, sz, sz);
+            ctx.restore();
+          }
+        }
+      });
+    }
+
+    if (Array.isArray(S.artRun.mawFireballs)) {
+      S.artRun.mawFireballs.forEach((fb) => {
+        const ang = Math.atan2(fb.vy, fb.vx);
+        ctx.save();
+        ctx.translate(fb.x, fb.y);
+        ctx.rotate(ang);
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.45)';
+        ctx.beginPath();
+        ctx.moveTo(fb.r * 1.2, 0);
+        ctx.lineTo(-fb.r * 2.8, -fb.r * 0.8);
+        ctx.lineTo(-fb.r * 2.2, 0);
+        ctx.lineTo(-fb.r * 2.8, fb.r * 0.8);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath();
+        ctx.arc(0, 0, fb.r * 1.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f0abfc';
+        ctx.beginPath();
+        ctx.arc(2, 0, fb.r * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(3, 0, fb.r * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    if (Array.isArray(S.artRun.mawJaws)) {
+      S.artRun.mawJaws.forEach((jw) => {
+        if (gNow < jw.startAt) return;
+        const p = clamp((gNow - jw.startAt) / (jw.until - jw.startAt), 0, 1);
+        const snap = p < 0.32 ? p / 0.32 : 1;
+        const alpha = p > 0.72 ? clamp((1 - p) / 0.28, 0, 1) : 1;
+        const sc = jw.scale || 1.18;
+        const jawGap = lerp(52, 4, easeOutCubic(snap));
+        const jawTilt = lerp(0.32, -0.06, easeOutCubic(snap));
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(jw.x, jw.y);
+        ctx.scale(sc, sc);
+
+        if (p >= 0.28 && p <= 0.65) {
+          const biteA = 1 - (p - 0.28) / 0.37;
+          ctx.strokeStyle = `rgba(232, 121, 249, ${biteA * 0.85})`;
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.arc(0, 0, 34 + (1 - biteA) * 28, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Верхняя клешня — неоновый циан, нижняя — яркая маджента (как на референсе!)
+        [-1, 1].forEach((side) => {
+          const isTop = side === -1;
+          const mainCol = isTop ? '#22d3ee' : '#e879f9';
+          const edgeCol = isTop ? '#a5f3fc' : '#f5d0fe';
+          ctx.save();
+          ctx.translate(0, side * jawGap);
+          ctx.rotate(side * jawTilt);
+          ctx.shadowColor = mainCol;
+          U.setShadow(12);
+          ctx.fillStyle = mainCol;
+          ctx.strokeStyle = edgeCol;
+          ctx.lineWidth = 1.6;
+
+          // Изогнутая серповидная клешня с 3 зазубренными клыками внутрь
+          ctx.beginPath();
+          ctx.moveTo(-42, side * 4);
+          ctx.quadraticCurveTo(-10, side * 26, 44, -side * 4);
+          ctx.quadraticCurveTo(18, side * 12, 6, side * 6);
+          // Внутренние зубцы-клыки
+          ctx.lineTo(10, -side * 12);
+          ctx.lineTo(-4, side * 2);
+          ctx.lineTo(-6, -side * 16);
+          ctx.lineTo(-18, side * 1);
+          ctx.lineTo(-22, -side * 13);
+          ctx.lineTo(-32, side * 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Светлое энергетическое ядро вдоль гребня клешни
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = alpha * 0.55;
+          ctx.beginPath();
+          ctx.moveTo(-34, side * 5);
+          ctx.quadraticCurveTo(-8, side * 19, 32, -side * 1);
+          ctx.quadraticCurveTo(-6, side * 12, -34, side * 5);
+          ctx.fill();
+          ctx.restore();
+        });
+        ctx.restore();
+      });
+    }
+
     // 4. Ульта Ямато: Judgement Cut — сеть острых клинков + трещины пространства
     if (S.artRun.judgementCutFx) {
       const jc = S.artRun.judgementCutFx;
@@ -2743,7 +3116,7 @@
         ctx.moveTo(0, 6); ctx.lineTo(0, 16);
         ctx.stroke();
         ctx.restore();
-      } else if (isTouchUi) {
+      } else if (isTouchUi && (('ontouchstart' in window) || navigator.maxTouchPoints > 0)) {
         const auto = getAutoAimTargetPx(hx, hy, gNow, selId);
         if (auto && auto.target) {
           ctx.save();
@@ -2783,6 +3156,7 @@
         }
         return;
       }
+      if (t.isDogBoss) return;
       if (!hasAnyWeapon && t.hp >= t.maxHp) return;
       const wBar = t.type === 'pvz_zombie' ? 30 : 52;
       const bx = t.x - wBar / 2;
@@ -2794,6 +3168,7 @@
       ctx.fillRect(bx, by, wBar * clamp(t.hp / t.maxHp, 0, 1), 4.5);
       ctx.restore();
     });
+
 
     S.artRun.damagePopups.forEach((d) => {
       const p = clamp((gNow - d.startAt) / (d.until - d.startAt), 0, 1);
@@ -2809,6 +3184,7 @@
       ctx.fillText(d.text, d.x, y);
       ctx.restore();
     });
+
   }
 
   function drawScreenCombatFx(gNow) {
@@ -3176,7 +3552,7 @@
         Fn.showEventToast('🟦 Нужна Синяя арена!', 'Победи Змею 2, не ешь яблоко победы и вернись назад на Синюю арену!', '#38bdf8');
         return false;
       }
-      if (!S.snake2DefeatedInRun && !S.sandboxAdminUsed) {
+      if (!S.snake2DefeatedInRun) {
         Fn.showEventToast('🔒 Рано призывать!', 'Сначала полностью победи Змею 2 в финале 3.3!', '#a855f7');
         return false;
       }
@@ -5469,6 +5845,7 @@
       ctx.restore();
     });
 
+
     // 7b. Детализированная лопатка сапёра рядом с головой при экипировке
     if (head && hasArtifactEquipped('sapper_shovel')) {
       const bob = Math.sin(gNow * 0.008) * 2;
@@ -7104,6 +7481,11 @@
             } else {
               badge = `<span class="art-hud-badge">${ch}</span>`;
             }
+          } else if (art.id === 'maw_of_infinity') {
+            if (i === selWepSlot) extraCls += ' is-weapon-selected';
+            const stepNum = ((S.artRun.mawComboStep || 0) % 3) + 1;
+            badge = `<span class="art-hud-badge">${stepNum}/3</span>`;
+            if (gNow < (S.artRun.mawCdUntil || 0)) extraCls += ' is-cooldown';
           } else if (art.type === 'consumable') {
             badge = `<span class="art-hud-badge">×${S.artifacts.consumables[art.id] || 0}</span>`;
           }
@@ -7117,7 +7499,7 @@
       .join('');
     if (selWepSlot >= 0) {
       const wId = S.artifacts.equipped[selWepSlot];
-      const wLbl = wId === 'yamato' ? 'УДАР / JC' : wId === 'black_shard' ? 'РЕЗ / SWOON' : `БЛАСТЕР ×${S.artRun.blasterCharges ?? 4}`;
+      const wLbl = wId === 'yamato' ? 'УДАР / JC' : wId === 'black_shard' ? 'РЕЗ / SWOON' : wId === 'maw_of_infinity' ? 'ПАСТЬ' : `БЛАСТЕР ×${S.artRun.blasterCharges ?? 4}`;
       let wCls = '';
       if (wId === 'yamato' && gNow < (S.artRun.yamatoCdUntil || 0) && gNow < (S.artRun.yamatoUltCdUntil || 0)) wCls = ' is-cooldown';
       if (wId === 'gaster_blaster' && (S.artRun.blasterCharges ?? 4) <= 0) wCls = ' is-cooldown';
@@ -7257,6 +7639,10 @@
           if (art.reqAch) {
             const hasA = Boolean(S.profile && S.profile.achievements.includes(art.reqAch));
             progParts.push(`${hasA ? '✅' : '🔒'} Ачивка`);
+          }
+          if (art.reqSpecialWill) {
+            const hasSW = Boolean(S.profile && S.profile.specialWill);
+            progParts.push(`${hasSW ? '✅' : '🔒'} Особая Воля`);
           }
           if (art.reqNormalPlusWin) {
             const hasW = Boolean(Fn.hasNormalPlusWin && Fn.hasNormalPlusWin());

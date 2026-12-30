@@ -6457,6 +6457,79 @@ body {
 }
 
 /* ===== МЕНЮ «ПРЕДМЕТЫ» (Гримуар + закрытые Артефакты) ===== */
+.special-will-card {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid #a855f7;
+  border-radius: 8px;
+  padding: 11px 13px;
+  margin-bottom: 10px;
+  background: radial-gradient(circle at 20% 30%, rgba(56, 189, 248, 0.16), transparent 55%),
+    radial-gradient(circle at 82% 70%, rgba(232, 121, 249, 0.2), transparent 58%),
+    linear-gradient(135deg, #050611 0%, #14082b 52%, #090b1d 100%);
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.35), inset 0 0 14px rgba(56, 189, 248, 0.15);
+}
+
+.sw-orbs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sw-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(0.6px);
+  animation: swFloat 5.5s ease-in-out infinite;
+}
+
+.sw-orb-1 { width: 6px; height: 6px; left: 8%; top: 22%; background: #22d3ee; opacity: 0.75; animation-duration: 5.2s; }
+.sw-orb-2 { width: 9px; height: 9px; left: 22%; top: 68%; background: #c084fc; opacity: 0.65; animation-duration: 6.4s; animation-delay: -1.3s; }
+.sw-orb-3 { width: 5px; height: 5px; left: 38%; top: 18%; background: #f0abfc; opacity: 0.8; animation-duration: 4.8s; animation-delay: -2.1s; }
+.sw-orb-4 { width: 7px; height: 7px; left: 54%; top: 72%; background: #38bdf8; opacity: 0.7; animation-duration: 6.1s; animation-delay: -0.7s; }
+.sw-orb-5 { width: 8px; height: 8px; left: 70%; top: 24%; background: #e879f9; opacity: 0.68; animation-duration: 5.7s; animation-delay: -3.2s; }
+.sw-orb-6 { width: 5px; height: 5px; left: 86%; top: 60%; background: #67e8f9; opacity: 0.8; animation-duration: 4.5s; animation-delay: -1.9s; }
+.sw-orb-7 { width: 10px; height: 10px; left: 93%; top: 20%; background: #a855f7; opacity: 0.55; animation-duration: 6.8s; animation-delay: -2.6s; }
+.sw-orb-8 { width: 4px; height: 4px; left: 15%; top: 48%; background: #ffffff; opacity: 0.75; animation-duration: 4.2s; animation-delay: -0.4s; }
+
+@keyframes swFloat {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.55; }
+  50% { transform: translate(12px, -7px) scale(1.25); opacity: 0.95; }
+}
+
+.sw-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.sw-eye-icon {
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 6px rgba(232, 121, 249, 0.75));
+}
+
+.sw-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sw-title {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #f5d0fe;
+  text-shadow: 0 0 8px rgba(192, 132, 252, 0.7);
+}
+
+.sw-desc {
+  font-size: 11px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
 .changelog-card {
   max-height: 92%;
 }
@@ -6697,8 +6770,36 @@ body.low-perf-mode .mg-overlay {
 }
 
 /* ===== РЕЖИМ «СВАЙП»: крестовина скрыта, игра заполняет весь экран ===== */
-body.mobile-swipe-mode #mobile-controls {
+body.mobile-swipe-mode #mobile-controls.hidden,
+body.mobile-swipe-mode #mobile-dash-btn.hidden {
   display: none !important;
+}
+
+body.mobile-swipe-mode #mobile-controls:not(.hidden) {
+  display: contents !important;
+}
+
+body.mobile-swipe-mode #mobile-controls .dpad,
+body.mobile-swipe-mode #mobile-controls #mobile-pause-btn {
+  display: none !important;
+}
+
+body.mobile-swipe-mode #mobile-controls .mobile-side {
+  display: contents !important;
+}
+
+body.mobile-swipe-mode #mobile-dash-btn:not(.hidden) {
+  position: fixed;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(74px, calc(env(safe-area-inset-bottom) + 60px));
+  z-index: 62;
+  min-width: 98px;
+  height: 42px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
 @media (max-width: 720px) {
@@ -6794,8 +6895,10 @@ body.mobile-swipe-mode #mobile-controls {
   }
 
   body.mobile-swipe-mode .artifact-hud-bar {
-    display: flex;
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 6px;
+    padding: 6px;
     bottom: max(14px, env(safe-area-inset-bottom));
     right: max(12px, env(safe-area-inset-right));
   }
@@ -6808,8 +6911,8 @@ body.mobile-swipe-mode #mobile-controls {
     z-index: 60;
     display: flex;
     flex-direction: row;
-    gap: 6px;
-    padding: 5px;
+    gap: 8px;
+    padding: 6px;
     background: var(--win-bg);
     border: 2px solid var(--win-border);
     border-radius: 10px;
@@ -6822,9 +6925,14 @@ body.mobile-swipe-mode #mobile-controls {
   }
 
   body.mobile-swipe-mode .potion-hud-bar .potion-slot-btn {
-    width: 40px;
-    height: 40px;
-    border-radius: 8px;
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 9px !important;
+  }
+
+  body.mobile-swipe-mode .potion-hud-bar .potion-slot-btn svg {
+    width: 24px !important;
+    height: 24px !important;
   }
 
   .art-hud-btn {
@@ -6862,11 +6970,10 @@ body.mobile-swipe-mode #mobile-controls {
 
   body.mobile-swipe-mode .art-hud-btn.power-btn,
   body.mobile-swipe-mode .art-hud-btn.weapon-atk-btn {
-    grid-column: auto;
-    width: auto;
-    min-width: 46px;
-    padding: 0 8px;
+    grid-column: 1 / -1;
+    width: 100%;
     height: 40px;
+    padding: 0 8px;
   }
 
   body.mobile-swipe-mode .art-hud-btn.power-btn .art-power-label {

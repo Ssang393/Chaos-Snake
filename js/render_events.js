@@ -4833,7 +4833,7 @@
     ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
     // Триумфальная плашка во второй половине катсцены
-    if (el >= 1650) {
+    if (el >= 1650 && !vc.hadDefeatedDog) {
       const p = easeOutCubic(clamp((el - 1650) / 550, 0, 1));
       const boxY = lerp(52, 74, p);
       ctx.globalAlpha = p;
